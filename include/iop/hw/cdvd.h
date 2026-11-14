@@ -1,0 +1,32 @@
+// SPDX-FileCopyrightText: 2026 Teal Alchemist
+// SPDX-License-Identifier: MIT-0
+
+#pragma once
+
+#include <common/types.h>
+
+#define IOP_CDVD_BASE ((uptr)0xbf402000u)
+
+enum
+{
+    IOP_CDVD_N_COMMAND = 0x04,
+    IOP_CDVD_N_READY_DATA = 0x05,
+    IOP_CDVD_N_ERROR = 0x06,
+    IOP_CDVD_N_MODE = 0x06,
+    IOP_CDVD_BREAK = 0x07,
+    IOP_CDVD_INTERRUPT_STATUS = 0x08,
+    IOP_CDVD_DRIVE_STATUS = 0x0a,
+    IOP_CDVD_TRAY_STATUS = 0x0b,
+    IOP_CDVD_DISC_TYPE = 0x0f,
+    IOP_CDVD_S_COMMAND = 0x16,
+    IOP_CDVD_S_STATUS_DATA = 0x17,
+    IOP_CDVD_S_RESPONSE = 0x18,
+    IOP_CDVD_N_READY_MASK = 0xc0,
+    IOP_CDVD_N_READY = 0x40,
+    IOP_CDVD_NCMD_READ = 0x06,
+    IOP_CDVD_IRQ_COMMAND_COMPLETE = 0x01,
+    IOP_CDVD_IRQ_DATA_READY = 0x02,
+    IOP_CDVD_S_BUSY = 0x80,
+    IOP_CDVD_S_RESPONSE_EMPTY = 0x40,
+    IOP_CDVD_SCMD_READ_CLOCK = 0x08,
+};

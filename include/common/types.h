@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Teal Alchemist
+// SPDX-License-Identifier: MIT-0
+
 #pragma once
 
 typedef unsigned char      u8;
@@ -10,3 +13,7 @@ typedef signed short     s16;
 typedef signed int       s32;
 typedef signed long long s64;
 
+typedef float              f32;
+
+typedef __UINTPTR_TYPE__ uptr;
+typedef __SIZE_TYPE__ usize;

@@ -1,0 +1,23 @@
+// SPDX-FileCopyrightText: 2026 Teal Alchemist
+// SPDX-License-Identifier: MIT-0
+
+#pragma once
+
+#include <ee/osdsys/font.hpp>
+#include <ee/osdsys/math.hpp>
+#include <ee/osdsys/string_view.hpp>
+
+ScreenVertex ProjectOsdPoint(const Vector3& point);
+float OsdRingVisibility(float distance);
+float OsdSmoothStep(float value);
+float OsdBobOffset(float phase);
+void DrawOsdCube(const gs_display_config& display, float yaw, float pitch,
+                 float bob, float scale, float opacity);
+void DrawOsdBackdrop(const gs_display_config& display, float yaw, float pitch,
+                     float bob, float icon_transition = 0.0f);
+Font UploadOsdFont(float pulse_phase, float glow_opacity = 1.0f);
+void DrawCenteredText(const gs_display_config& display, const Font& font,
+                      StringView text, u16 center_x, u16 y, Color color);
+void DrawMenuEntry(const gs_display_config& display, const Font& font,
+                   StringView text, u16 x, u16 y, bool selected,
+                   Color selected_color, Color normal_color, u8 glow_alpha = 0x80);

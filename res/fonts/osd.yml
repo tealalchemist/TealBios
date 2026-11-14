@@ -1,0 +1,17 @@
+# SPDX-FileCopyrightText: 2026 Teal Alchemist
+# SPDX-License-Identifier: MIT-0
+
+font: zen-maru-gothic/ZenMaruGothic-Regular.ttf
+size: 18
+characters: ascii
+extra_characters: "�"
+atlas_width: 1024
+shift_jis_titles: true
+antialias: true
+format: indexed8
+glow_radius: 2
+glow_padding: 2
+sprite_glyphs:
+  "\uF000": controller/square.png
+  "\uF001": controller/circle.png
+  "\uF002": controller/cross.png

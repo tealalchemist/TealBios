@@ -1,0 +1,57 @@
+// SPDX-FileCopyrightText: 2026 Teal Alchemist
+// SPDX-License-Identifier: MIT-0
+
+// ADDDRV maps the ROM window at IOP_ROM1_BASE through SSBUSC and registers it with
+// ROMDRV as volume 1. If no ROMDIR is found there, it restores the SSBUSC
+// registers it changed. It exits non-resident.
+
+#include <common/compiler.h>
+#include <iop/intrman/intrman.h>
+#include <iop/irx/module.h>
+#include <iop/romdrv/romdrv.h>
+#include <iop/ssbusc/ssbusc.h>
+#include <iop/sysmem/sysmem.h>
+#include <iop/hw/addresses.h>
+
+enum
+{
+    // SSBUS port DEV1 and the delay/size word written for the ROM window.
+    ROM1_SSBUS_PORT = 1,
+    ROM1_DELAY = 0x0018344f,
+};
+
+struct iop_module_identity _irx_id =
+{
+    .name = "TealBios ADDDRV",
+    .version = 0x0100,
+};
+
+int _start(MAYBE_UNUSED int argc, MAYBE_UNUSED char **argv)
+{
+    int interrupt_state;
+    const unsigned int port = ROM1_SSBUS_PORT;
+    const unsigned int base = IOP_ROM1_BASE;
+
+    iop_cpu_suspend_interrupts(&interrupt_state);
+    const unsigned int previous_base = iop_ssbusc_get_register7(port);
+    const unsigned int previous_delay = iop_ssbusc_get_register5(port);
+    iop_ssbusc_set_register6(port, base);
+    iop_ssbusc_set_register4(port, ROM1_DELAY);
+
+    const int result = iop_romdrv_register_volume(port, (const void *)base);
+
+    if (result != 0)
+    {
+        iop_ssbusc_set_register4(port, previous_delay);
+        iop_ssbusc_set_register6(port, previous_base);
+    }
+
+    iop_cpu_resume_interrupts(interrupt_state);
+
+    if (result != 0)
+    {
+        iop_kernel_printf("ADDDRV: volume 1 registration failed (%d)\n", result);
+    }
+
+    return IOP_MODULE_NON_RESIDENT;
+}

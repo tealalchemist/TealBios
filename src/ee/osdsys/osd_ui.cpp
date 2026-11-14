@@ -1,0 +1,974 @@
+// SPDX-FileCopyrightText: 2026 Teal Alchemist
+// SPDX-License-Identifier: MIT-0
+
+#include <ee/osdsys/osd_ui.hpp>
+
+#include <common/log.h>
+#include <ipc/osd_audio.h>
+#include <ee/shared/kernel.h>
+
+#include <ee/osdsys/cdvd.hpp>
+#include <ee/osdsys/gamepad.hpp>
+#include <ee/osdsys/intro_audio.hpp>
+#include <ee/osdsys/draw.hpp>
+#include <ee/osdsys/osd_scene.hpp>
+#include <ee/osdsys/renderer.hpp>
+
+static constexpr u32 card_transition_frames = 20;
+static constexpr u32 menu_fade_frames = 8;
+static constexpr u32 overlay_frames = 12;
+// Frames at 60 Hz: 7 s before the startup screen boots on its own, and 0.5 s
+// of no disc before it gives up waiting.
+static constexpr u32 startup_timeout_frames = 420;
+static constexpr u32 no_disc_frames_limit = 30;
+// Raw stick offsets from center. GetY divides up by 128 and down by 127, so
+// each threshold lands on an exact raw value.
+static constexpr f32 stick_release_offset = 16.0f;
+static constexpr f32 stick_press_offset = 48.0f;
+static constexpr StringView setting_names[] =
+{
+    "Auto Boot", "Play Startup Animation", "Ambient Sound", "Menu Sound Effects",
+};
+static constexpr u32 setting_flags[] =
+{
+    OSD_SETTING_AUTO_BOOT, OSD_SETTING_PLAY_INTRO, OSD_SETTING_AMBIENT_SOUND, OSD_SETTING_MENU_EFFECTS,
+};
+static constexpr u32 setting_count = ARRAY_SIZE(setting_flags);
+static_assert(setting_count == ARRAY_SIZE(setting_names));
+
+OsdUi::OsdUi(Gamepad& gamepad, Cdvd& cdvd, MemoryCardBrowser& memory_cards,
+             IntroAudio& intro_audio, ee_sif_command_context& sif, ee_sif_rpc_client& fileio,
+             ee_sif_rpc_client& loadfile, u8* loadfile_buffer, u32 options)
+    : m_gamepad{ gamepad }
+    , m_cdvd{ cdvd }
+    , m_memory_cards{ memory_cards }
+    , m_intro_audio{ intro_audio }
+    , m_sif{ sif }
+    , m_loadfile{ loadfile }
+    , m_loadfile_buffer{ loadfile_buffer }
+    , m_disc_boot{ sif, fileio }
+    , m_options{ options }
+    , m_auto_boot_pending{ (options & OSD_SETTING_AUTO_BOOT) != 0 }
+{
+}
+
+int OsdUi::ReadStickNavigation()
+{
+    const f32 stick_y = m_gamepad.GetY(Stick::Left);
+
+    if (m_stick_direction != 0)
+    {
+        if (stick_y >= -stick_release_offset / 127.0f && stick_y <= stick_release_offset / 128.0f)
+        {
+            m_stick_direction = 0;
+        }
+
+        return 0;
+    }
+
+    if (stick_y >= stick_press_offset / 128.0f)
+    {
+        m_stick_direction = -1;
+    }
+    else if (stick_y <= -stick_press_offset / 127.0f)
+    {
+        m_stick_direction = 1;
+    }
+
+    return m_stick_direction;
+}
+
+void OsdUi::Update()
+{
+    if (m_confirm_frames != 0 && --m_confirm_frames == 0 && (m_options & OSD_SETTING_MENU_EFFECTS))
+    {
+        m_intro_audio.PlayMenuSound(m_sif, OSD_SOUND_CONFIRM_SECOND);
+    }
+
+    const int stick_pressed = ReadStickNavigation();
+    const bool navigate_up = m_gamepad.WasPressed(Button::Up) || stick_pressed < 0;
+    const bool navigate_down = m_gamepad.WasPressed(Button::Down) || stick_pressed > 0;
+
+    switch (m_screen)
+    {
+    case OsdScreen::MainMenu:
+        UpdateMainMenu(navigate_up, navigate_down);
+        break;
+    case OsdScreen::OpeningMemoryCards:
+        if (m_gamepad.WasPressed(Button::Circle))
+        {
+            Back();
+            m_screen = OsdScreen::ClosingMemoryCards;
+        }
+        else if (++m_card_transition_frame == card_transition_frames)
+        {
+            m_screen = OsdScreen::MemoryCards;
+        }
+
+        break;
+    case OsdScreen::ClosingMemoryCards:
+        if (m_card_transition_frame == 0 || --m_card_transition_frame == 0)
+        {
+            m_memory_cards.Close();
+            m_screen = OsdScreen::MainMenu;
+        }
+
+        break;
+    case OsdScreen::MemoryCards:
+        UpdateMemoryCards(navigate_up, navigate_down);
+        break;
+    case OsdScreen::SaveDetails:
+        UpdateSaveDetails();
+        break;
+    case OsdScreen::ConfirmSaveDelete:
+        UpdateSaveDelete(navigate_up, navigate_down);
+        break;
+    case OsdScreen::Settings:
+    case OsdScreen::SettingChoice:
+        UpdateSettings(navigate_up, navigate_down);
+        break;
+    case OsdScreen::ReadingDisc:
+    case OsdScreen::LoadingProgram:
+        break;
+    case OsdScreen::InvalidConfiguration:
+    case OsdScreen::LoadFailed:
+        if (m_gamepad.WasPressed(Button::Circle))
+        {
+            Back();
+            m_screen = OsdScreen::MainMenu;
+        }
+
+        break;
+    }
+
+    if (m_move_sound)
+    {
+        if (m_options & OSD_SETTING_MENU_EFFECTS)
+        {
+            m_intro_audio.PlayMenuSound(m_sif, OSD_SOUND_MOVE);
+        }
+
+        m_move_sound = false;
+    }
+
+    m_memory_cards.Update();
+    const float distance = static_cast<float>(m_selection) - m_menu_position;
+
+    if (distance > -0.001f && distance < 0.001f)
+    {
+        m_menu_position = static_cast<float>(m_selection);
+    }
+    else
+    {
+        m_menu_position += distance * 0.14f;
+    }
+}
+
+bool OsdUi::Confirm()
+{
+    m_move_sound = false;
+    const bool played = (m_options & OSD_SETTING_MENU_EFFECTS)
+        && m_intro_audio.PlayMenuSound(m_sif, OSD_SOUND_CONFIRM_FIRST);
+    m_confirm_frames = 0;
+
+    if (played)
+    {
+        m_confirm_frames = 2;
+    }
+
+    return played;
+}
+
+void OsdUi::Back()
+{
+    m_move_sound = false;
+    m_confirm_frames = 0;
+
+    if (m_options & OSD_SETTING_MENU_EFFECTS)
+    {
+        m_intro_audio.PlayMenuSound(m_sif, OSD_SOUND_BACK);
+    }
+}
+
+void OsdUi::UpdateMainMenu(bool navigate_up, bool navigate_down)
+{
+    if (m_auto_boot_pending)
+    {
+        if (m_cdvd.HasMediaStatus() && m_cdvd.GetMediaState() == EE_CDVD_MEDIA_NONE)
+        {
+            ++m_no_disc_frames;
+        }
+        else
+        {
+            m_no_disc_frames = 0;
+        }
+
+        ++m_startup_frames;
+        const bool navigated = navigate_up || navigate_down;
+        const bool pressed = m_gamepad.IsDown(Button::Circle) || m_gamepad.WasPressed(Button::Cross);
+        const bool timed_out = m_startup_frames >= startup_timeout_frames;
+        const bool unbootable = m_no_disc_frames >= no_disc_frames_limit
+            || m_cdvd.GetMediaState() == EE_CDVD_MEDIA_UNSUPPORTED;
+
+        if (navigated || pressed || timed_out || unbootable)
+        {
+            m_auto_boot_pending = false;
+        }
+        else if (m_cdvd.IsReady())
+        {
+            m_auto_boot_pending = false;
+            m_selection = 0;
+            m_screen = OsdScreen::ReadingDisc;
+            return;
+        }
+    }
+
+    if (navigate_up && m_selection > 0 && (m_selection != 1 || m_cdvd.IsReady()))
+    {
+        --m_selection;
+        m_move_sound = true;
+        m_yaw_velocity -= 0.10f;
+    }
+
+    if (navigate_down && m_selection < 2)
+    {
+        ++m_selection;
+        m_move_sound = true;
+        m_yaw_velocity += 0.10f;
+    }
+
+    if (!m_gamepad.WasPressed(Button::Cross))
+    {
+        return;
+    }
+
+    switch (m_selection)
+    {
+    case 0:
+        if (!m_cdvd.IsReady())
+        {
+            break;
+        }
+
+        m_boot_sound_frames = 0;
+
+        if (Confirm())
+        {
+            m_boot_sound_frames = 7;
+        }
+
+        m_screen = OsdScreen::ReadingDisc;
+        break;
+    case 1:
+        if (!m_memory_cards.HasSaves())
+        {
+            break;
+        }
+
+        Confirm();
+        m_memory_cards.Open();
+        m_card_transition_frame = 0;
+        m_screen = OsdScreen::OpeningMemoryCards;
+        break;
+    case 2:
+        Confirm();
+        m_screen = OsdScreen::Settings;
+        m_setting = 0;
+        m_settings_position = 0.0f;
+        break;
+    default:
+        break;
+    }
+}
+
+void OsdUi::UpdateMemoryCards(bool navigate_up, bool navigate_down)
+{
+    if (navigate_up)
+    {
+        const int move = m_memory_cards.MoveSelection(-1);
+        m_yaw_velocity += move * 0.10f;
+
+        if (move != 0)
+        {
+            m_move_sound = true;
+        }
+    }
+
+    if (navigate_down)
+    {
+        const int move = m_memory_cards.MoveSelection(1);
+        m_yaw_velocity += move * 0.10f;
+
+        if (move != 0)
+        {
+            m_move_sound = true;
+        }
+    }
+
+    if (m_gamepad.WasPressed(Button::Circle))
+    {
+        Back();
+        m_screen = OsdScreen::ClosingMemoryCards;
+    }
+    else if (m_gamepad.WasPressed(Button::Cross) && m_memory_cards.HasSaves())
+    {
+        Confirm();
+        m_overlay_frame = 0;
+        m_overlay_closing = false;
+        m_save_size_pending = true;
+        m_screen = OsdScreen::SaveDetails;
+    }
+}
+
+void OsdUi::UpdateSaveDetails()
+{
+    if (m_overlay_closing)
+    {
+        if (m_overlay_frame == 0 || --m_overlay_frame == 0)
+        {
+            m_screen = OsdScreen::MemoryCards;
+        }
+
+        return;
+    }
+
+    if (m_gamepad.WasPressed(Button::Circle))
+    {
+        Back();
+        m_overlay_closing = true;
+        return;
+    }
+
+    if (m_overlay_frame == overlay_frames && m_gamepad.WasPressed(Button::Square))
+    {
+        Confirm();
+        m_delete_selected = false;
+        m_delete_unavailable = false;
+        m_screen = OsdScreen::ConfirmSaveDelete;
+    }
+
+    if (m_overlay_frame < overlay_frames)
+    {
+        ++m_overlay_frame;
+    }
+    else if (m_save_size_pending && !m_memory_cards.IsLoading())
+    {
+        m_memory_cards.ReadSelectedSize();
+        m_save_size_pending = false;
+    }
+}
+
+void OsdUi::UpdateSaveDelete(bool navigate_up, bool navigate_down)
+{
+    if (m_gamepad.WasPressed(Button::Circle))
+    {
+        Back();
+        m_screen = OsdScreen::SaveDetails;
+        return;
+    }
+
+    if (m_gamepad.WasPressed(Button::Cross) && !navigate_up && !navigate_down)
+    {
+        if (m_delete_selected && !m_delete_unavailable)
+        {
+            m_delete_unavailable = true;
+        }
+        else
+        {
+            Back();
+            m_screen = OsdScreen::SaveDetails;
+        }
+
+        return;
+    }
+
+    if (!m_delete_unavailable && navigate_up != navigate_down && m_delete_selected != navigate_down)
+    {
+        m_delete_selected = navigate_down;
+        m_move_sound = true;
+    }
+}
+
+void OsdUi::UpdateSettings(bool navigate_up, bool navigate_down)
+{
+    m_settings_position += (static_cast<float>(m_setting) - m_settings_position) * 0.2f;
+
+    if (m_notice_frames > 0)
+    {
+        --m_notice_frames;
+    }
+
+    if (m_screen == OsdScreen::Settings)
+    {
+        if (m_gamepad.WasPressed(Button::Circle))
+        {
+            Back();
+            m_screen = OsdScreen::MainMenu;
+            return;
+        }
+
+        if (navigate_up && m_setting > 0)
+        {
+            --m_setting;
+            m_move_sound = true;
+            m_yaw_velocity -= 0.10f;
+        }
+
+        if (navigate_down && m_setting + 1 < setting_count)
+        {
+            ++m_setting;
+            m_move_sound = true;
+            m_yaw_velocity += 0.10f;
+        }
+
+        if (m_gamepad.WasPressed(Button::Cross))
+        {
+            Confirm();
+            m_choice = (m_options & setting_flags[m_setting]) != 0;
+            m_overlay_closing = false;
+            m_overlay_frame = 0;
+            m_screen = OsdScreen::SettingChoice;
+        }
+
+        return;
+    }
+
+    if (m_overlay_closing)
+    {
+        if (m_overlay_frame == 0 || --m_overlay_frame == 0)
+        {
+            m_screen = OsdScreen::Settings;
+        }
+
+        return;
+    }
+
+    if (m_overlay_frame < overlay_frames)
+    {
+        ++m_overlay_frame;
+    }
+
+    if (navigate_up && m_choice)
+    {
+        m_choice = false;
+        m_move_sound = true;
+    }
+
+    if (navigate_down && !m_choice)
+    {
+        m_choice = true;
+        m_move_sound = true;
+    }
+
+    if (m_gamepad.WasPressed(Button::Circle))
+    {
+        Back();
+        m_overlay_closing = true;
+    }
+    else if (m_gamepad.WasPressed(Button::Cross) && !m_memory_cards.IsLoading())
+    {
+        const u32 flag = setting_flags[m_setting];
+        u32 options = m_options & ~flag;
+
+        if (m_choice)
+        {
+            options = m_options | flag;
+        }
+
+        if (options != m_options)
+        {
+            m_options = options;
+            const bool saved = m_cdvd.WriteSettings(m_sif, m_options);
+            m_notice_frames = 0;
+
+            if (!saved)
+            {
+                m_notice_frames = 180;
+                log_warning("Startup settings could not be saved");
+            }
+        }
+
+        Confirm();
+        m_overlay_closing = true;
+    }
+}
+
+void OsdUi::AdvanceIntroAudio(u32 fade_frames)
+{
+    m_intro_audio.Advance(m_sif, !m_memory_cards.IsLoading(), fade_frames);
+}
+
+void OsdUi::AfterPresent(bool menu_audio)
+{
+    switch (m_screen)
+    {
+    case OsdScreen::ReadingDisc:
+        m_intro_audio.UpdateAmbience(m_sif, false);
+
+        if (m_boot_sound_frames != 0 && --m_boot_sound_frames != 0)
+        {
+            break;
+        }
+
+        if (!m_memory_cards.IsLoading())
+        {
+            if (m_disc_boot.ReadBootPath())
+            {
+                m_screen = OsdScreen::LoadingProgram;
+                log_info("BOOT2 path: %s", m_disc_boot.BootPath());
+            }
+            else
+            {
+                m_screen = OsdScreen::InvalidConfiguration;
+                log_error("unable to read BOOT2 path");
+            }
+        }
+
+        break;
+    case OsdScreen::LoadingProgram:
+        BootProgram();
+        break;
+    case OsdScreen::MainMenu:
+    case OsdScreen::OpeningMemoryCards:
+    case OsdScreen::MemoryCards:
+    case OsdScreen::ClosingMemoryCards:
+    case OsdScreen::SaveDetails:
+    case OsdScreen::ConfirmSaveDelete:
+    case OsdScreen::Settings:
+    case OsdScreen::SettingChoice:
+        if (menu_audio)
+        {
+            m_intro_audio.UpdateAmbience(m_sif, (m_options & OSD_SETTING_AMBIENT_SOUND) != 0);
+        }
+
+        m_cdvd.Update(m_sif, !m_memory_cards.IsLoading());
+
+        if (!m_cdvd.IsReady() && m_selection == 0)
+        {
+            m_selection = 1;
+        }
+
+        break;
+    case OsdScreen::InvalidConfiguration:
+    case OsdScreen::LoadFailed:
+        break;
+    }
+
+    m_yaw += m_yaw_velocity;
+    m_yaw_velocity += (0.012f - m_yaw_velocity) * 0.06f;
+    constexpr float full_rotation = 6.28318530717958647692f;
+
+    if (m_yaw > full_rotation)
+    {
+        m_yaw -= full_rotation;
+    }
+
+    m_pitch += 0.0072f;
+
+    if (m_pitch > full_rotation)
+    {
+        m_pitch -= full_rotation;
+    }
+
+    m_pulse_phase += 0.00277777777777777778f;
+
+    if (m_pulse_phase >= 1.0f)
+    {
+        m_pulse_phase -= 1.0f;
+    }
+
+    if (m_screen == OsdScreen::MemoryCards || m_screen == OsdScreen::SaveDetails)
+    {
+        const int zoom_direction = static_cast<int>(m_gamepad.IsDown(Button::R2))
+                                 - static_cast<int>(m_gamepad.IsDown(Button::L2));
+        m_memory_cards.UpdatePreview(m_yaw, m_gamepad.GetX(Stick::Right),
+                                     m_gamepad.GetY(Stick::Right), zoom_direction);
+    }
+
+    m_memory_cards.AdvanceAnimation();
+}
+
+static void DrawMenu(const gs_display_config& display, const Font& font,
+              u32 selection, float menu_position,
+              ee_cdvd_media_state media_state, float opacity = 1.0f)
+{
+    constexpr StringView no_disc{"No Disc"};
+    constexpr StringView reading{"Reading..."};
+    constexpr StringView boot_disc{"Boot Disc"};
+    constexpr StringView memory_cards{"Memory Cards"};
+    constexpr StringView settings{"Settings"};
+    StringView disc_entry;
+
+    switch (media_state)
+    {
+    case EE_CDVD_MEDIA_READY:
+        disc_entry = boot_disc;
+        break;
+    case EE_CDVD_MEDIA_DETECTING:
+        disc_entry = reading;
+        break;
+    default:
+        disc_entry = no_disc;
+        break;
+    }
+
+    const StringView entries[] =
+    {
+        disc_entry,
+        memory_cards,
+        settings,
+    };
+
+    const Color selected =
+    {
+        .m_red = 0xff,
+        .m_green = 0xff,
+        .m_blue = 0xff,
+        .m_alpha = static_cast<u8>(0x80 * opacity),
+    };
+
+    constexpr u32 entry_count = ARRAY_SIZE(entries);
+
+    for (u32 index = 0; index < entry_count; ++index)
+    {
+        const float ring_position = static_cast<float>(index)
+                                 - menu_position;
+        float distance;
+
+        if (ring_position < 0.0f)
+        {
+            distance = -ring_position;
+        }
+        else
+        {
+            distance = ring_position;
+        }
+
+        const float visibility = OsdRingVisibility(distance);
+
+        const u16 x = static_cast<u16>(200.0f + distance * 48.0f);
+        const u16 y = static_cast<u16>(95.0f + ring_position * 34.0f);
+
+        if (y >= OsdTop(display) + OsdHeight(display))
+        {
+            continue;
+        }
+
+        const Color normal =
+        {
+            .m_red = 0x78,
+            .m_green = 0x78,
+            .m_blue = 0x78,
+            .m_alpha = static_cast<u8>(0x60 * visibility * opacity),
+        };
+
+        const Color disabled =
+        {
+            .m_red = 0x38,
+            .m_green = 0x38,
+            .m_blue = 0x38,
+            .m_alpha = static_cast<u8>(0x40 * visibility * opacity),
+        };
+
+        const bool enabled = index != 0
+                          || media_state == EE_CDVD_MEDIA_READY;
+        Color entry_color;
+
+        if (enabled)
+        {
+            entry_color = normal;
+        }
+        else
+        {
+            entry_color = disabled;
+        }
+
+        DrawMenuEntry(display, font, entries[index], x, y,
+                      enabled && index == selection,
+                      selected, entry_color);
+    }
+}
+
+static void DrawBootStatus(const gs_display_config& display, const Font& font,
+                    OsdScreen state)
+{
+    constexpr StringView reading{"Reading disc..."};
+    constexpr StringView loading{"Loading program..."};
+    constexpr StringView read_failed{"Unable to read disc"};
+    constexpr StringView invalid{"Invalid SYSTEM.CNF"};
+    constexpr StringView load_failed{"Unable to load program"};
+    StringView status;
+
+    switch (state)
+    {
+    case OsdScreen::ReadingDisc:
+        status = reading;
+        break;
+    case OsdScreen::LoadingProgram:
+        status = loading;
+        break;
+    case OsdScreen::InvalidConfiguration:
+        status = invalid;
+        break;
+    case OsdScreen::LoadFailed:
+        status = load_failed;
+        break;
+    default:
+        status = read_failed;
+        break;
+    }
+
+    const Color color =
+    {
+        .m_red = 0xff,
+        .m_green = 0xff,
+        .m_blue = 0xff,
+        .m_alpha = 0x80,
+    };
+
+    DrawCenteredText(display, font, status, 200, 95, color);
+}
+
+void OsdUi::DrawMemoryCardTransition() const
+{
+    const u32 frame = m_card_transition_frame;
+    const float icon_visibility = OsdSmoothStep(static_cast<float>(frame) / card_transition_frames);
+    m_memory_cards.DrawScene(m_yaw, m_pitch, m_pulse_phase, icon_visibility);
+
+    if (frame < menu_fade_frames)
+    {
+        const float opacity = 1.0f - OsdSmoothStep(static_cast<float>(frame) / menu_fade_frames);
+        const Font font = UploadOsdFont(m_pulse_phase, opacity);
+        DrawMenu(g_renderer->Display(), font, m_selection, m_menu_position,
+                 m_cdvd.GetMediaState(), opacity);
+    }
+    else if (frame > menu_fade_frames)
+    {
+        const float opacity = OsdSmoothStep(
+            static_cast<float>(frame - menu_fade_frames) / (card_transition_frames - menu_fade_frames));
+        m_memory_cards.DrawTitles(m_pulse_phase, opacity);
+    }
+}
+
+void OsdUi::DrawSaveDetails() const
+{
+    const auto& display = g_renderer->Display();
+    const float opacity = OsdSmoothStep(static_cast<float>(m_overlay_frame) / overlay_frames);
+
+    if (m_screen == OsdScreen::ConfirmSaveDelete)
+    {
+        constexpr Color shade =
+        {
+            .m_red = 8,
+            .m_green = 11,
+            .m_blue = 18,
+            .m_alpha = 0x80,
+        };
+
+        DrawSprite(display, 0, OsdTop(display), display.width, OsdTop(display) + OsdHeight(display), shade, false);
+        SaveDetailsView view = SaveDetailsView::ConfirmDelete;
+
+        if (m_delete_unavailable)
+        {
+            view = SaveDetailsView::DeleteUnavailable;
+        }
+
+        m_memory_cards.DrawDetails(m_pulse_phase, 1.0f, false, view, m_delete_selected);
+        return;
+    }
+
+    m_memory_cards.DrawScene(m_yaw, m_pitch, m_pulse_phase, 1.0f);
+
+    if (opacity < 1.0f)
+    {
+        m_memory_cards.DrawTitles(m_pulse_phase, 1.0f - opacity);
+    }
+
+    if (opacity > 0.0f)
+    {
+        SetAlphaBlending();
+
+        const Color dim =
+        {
+            .m_red = 0,
+            .m_green = 0,
+            .m_blue = 0,
+            .m_alpha = static_cast<u8>(0x62 * opacity),
+        };
+
+        DrawSprite(display, 0, OsdTop(display), display.width, OsdTop(display) + OsdHeight(display), dim, true);
+        m_memory_cards.DrawDetails(m_pulse_phase, opacity, m_save_size_pending,
+                                   SaveDetailsView::Details, false);
+    }
+}
+
+void OsdUi::DrawSettings() const
+{
+    const auto& display = g_renderer->Display();
+    const float opacity = OsdSmoothStep(static_cast<float>(m_overlay_frame) / overlay_frames);
+    const Font font = UploadOsdFont(m_pulse_phase);
+    const float ring_opacity = 1.0f - opacity;
+
+    for (u32 index = 0; index < setting_count && ring_opacity > 0.0f; ++index)
+    {
+        const float offset = static_cast<float>(index) - m_settings_position;
+        float distance = offset;
+
+        if (offset < 0)
+        {
+            distance = -offset;
+        }
+
+        const u16 x = static_cast<u16>(200.0f + distance * 42.0f);
+        const u16 y = static_cast<u16>(95.0f + offset * 28.0f);
+
+        const Color selected =
+        {
+            .m_red = 0xff,
+            .m_green = 0xff,
+            .m_blue = 0xff,
+            .m_alpha = static_cast<u8>(0x80 * ring_opacity),
+        };
+
+        const float visibility = OsdRingVisibility(distance);
+
+        const Color normal =
+        {
+            .m_red = 0x78,
+            .m_green = 0x78,
+            .m_blue = 0x78,
+            .m_alpha = static_cast<u8>(0x60 * visibility * ring_opacity),
+        };
+
+        DrawMenuEntry(display, font, setting_names[index], x, y,
+                      index == m_setting, selected, normal, selected.m_alpha);
+    }
+
+    if (m_notice_frames > 0 && ring_opacity > 0.0f)
+    {
+        const Color notice =
+        {
+            .m_red = 0xff,
+            .m_green = 0xff,
+            .m_blue = 0xff,
+            .m_alpha = static_cast<u8>(0x68 * ring_opacity),
+        };
+
+        DrawCenteredText(display, font, "Could not save settings", 190, 181, notice);
+    }
+
+    if (opacity <= 0.0f)
+    {
+        return;
+    }
+
+    SetAlphaBlending();
+
+    const Color dim =
+    {
+        .m_red = 0,
+        .m_green = 0,
+        .m_blue = 0,
+        .m_alpha = static_cast<u8>(0x62 * opacity),
+    };
+
+    DrawSprite(display, 0, OsdTop(display), display.width, OsdTop(display) + OsdHeight(display), dim, true);
+
+    const Color header =
+    {
+        .m_red = 0xff,
+        .m_green = 0xff,
+        .m_blue = 0xff,
+        .m_alpha = static_cast<u8>(0x80 * opacity),
+    };
+
+    const Color normal =
+    {
+        .m_red = 0xa0,
+        .m_green = 0xa0,
+        .m_blue = 0xa0,
+        .m_alpha = static_cast<u8>(0x70 * opacity),
+    };
+
+    DrawCenteredText(display, font, setting_names[m_setting], 320, 62, header);
+    DrawMenuEntry(display, font, "Off", 320, 95, !m_choice, header, normal, header.m_alpha);
+    DrawMenuEntry(display, font, "On", 320, 126, m_choice, header, normal, header.m_alpha);
+}
+
+void OsdUi::Draw() const
+{
+    switch (m_screen)
+    {
+    case OsdScreen::OpeningMemoryCards:
+    case OsdScreen::ClosingMemoryCards:
+        DrawMemoryCardTransition();
+        return;
+    case OsdScreen::MemoryCards:
+        m_memory_cards.Draw(m_yaw, m_pitch, m_pulse_phase);
+        return;
+    case OsdScreen::SaveDetails:
+    case OsdScreen::ConfirmSaveDelete:
+        DrawSaveDetails();
+        return;
+    default:
+        break;
+    }
+
+    const auto& display = g_renderer->Display();
+    DrawOsdBackdrop(display, m_yaw, m_pitch, OsdBobOffset(m_pulse_phase));
+
+    if (m_screen == OsdScreen::Settings || m_screen == OsdScreen::SettingChoice)
+    {
+        DrawSettings();
+        return;
+    }
+
+    const Font font = UploadOsdFont(m_pulse_phase);
+
+    if (m_screen == OsdScreen::MainMenu)
+    {
+        DrawMenu(display, font, m_selection, m_menu_position, m_cdvd.GetMediaState());
+    }
+    else
+    {
+        DrawBootStatus(display, font, m_screen);
+    }
+}
+
+void OsdUi::DrawEntrance(float cube_opacity, float text_opacity) const
+{
+    const auto& display = g_renderer->Display();
+    DrawOsdCube(display, m_yaw, m_pitch, OsdBobOffset(m_pulse_phase), 1.0f, cube_opacity);
+
+    if (text_opacity > 0.0f)
+    {
+        const Font font = UploadOsdFont(m_pulse_phase, text_opacity);
+        DrawMenu(display, font, m_selection, m_menu_position, m_cdvd.GetMediaState(), text_opacity);
+    }
+}
+
+void OsdUi::BootProgram()
+{
+    if (!m_intro_audio.Stop(m_sif))
+    {
+        log_error("Unable to stop startup audio before boot");
+        m_screen = OsdScreen::LoadFailed;
+        return;
+    }
+
+    const bool pad_stopped = m_gamepad.Stop(m_sif);
+    const bool disc_stopped = m_cdvd.Stop(m_sif);
+
+    if (pad_stopped && disc_stopped)
+    {
+        m_disc_boot.Execute();
+    }
+    else
+    {
+        log_error("Unable to stop OSD status DMA before boot");
+    }
+
+    m_gamepad.Initialize(m_sif, m_loadfile, m_loadfile_buffer);
+    m_cdvd.Initialize(m_sif, m_loadfile, m_loadfile_buffer);
+    m_screen = OsdScreen::LoadFailed;
+}

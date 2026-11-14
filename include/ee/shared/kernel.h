@@ -1,0 +1,30 @@
+// SPDX-FileCopyrightText: 2026 Teal Alchemist
+// SPDX-License-Identifier: MIT-0
+
+#pragma once
+
+#include <common/compiler.h>
+#include <common/types.h>
+
+EXTERN_C_BEGIN
+
+typedef void (*ee_thread_entry)(void*);
+
+s32 ee_kernel_create_thread(ee_thread_entry entry, void *stack,
+                            u32 stack_size, u32 priority);
+s32 ee_kernel_start_thread(s32 id, void *argument);
+s32 ee_kernel_terminate_thread(s32 id);
+s32 ee_kernel_delete_thread(s32 id);
+s32 ee_kernel_get_thread_id();
+s32 ee_kernel_create_semaphore(u32 initial_count, u32 maximum_count);
+s32 ee_kernel_delete_semaphore(s32 id);
+s32 ee_kernel_signal_semaphore(s32 id);
+s32 ee_kernel_wait_semaphore(s32 id);
+
+void ee_kernel_print(const char *message);
+s32 ee_kernel_exec(void *entry, void *global_pointer,
+                   s32 argument_count, char **arguments);
+s32 ee_kernel_load_exec(const char *path, s32 argument_count,
+                        char **arguments);
+
+EXTERN_C_END

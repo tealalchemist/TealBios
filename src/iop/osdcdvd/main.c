@@ -1,0 +1,40 @@
+// SPDX-FileCopyrightText: 2026 Teal Alchemist
+// SPDX-License-Identifier: MIT-0
+
+// OSDCDVD is part of the TealBios menu, not the original BIOS. It reports the
+// disc state to OSDSYS through the OSD status service, and reads and writes the
+// console settings stored by the CDVD controller.
+
+#include <common/compiler.h>
+#include <ipc/osd_status.h>
+#include <iop/cdvdman/cdvdman.h>
+#include <iop/irx/module.h>
+
+#include <iop/shared/status_service.h>
+
+struct iop_module_identity _irx_id =
+{
+    .name = "OSDCDVD",
+    .version = 0x0100,
+};
+
+u32 osd_disc_settings_rpc(int function, u32 input);
+
+enum { CDVD_MAN_READY = 2 };
+
+static bool sample_disc(u32 *first, u32 *second)
+{
+    *first = iop_cdvd_get_disk_type();
+    *second = iop_cdvd_disk_ready(1) == CDVD_MAN_READY ? OSD_DISC_READY : 0;
+    return true;
+}
+
+int _start(MAYBE_UNUSED int argc, MAYBE_UNUSED char **argv)
+{
+    if (osd_status_start(OSD_DISC_SERVICE, 16000, sample_disc, osd_disc_settings_rpc))
+    {
+        return IOP_MODULE_RESIDENT;
+    }
+
+    return IOP_MODULE_NON_RESIDENT;
+}

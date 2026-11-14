@@ -1,0 +1,36 @@
+// SPDX-FileCopyrightText: 2026 Teal Alchemist
+// SPDX-License-Identifier: MIT-0
+
+#pragma once
+
+#include <common/compiler.h>
+#include <common/types.h>
+
+enum
+{
+    OSD_PAD_SERVICE = 0x80005450,
+    OSD_DISC_SERVICE = 0x80005444,
+    OSD_STATUS_SET_DESTINATION = 0,
+    OSD_DISC_READ_SETTINGS = 1,
+    OSD_DISC_WRITE_SETTINGS = 2,
+    OSD_SETTING_AUTO_BOOT = 1,
+    OSD_SETTING_PLAY_INTRO = 2,
+    OSD_SETTING_MENU_EFFECTS = 4,
+    OSD_SETTING_AMBIENT_SOUND = 8,
+    OSD_SETTING_DEFAULTS = OSD_SETTING_PLAY_INTRO | OSD_SETTING_MENU_EFFECTS
+                         | OSD_SETTING_AMBIENT_SOUND,
+    OSD_SETTING_MASK = OSD_SETTING_AUTO_BOOT | OSD_SETTING_DEFAULTS,
+    OSD_SETTINGS_OK = 1u << 31,
+    OSD_PAD_CONNECTED = 1u << 16,
+    OSD_DISC_READY = 1,
+};
+
+typedef struct osd_status_packet
+{
+    u32 sequence;
+    u32 first;
+    u32 second;
+    u32 end_sequence;
+} osd_status_packet;
+
+STATIC_ASSERT(sizeof(osd_status_packet) == 16, "OSD status DMA packet size changed");

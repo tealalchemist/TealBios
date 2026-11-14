@@ -1,0 +1,23 @@
+// SPDX-FileCopyrightText: 2026 Teal Alchemist
+// SPDX-License-Identifier: MIT-0
+
+#pragma once
+
+// CDVDFSV's RPC services and their function numbers.
+enum
+{
+    CDVD_INIT_SERVICE_ID = 0x80000592,
+    CDVD_SCMD_SERVICE_ID = 0x80000593,
+    CDVD_NCMD_SERVICE_ID = 0x80000595,
+    CDVD_DISK_READY_SERVICE_ID = 0x8000059a,
+
+    CDVD_SCMD_READ_CLOCK = 1,
+    CDVD_SCMD_GET_DISK_TYPE = 3,
+    CDVD_SCMD_GET_ERROR = 4,
+    CDVD_SCMD_TRAY_REQUEST = 5,
+    CDVD_SCMD_STATUS = 12,
+    CDVD_SCMD_BREAK = 22,
+
+    CDVD_NCMD_READ = 1,
+    CDVD_NCMD_DISK_READY = 14,
+};

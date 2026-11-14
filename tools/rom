@@ -1,0 +1,350 @@
+#!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 Teal Alchemist
+# SPDX-License-Identifier: MIT-0
+
+"""Extract and rebuild PS2 ROMDIR images. Paths in manifests are relative to them."""
+import argparse
+import base64
+from datetime import date
+import json
+from pathlib import Path
+import re
+import struct
+import sys
+
+try:
+    import yaml
+except ImportError:
+    sys.exit('PyYAML is required. Run: source venv/bin/activate && pip install -r requirements.txt')
+
+ENTRY = struct.Struct('<10sHI')
+
+
+def aligned(size):
+    return (size + 15) & ~15
+
+
+def read_directory(data):
+    # Embedded ROM files can contain their own ROMDIR. The outer RESET starts at 0.
+    for offset in range(0, len(data) - 32, 16):
+        name, _, size = ENTRY.unpack_from(data, offset)
+        if name.rstrip(b'\0') != b'RESET' or aligned(size) != offset:
+            continue
+        if data[offset + 16:offset + 26].rstrip(b'\0') != b'ROMDIR':
+            continue
+        entries, position, cursor = [], 0, offset
+        while cursor + 16 <= len(data):
+            raw_name, ext_size, size = ENTRY.unpack_from(data, cursor)
+            if raw_name == bytes(10):
+                break
+            name = raw_name.rstrip(b'\0').decode('ascii')
+            if not name or any(c not in 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-' for c in name):
+                raise ValueError(f'Unsafe ROM name: {name!r}')
+            if position + aligned(size) > len(data):
+                raise ValueError(f'{name} extends beyond the image')
+            entries.append(dict(name=name, source=f'files/{len(entries):03d}_{name}', size=size,
+                                offset=position, extinfo_size=ext_size,
+                                raw_name=raw_name.hex(),
+                                padding=base64.b64encode(data[position + size:position + aligned(size)]).decode()))
+            position += aligned(size)
+            cursor += 16
+        else:
+            raise ValueError('Unterminated ROMDIR')
+        if len(entries) < 3 or entries[2]['name'] != 'EXTINFO':
+            raise ValueError('Expected EXTINFO after ROMDIR')
+        if (len(entries) + 1) * 16 > entries[1]['size']:
+            raise ValueError('ROMDIR is too small for its entries')
+        if sum(e['extinfo_size'] for e in entries) != entries[2]['size']:
+            raise ValueError('EXTINFO size does not match directory records')
+        return entries, position
+    raise ValueError('No outer ROMDIR found')
+
+
+def write_new(path, data, force):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open('wb' if force else 'xb') as stream:
+        stream.write(data)
+
+
+def extract(args):
+    data = args.image.read_bytes()
+    entries, end = read_directory(data)
+    output = args.output or args.image.parent / args.image.stem
+    # Check all destinations before writing any extraction artifacts.
+    destinations = [output / e['source'] for e in entries]
+    destinations += [output / 'tail.bin', output / 'metadata.json']
+    if not args.force and any(p.exists() for p in destinations):
+        raise ValueError('Extraction output exists; use --force to overwrite')
+    for entry in entries:
+        start = entry['offset']
+        write_new(output / entry['source'], data[start:start + entry['size']], args.force)
+    write_new(output / 'tail.bin', data[end:], args.force)
+    metadata = dict(version=1, image_size=len(data), tail='tail.bin', entries=entries)
+    write_new(output / 'metadata.json', (json.dumps(metadata, indent=2) + '\n').encode(), args.force)
+    print(f'Extracted {len(entries)} entries to {output}')
+
+
+def generate_manifest(args):
+    metadata_path = args.directory / 'metadata.json'
+    metadata = json.loads(metadata_path.read_text())
+    output = args.output or args.directory / 'manifest.yml'
+    # Keep references correct even when the manifest lives elsewhere.
+    import os
+    for entry in metadata['entries']:
+        entry['source'] = os.path.relpath(args.directory / entry['source'], output.parent)
+    metadata['tail'] = os.path.relpath(args.directory / metadata['tail'], output.parent)
+    write_new(output, yaml.safe_dump(metadata, sort_keys=False).encode(), args.force)
+    print(f'Wrote {output}')
+
+
+def generate_romver(args):
+    config = yaml.safe_load(args.config.read_text())
+    if not isinstance(config, dict) or set(config) != {'version', 'region', 'type'}:
+        raise ValueError('ROMVER config must contain only version, region, and type')
+    version = config['version']
+    if not isinstance(version, str) or not re.fullmatch(r'[0-9]{2}\.[0-9]{2}', version):
+        raise ValueError('ROMVER version must be a quoted string such as "01.60"')
+    if config['region'] not in ('J', 'A', 'E', 'H', 'C', 'T', 'X', 'P'):
+        raise ValueError('Unsupported ROMVER region')
+    if config['type'] not in ('C', 'D'):
+        raise ValueError('ROMVER type must be C (console) or D (development)')
+    contents = (version.replace('.', '') + config['region'] + config['type']
+                + date.today().strftime('%Y%m%d') + '\n\0').encode('ascii')
+    output = args.output
+    if output is None:
+        raise ValueError('generate_romver requires --output')
+    if output.resolve() == args.config.resolve():
+        raise ValueError('Output must not overwrite the configuration')
+    # CMake checks this each build; preserve the timestamp when nothing changed.
+    if output.exists() and output.read_bytes() == contents:
+        return
+    write_new(output, contents, args.force)
+    print(f'Generated {output}')
+
+
+def boot_config_contents(config):
+    if not isinstance(config, dict) or set(config) != {'start_address', 'modules'}:
+        raise ValueError('Boot config must contain only start_address and modules')
+    address = config['start_address']
+    if type(address) is not int or not 0 <= address <= 0xffffffff:
+        raise ValueError('start_address must be an unsigned 32-bit integer (e.g. 0x800)')
+    modules = config['modules']
+    if not isinstance(modules, list) or not modules:
+        raise ValueError('modules must be a nonempty ordered list')
+    for name in modules:
+        if not isinstance(name, str) or not re.fullmatch(r'[A-Za-z0-9_-]{1,10}', name):
+            raise ValueError(f'Invalid boot module name: {name!r}')
+    if modules[:2] != ['SYSMEM', 'LOADCORE']:
+        raise ValueError('Boot modules must start with SYSMEM followed by LOADCORE')
+    return ('\n'.join([f'@{address:X}', *modules]) + '\n').encode('ascii')
+
+
+def generate_iopbtconf(args):
+    contents = boot_config_contents(yaml.safe_load(args.config.read_text()))
+    write_generated_config(args, contents)
+
+
+def generate_boot_rom(args):
+    contents = boot_config_contents(yaml.safe_load(args.config.read_text()))
+    # UDNL expects a ROMDIR at offset zero and a nested IOPBTCONF entry.
+    records = [('RESET', 0), ('ROMDIR', 5 * ENTRY.size),
+               ('EXTINFO', 0), ('IOPBTCONF', len(contents))]
+    directory = b''.join(ENTRY.pack(name.encode('ascii'), 0, size)
+                         for name, size in records) + bytes(ENTRY.size)
+    image = directory + contents + bytes(aligned(len(contents)) - len(contents))
+    read_directory(image)
+    write_generated_config(args, image)
+
+
+def generate_verstr(args):
+    config = yaml.safe_load(args.config.read_text())
+    if not isinstance(config, dict) or set(config) != {'version_text', 'product_text'}:
+        raise ValueError('VERSTR requires version_text and product_text')
+    fields = [config['version_text'], config['product_text']]
+    if any(not isinstance(field, str) or not field or '\0' in field for field in fields):
+        raise ValueError('VERSTR fields must be nonempty strings without NUL')
+    write_generated_config(args, ('\0\0' + '\0'.join(fields) + '\0\0').encode('ascii'))
+
+
+def write_generated_config(args, contents):
+    if args.output is None:
+        raise ValueError('Configuration generation requires --output')
+    if args.output.resolve() == args.config.resolve():
+        raise ValueError('Output must not overwrite the configuration')
+    write_new(args.output, contents, args.force)
+    print(f'Generated {args.output}')
+
+
+def select_variant(entries, variant):
+    """Apply a variant's per-entry sources. A null source omits the entry."""
+    known = set()
+    for entry in entries:
+        variants = entry.get('variants', {})
+        if not isinstance(variants, dict):
+            raise ValueError(f"{entry['name']}: variants must be a mapping")
+        known.update(variants)
+    if variant is None:
+        return entries
+    if variant not in known:
+        raise ValueError(f'Unknown variant {variant!r}; the manifest defines {sorted(known)}')
+    selected = []
+    for entry in entries:
+        variants = entry.get('variants', {})
+        if variant not in variants:
+            selected.append(entry)
+        elif variants[variant] is not None:
+            selected.append({**entry, 'source': variants[variant]})
+    return selected
+
+
+def pack_project(args, manifest):
+    if args.module_dir is None or args.output is None:
+        raise ValueError('Project manifests require --module-dir and --output')
+    settings = manifest['rom']
+    image_size, fill = settings['size'], settings.get('fill', 0xff)
+    if type(image_size) is not int or image_size <= 0:
+        raise ValueError('rom.size must be a positive integer')
+    if type(fill) is not int or not 0 <= fill <= 255:
+        raise ValueError('rom.fill must be a byte')
+    entries = select_variant(manifest['files'], getattr(args, 'variant', None))
+    names = [e['name'] for e in entries]
+    if not names or names[0] != 'RESET' or len(set(names)) != len(names):
+        raise ValueError('Project entries must be unique and start with RESET')
+    if any(not isinstance(n, str) or not re.fullmatch(r'[A-Za-z0-9_-]{1,10}', n)
+           for n in names):
+        raise ValueError('ROM names must contain 1–10 ASCII letters, digits, underscores or hyphens')
+    if 'ROMDIR' in names or 'EXTINFO' in names:
+        raise ValueError('ROMDIR and EXTINFO are generated automatically')
+    sources = [args.module_dir / e['source'] for e in entries]
+    if args.output.resolve() in {p.resolve() for p in [args.manifest, *sources]}:
+        raise ValueError('Output must not overwrite an input file')
+    files = [p.read_bytes() for p in sources]
+    extinfo = b''
+    if 'serial' in settings:
+        serial = settings['serial']
+        if not isinstance(serial, str) or not re.fullmatch(r'[A-Za-z0-9-]{1,15}', serial):
+            raise ValueError('rom.serial must contain 1–15 ASCII letters, digits or hyphens')
+        # RESET has a 12-byte comment record. The ROMDIR comment payload
+        # then starts at EXTINFO+0x10, where PCSX2 reads the serial.
+        extinfo = struct.pack('<HBB8s', 0, 8, 3, b'RESET')
+        extinfo += struct.pack('<HBB16s', 0, 16, 3, serial.encode('ascii'))
+    # Every fixed offset gets a padding record so the directory size can
+    # be calculated before laying out any payloads.
+    if 'offset' in entries[0]:
+        raise ValueError('RESET must start at offset zero')
+    pinned_count = sum('offset' in entry for entry in entries)
+    directory_size = (len(entries) + pinned_count + 3) * ENTRY.size
+    records = [(names[0], files[0]), ('ROMDIR', bytes(directory_size)),
+               ('EXTINFO', extinfo)]
+    position = aligned(len(files[0])) + directory_size + aligned(len(extinfo))
+    for entry, contents in zip(entries[1:], files[1:]):
+        if 'offset' in entry:
+            offset = entry['offset']
+            if type(offset) is not int or offset % 16 or not position <= offset < image_size:
+                raise ValueError(f"{entry['name']}: invalid or overlapping ROM offset")
+            records.append(('-', bytes([fill]) * (offset - position)))
+            position = offset
+        records.append((entry['name'], contents))
+        position += aligned(len(contents))
+    metadata_sizes = (12, 20) if extinfo else (0, 0)
+    directory = b''.join(
+        ENTRY.pack(n.encode('ascii'), metadata_sizes[index] if index < 2 else 0, len(b))
+        for index, (n, b) in enumerate(records))
+    directory += bytes(ENTRY.size)
+    records[1] = ('ROMDIR', directory)
+    result = bytearray()
+    for _, contents in records:
+        result.extend(contents)
+        result.extend(bytes([fill]) * (aligned(len(contents)) - len(contents)))
+    if len(result) > image_size:
+        raise ValueError('Packed files exceed the image size')
+    result.extend(bytes([fill]) * (image_size - len(result)))
+    read_directory(result)
+    write_new(args.output, result, args.force)
+    print(f'Packed {len(records)} entries into {args.output} ({len(result)} bytes)')
+
+
+def pack(args):
+    manifest = yaml.safe_load(args.manifest.read_text())
+    if 'rom' in manifest and 'files' in manifest:
+        return pack_project(args, manifest)
+    if manifest['version'] != 1:
+        raise ValueError('Unsupported manifest version')
+    entries = manifest['entries']
+    names = [e['name'] for e in entries]
+    if names[:3] != ['RESET', 'ROMDIR', 'EXTINFO']:
+        raise ValueError('Expected entries starting with RESET, ROMDIR, EXTINFO')
+    root = args.manifest.parent
+    module_root = args.module_dir or root
+    files = [(module_root / e['source']).read_bytes() for e in entries]
+    if len(files[1]) < (len(entries) + 1) * 16:
+        raise ValueError('ROMDIR source is too small for the entry count')
+    if sum(e['extinfo_size'] for e in entries) != len(files[2]):
+        raise ValueError('EXTINFO sizes do not match its source file')
+    directory = bytearray(files[1])
+    for index, (entry, contents) in enumerate(zip(entries, files)):
+        name = entry['name'].encode('ascii')
+        if not 1 <= len(name) <= 10 or b'\0' in name:
+            raise ValueError(f'Invalid ROM name: {entry["name"]!r}')
+        raw_name = bytes.fromhex(entry['raw_name'])
+        if raw_name.rstrip(b'\0') != name:
+            raw_name = name.ljust(10, b'\0')
+        ENTRY.pack_into(directory, index * 16, raw_name, entry['extinfo_size'], len(contents))
+    directory[len(entries) * 16:(len(entries) + 1) * 16] = bytes(16)
+    files[1] = bytes(directory)
+    result = bytearray()
+    for entry, contents in zip(entries, files):
+        result.extend(contents)
+        pad_size = aligned(len(contents)) - len(contents)
+        padding = base64.b64decode(entry['padding'], validate=True)
+        result.extend(padding if len(padding) == pad_size else b'\xff' * pad_size)
+    tail = (root / manifest['tail']).read_bytes()
+    available = manifest['image_size'] - len(result)
+    if available < 0:
+        raise ValueError('Packed files exceed the image size')
+    if available < len(tail):
+        removed = tail[:len(tail) - available]
+        if any(byte != 0xff for byte in removed):
+            raise ValueError('Growth would overwrite preserved non-FF tail data')
+        tail = tail[len(removed):]
+    result.extend(b'\xff' * (available - len(tail)))
+    result.extend(tail)
+    read_directory(result)
+    output = args.output or args.manifest.parent / 'repacked.bin'
+    # Never overwrite an input source, even with --force.
+    inputs = [args.manifest, root / manifest['tail']] + [module_root / e['source'] for e in entries]
+    if output.resolve() in {p.resolve() for p in inputs}:
+        raise ValueError('Output must not overwrite an input file')
+    write_new(output, result, args.force)
+    print(f'Packed {len(entries)} entries into {output} ({len(result)} bytes)')
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    commands = parser.add_subparsers(dest='command', required=True)
+    for name, function, argument in [('extract', extract, 'image'),
+                                     ('generate_manifest', generate_manifest, 'directory'),
+                                     ('generate_romver', generate_romver, 'config'),
+                                     ('generate_iopbtconf', generate_iopbtconf, 'config'),
+                                     ('generate_boot_rom', generate_boot_rom, 'config'),
+                                     ('generate_verstr', generate_verstr, 'config'),
+                                     ('pack', pack, 'manifest')]:
+        command = commands.add_parser(name, help=function.__name__.replace('_', ' '))
+        command.add_argument(argument, type=Path)
+        command.add_argument('-o', '--output', type=Path)
+        command.add_argument('--force', action='store_true', help='Overwrite existing output')
+        command.set_defaults(function=function)
+        if name == 'pack':
+            command.add_argument('--module-dir', type=Path,
+                                 help='Base directory for module source filenames')
+            command.add_argument('--variant',
+                                 help='Apply this variant\'s entry sources from the manifest')
+    args = parser.parse_args()
+    try:
+        args.function(args)
+    except (OSError, ValueError, KeyError, TypeError, struct.error, yaml.YAMLError) as error:
+        parser.exit(1, f'rom: {error}\n')
+
+
+if __name__ == '__main__':
+    main()

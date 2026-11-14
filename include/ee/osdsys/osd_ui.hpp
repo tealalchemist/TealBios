@@ -1,0 +1,91 @@
+// SPDX-FileCopyrightText: 2026 Teal Alchemist
+// SPDX-License-Identifier: MIT-0
+
+#pragma once
+
+#include <ee/shared/cdvd.h>
+#include <ee/shared/fileio.h>
+
+#include <ee/osdsys/disc_boot.hpp>
+#include <ee/osdsys/memory_card_browser.hpp>
+
+class Cdvd;
+class Gamepad;
+class IntroAudio;
+
+enum class OsdScreen : u8
+{
+    MainMenu,
+    OpeningMemoryCards,
+    MemoryCards,
+    ClosingMemoryCards,
+    SaveDetails,
+    ConfirmSaveDelete,
+    Settings,
+    SettingChoice,
+    ReadingDisc,
+    LoadingProgram,
+    InvalidConfiguration,
+    LoadFailed,
+};
+
+class OsdUi
+{
+public:
+    OsdUi(Gamepad& gamepad, Cdvd& cdvd, MemoryCardBrowser& memory_cards,
+          IntroAudio& intro_audio, ee_sif_command_context& sif, ee_sif_rpc_client& fileio,
+          ee_sif_rpc_client& loadfile, u8* loadfile_buffer, u32 options);
+    void Update();
+    void AdvanceIntroAudio(u32 fade_frames = 0);
+    void AfterPresent(bool menu_audio = true);
+    void Draw() const;
+    void DrawEntrance(float cube_opacity, float text_opacity) const;
+
+private:
+    int ReadStickNavigation();
+    bool Confirm();
+    void Back();
+    void UpdateMainMenu(bool navigate_up, bool navigate_down);
+    void UpdateMemoryCards(bool navigate_up, bool navigate_down);
+    void UpdateSaveDetails();
+    void UpdateSaveDelete(bool navigate_up, bool navigate_down);
+    void UpdateSettings(bool navigate_up, bool navigate_down);
+    void DrawSaveDetails() const;
+    void DrawSettings() const;
+    void BootProgram();
+    void DrawMemoryCardTransition() const;
+
+    bool m_save_size_pending{};
+    bool m_delete_selected{};
+    bool m_delete_unavailable{};
+    Gamepad& m_gamepad;
+    Cdvd& m_cdvd;
+    MemoryCardBrowser& m_memory_cards;
+    IntroAudio& m_intro_audio;
+    ee_sif_command_context& m_sif;
+    ee_sif_rpc_client& m_loadfile;
+    u8* m_loadfile_buffer;
+    DiscBoot m_disc_boot;
+    OsdScreen m_screen{ OsdScreen::MainMenu };
+    u32 m_selection{ 1 };
+    u32 m_options;
+    bool m_auto_boot_pending;
+    u32 m_startup_frames{};
+    u32 m_no_disc_frames{};
+    u32 m_setting{};
+    float m_settings_position{};
+    bool m_choice{};
+    bool m_overlay_closing{};
+    u32 m_overlay_frame{};
+    u32 m_notice_frames{};
+    u32 m_card_transition_frame{};
+    float m_menu_position{ 1.0f };
+    float m_yaw{};
+    float m_yaw_velocity{ 0.012f };
+    float m_pitch{};
+    float m_pulse_phase{};
+    int m_stick_direction{};
+    bool m_move_sound{};
+    u32 m_confirm_frames{};
+    u32 m_boot_sound_frames{};
+};

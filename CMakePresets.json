@@ -2,13 +2,13 @@
   "version": 8,
   "configurePresets": [
     {
-      "name": "reset-base",
+      "name": "base",
       "hidden": true,
       "generator": "Ninja",
       "binaryDir": "${sourceDir}/build/${presetName}",
-      "toolchainFile": "${sourceDir}/cmake/toolchains/iop.cmake",
       "cacheVariables": {
-        "PS2DEV_ROOT": "/usr/local/ps2dev"
+        "PS2DEV_ROOT": "/usr/local/ps2dev",
+        "Python3_EXECUTABLE": "${sourceDir}/venv/bin/python"
       },
       "condition": {
         "type": "equals",
@@ -17,17 +17,17 @@
       }
     },
     {
-      "name": "reset-debug",
-      "displayName": "TealBios RESET Debug",
-      "inherits": "reset-base",
+      "name": "debug",
+      "displayName": "TealBios Debug",
+      "inherits": "base",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Debug"
       }
     },
     {
-      "name": "reset-release",
-      "displayName": "TealBios RESET Release",
-      "inherits": "reset-base",
+      "name": "release",
+      "displayName": "TealBios Release",
+      "inherits": "base",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Release"
       }
@@ -35,12 +35,28 @@
   ],
   "buildPresets": [
     {
-      "name": "reset-debug",
-      "configurePreset": "reset-debug"
+      "name": "debug",
+      "configurePreset": "debug"
     },
     {
-      "name": "reset-release",
-      "configurePreset": "reset-release"
+      "name": "release",
+      "configurePreset": "release"
+    }
+  ],
+  "testPresets": [
+    {
+      "name": "debug",
+      "configurePreset": "debug",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "release",
+      "configurePreset": "release",
+      "output": {
+        "outputOnFailure": true
+      }
     }
   ]
 }

@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Teal Alchemist
+# SPDX-License-Identifier: MIT-0
+
 set(CMAKE_SYSTEM_NAME Generic)
 set(CMAKE_SYSTEM_PROCESSOR mips64r5900el)
 set(CMAKE_TRY_COMPILE_TARGET_TYPE STATIC_LIBRARY)

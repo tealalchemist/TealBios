@@ -1,0 +1,2178 @@
+{
+  "libraries": {
+    "cdvdman@0101": {
+      "name": "cdvdman",
+      "version": 257,
+      "symbols": {
+        "iop_cdvd_init": 4,
+        "iop_cdvd_read": 6,
+        "iop_cdvd_sync": 11,
+        "iop_cdvd_get_error": 8,
+        "iop_cdvd_get_disk_type": 12,
+        "iop_cdvd_disk_ready": 13,
+        "iop_cdvd_tray_request": 14,
+        "iop_cdvd_read_clock": 24,
+        "iop_cdvd_status": 28,
+        "iop_cdvd_break": 39
+      }
+    },
+    "excepman@0101": {
+      "name": "excepman",
+      "version": 257,
+      "symbols": {
+        "iop_get_exception_handlers_table": 3,
+        "iop_register_exception_handler": 4,
+        "iop_register_priority_exception_handler": 5,
+        "iop_register_default_exception_handler": 6,
+        "iop_release_exception_handler": 7,
+        "iop_release_default_exception_handler": 8
+      }
+    },
+    "intrman@0101": {
+      "name": "intrman",
+      "version": 257,
+      "symbols": {
+        "iop_register_interrupt_handler": 4,
+        "iop_release_interrupt_handler": 5,
+        "iop_enable_interrupt": 6,
+        "iop_disable_interrupt": 7,
+        "iop_cpu_enable_interrupts": 9,
+        "iop_cpu_execute_kernel_mode": 14
+      }
+    },
+    "intrman@0102": {
+      "name": "intrman",
+      "version": 258,
+      "symbols": {
+        "iop_cpu_suspend_interrupts": 17,
+        "iop_cpu_resume_interrupts": 18,
+        "iop_query_interrupt_context": 23,
+        "iop_set_new_context_callback": 28,
+        "iop_set_preemption_callback": 30
+      }
+    },
+    "heaplib@0101": {
+      "name": "heaplib",
+      "version": 257,
+      "symbols": {
+        "iop_create_heap": 4,
+        "iop_delete_heap": 5,
+        "iop_allocate_heap_memory": 6,
+        "iop_free_heap_memory": 7,
+        "iop_heap_total_free_size": 8,
+        "iop_prepare_heap": 11,
+        "iop_heap_chunk_free_size": 15
+      }
+    },
+    "ioman@0102": {
+      "name": "ioman",
+      "version": 258,
+      "symbols": {
+        "iop_open": 4,
+        "iop_close": 5,
+        "iop_read": 6,
+        "iop_seek": 8,
+        "iop_add_driver": 20,
+        "iop_delete_driver": 21,
+        "iop_write": 7
+      }
+    },
+    "loadcore@0101": {
+      "name": "loadcore",
+      "version": 257,
+      "symbols": {
+        "iop_register_library_entries": 6,
+        "iop_register_non_auto_link_entries": 10,
+        "iop_query_boot_mode": 12,
+        "iop_add_post_boot_callback": 20,
+        "iop_get_loadcore_information": 3,
+        "iop_flush_instruction_cache": 4,
+        "iop_link_library_entries": 8,
+        "iop_unlink_library_entries": 9,
+        "iop_register_module": 16,
+        "iop_release_module": 17,
+        "iop_set_cache_control": 21,
+        "iop_probe_executable": 22,
+        "iop_load_executable": 23
+      }
+    },
+    "mcman@0101": {
+      "name": "mcman",
+      "version": 257,
+      "symbols": {
+        "iop_mc_detect_card": 5,
+        "iop_mc_open": 6,
+        "iop_mc_close": 7,
+        "iop_mc_read": 8,
+        "iop_mc_seek": 10,
+        "iop_mc_get_directory": 12,
+        "iop_mc_get_free_clusters": 38,
+        "iop_mc_get_type": 39
+      }
+    },
+    "modload@0101": {
+      "name": "modload",
+      "version": 257,
+      "symbols": {
+        "iop_load_start_module": 7,
+        "iop_reboot_start": 4
+      }
+    },
+    "romdrv@0201": {
+      "name": "romdrv",
+      "version": 513,
+      "symbols": {
+        "iop_romdrv_register_volume": 4
+      }
+    },
+    "sifcmd@0101": {
+      "name": "sifcmd",
+      "version": 257,
+      "symbols": {
+        "iop_sif_exit_command": 5,
+        "iop_sif_get_software_register": 6,
+        "iop_sif_set_software_register": 7,
+        "iop_sif_set_command_buffer": 8,
+        "iop_sif_set_system_command_buffer": 9,
+        "iop_sif_remove_command_handler": 11,
+        "iop_sif_send_command": 12,
+        "iop_sif_send_command_interrupt": 13,
+        "iop_sif_init_rpc": 14,
+        "iop_sif_bind_rpc": 15,
+        "iop_sif_call_rpc": 16,
+        "iop_sif_register_rpc": 17,
+        "iop_sif_check_rpc": 18,
+        "iop_sif_set_rpc_queue": 19,
+        "iop_sif_get_next_request": 20,
+        "iop_sif_execute_request": 21,
+        "iop_sif_rpc_loop": 22,
+        "iop_sif_get_other_data": 23,
+        "iop_sif_remove_rpc": 24,
+        "iop_sif_remove_rpc_queue": 25,
+        "iop_sif_set_dma_callback": 26,
+        "iop_sif_clear_dma_callback": 27,
+        "iop_sif_init_command": 4,
+        "iop_sif_add_command_handler": 10
+      }
+    },
+    "sifman@0101": {
+      "name": "sifman",
+      "version": 257,
+      "symbols": {
+        "iop_sif_shutdown": 2,
+        "iop_sif_set_dma_chain": 6,
+        "iop_sif_set_sm_flag": 24,
+        "iop_sif_set_dma": 7,
+        "iop_sif_dma_status": 8,
+        "iop_sif_init": 5,
+        "iop_sif_get_ms_flag": 21,
+        "iop_sif_set_ms_flag": 22,
+        "iop_sif_get_sm_flag": 23,
+        "iop_sif_check_init": 29,
+        "iop_sif_get_sub_address": 26,
+        "iop_sif_set_sub_address": 27,
+        "iop_sif_set_dma_interrupt_handler": 30,
+        "iop_sif_reset_dma_interrupt_handler": 31
+      }
+    },
+    "dmacman@0102": {
+      "name": "dmacman",
+      "version": 258,
+      "symbols": {
+        "iop_dma_set_slice": 28,
+        "iop_dma_start": 32,
+        "iop_dma_set_priority": 33,
+        "iop_dma_enable_channel": 34,
+        "iop_dma_disable_channel": 35
+      }
+    },
+    "sio2man@0101": {
+      "name": "sio2man",
+      "version": 257,
+      "symbols": {
+        "iop_sio2_memory_card_transfer_initialize": 24,
+        "iop_sio2_transfer": 25,
+        "iop_sio2_pad_transfer_initialize": 23
+      }
+    },
+    "ssbusc@0101": {
+      "name": "ssbusc",
+      "version": 257,
+      "symbols": {
+        "iop_ssbusc_set_register4": 4,
+        "iop_ssbusc_get_register5": 5,
+        "iop_ssbusc_set_register6": 6,
+        "iop_ssbusc_get_register7": 7,
+        "iop_ssbusc_set_delay0": 8,
+        "iop_ssbusc_get_delay0": 9,
+        "iop_ssbusc_set_delay1": 10,
+        "iop_ssbusc_get_delay1": 11,
+        "iop_ssbusc_set_delay2": 12,
+        "iop_ssbusc_get_delay2": 13,
+        "iop_ssbusc_set_delay3": 14,
+        "iop_ssbusc_get_delay3": 15,
+        "iop_ssbusc_set_delay_control": 16,
+        "iop_ssbusc_get_delay_control": 17
+      }
+    },
+    "stdio@0102": {
+      "name": "stdio",
+      "version": 258,
+      "symbols": {
+        "printf": 4
+      }
+    },
+    "sysclib@0101": {
+      "name": "sysclib",
+      "version": 257,
+      "symbols": {
+        "memcmp": 11,
+        "memcpy": 12,
+        "memset": 14,
+        "iop_format": 18
+      }
+    },
+    "sysmem@0101": {
+      "name": "sysmem",
+      "version": 257,
+      "symbols": {
+        "iop_kernel_printf": 14,
+        "iop_allocate_system_memory": 4,
+        "iop_free_system_memory": 5,
+        "iop_query_memory_size": 6,
+        "iop_query_block_top_address": 9,
+        "iop_query_block_size": 10
+      }
+    },
+    "thbase@0101": {
+      "name": "thbase",
+      "version": 257,
+      "symbols": {
+        "iop_get_threadman_data": 3,
+        "iop_create_thread": 4,
+        "iop_delete_thread": 5,
+        "iop_start_thread": 6,
+        "iop_start_thread_args": 7,
+        "iop_exit_thread": 8,
+        "iop_exit_delete_thread": 9,
+        "iop_terminate_thread": 10,
+        "iop_terminate_thread_interrupt": 11,
+        "iop_disable_thread_dispatch": 12,
+        "iop_enable_thread_dispatch": 13,
+        "iop_change_thread_priority": 14,
+        "iop_change_thread_priority_interrupt": 15,
+        "iop_rotate_thread_ready_queue": 16,
+        "iop_rotate_thread_ready_queue_interrupt": 17,
+        "iop_release_wait_thread": 18,
+        "iop_release_wait_thread_interrupt": 19,
+        "iop_get_thread_id": 20,
+        "iop_check_thread_stack": 21,
+        "iop_reference_thread_status": 22,
+        "iop_reference_thread_status_interrupt": 23,
+        "iop_sleep_thread": 24,
+        "iop_wakeup_thread": 25,
+        "iop_wakeup_thread_interrupt": 26,
+        "iop_cancel_wakeup_thread": 27,
+        "iop_cancel_wakeup_thread_interrupt": 28,
+        "iop_suspend_thread": 29,
+        "iop_suspend_thread_interrupt": 30,
+        "iop_resume_thread": 31,
+        "iop_resume_thread_interrupt": 32,
+        "iop_delay_thread": 33,
+        "iop_get_system_time": 34,
+        "iop_set_alarm": 35,
+        "iop_set_alarm_interrupt": 36,
+        "iop_cancel_alarm": 37,
+        "iop_cancel_alarm_interrupt": 38,
+        "iop_microseconds_to_system_clock": 39,
+        "iop_system_clock_to_microseconds": 40,
+        "iop_get_system_status_flag": 41
+      }
+    },
+    "thevent@0101": {
+      "name": "thevent",
+      "version": 257,
+      "symbols": {
+        "iop_create_event_flag": 4,
+        "iop_delete_event_flag": 5,
+        "iop_set_event_flag": 6,
+        "iop_set_event_flag_interrupt": 7,
+        "iop_clear_event_flag": 8,
+        "iop_clear_event_flag_interrupt": 9,
+        "iop_wait_event_flag": 10,
+        "iop_poll_event_flag": 11,
+        "iop_reference_event_flag_status": 13,
+        "iop_reference_event_flag_status_interrupt": 14
+      }
+    },
+    "thsemap@0101": {
+      "name": "thsemap",
+      "version": 257,
+      "symbols": {
+        "iop_create_semaphore": 4,
+        "iop_delete_semaphore": 5,
+        "iop_signal_semaphore": 6,
+        "iop_signal_semaphore_interrupt": 7,
+        "iop_wait_semaphore": 8,
+        "iop_poll_semaphore": 9,
+        "iop_reference_semaphore_status": 11,
+        "iop_reference_semaphore_status_interrupt": 12
+      }
+    },
+    "thmsgbx@0101": {
+      "name": "thmsgbx",
+      "version": 257,
+      "symbols": {
+        "iop_create_message_box": 4,
+        "iop_delete_message_box": 5,
+        "iop_send_message_box": 6,
+        "iop_send_message_box_interrupt": 7,
+        "iop_receive_message_box": 8,
+        "iop_poll_message_box": 9,
+        "iop_reference_message_box_status": 11,
+        "iop_reference_message_box_status_interrupt": 12
+      }
+    },
+    "thfpool@0101": {
+      "name": "thfpool",
+      "version": 257,
+      "symbols": {
+        "iop_create_fixed_pool": 4,
+        "iop_delete_fixed_pool": 5,
+        "iop_allocate_fixed_pool": 6,
+        "iop_poll_fixed_pool": 7,
+        "iop_poll_fixed_pool_interrupt": 8,
+        "iop_free_fixed_pool": 9,
+        "iop_reference_fixed_pool_status": 11,
+        "iop_reference_fixed_pool_status_interrupt": 12
+      }
+    },
+    "thvpool@0101": {
+      "name": "thvpool",
+      "version": 257,
+      "symbols": {
+        "iop_create_variable_pool": 4,
+        "iop_delete_variable_pool": 5,
+        "iop_allocate_variable_pool": 6,
+        "iop_poll_variable_pool": 7,
+        "iop_poll_variable_pool_interrupt": 8,
+        "iop_free_variable_pool": 9,
+        "iop_reference_variable_pool_status": 11,
+        "iop_reference_variable_pool_status_interrupt": 12
+      }
+    },
+    "timrman@0101": {
+      "name": "timrman",
+      "version": 257,
+      "symbols": {
+        "iop_get_timers_table": 3,
+        "iop_allocate_hardware_timer": 4,
+        "iop_reference_hardware_timer": 5,
+        "iop_free_hardware_timer": 6,
+        "iop_set_timer_mode": 7,
+        "iop_get_timer_status": 8,
+        "iop_set_timer_counter": 9,
+        "iop_get_timer_counter": 10,
+        "iop_set_timer_compare": 11,
+        "iop_get_timer_compare": 12,
+        "iop_set_timer_hold_mode": 13,
+        "iop_get_timer_hold_mode": 14,
+        "iop_get_timer_hold_register": 15,
+        "iop_get_hardware_timer_interrupt": 16
+      }
+    }
+  },
+  "modules": {
+    "adddrv": {
+      "imports": {
+        "sysmem@0101": [
+          "iop_kernel_printf"
+        ],
+        "intrman@0102": [
+          "iop_cpu_suspend_interrupts",
+          "iop_cpu_resume_interrupts"
+        ],
+        "ssbusc@0101": [
+          "iop_ssbusc_set_register4",
+          "iop_ssbusc_get_register5",
+          "iop_ssbusc_set_register6",
+          "iop_ssbusc_get_register7"
+        ],
+        "romdrv@0201": [
+          "iop_romdrv_register_volume"
+        ]
+      }
+    },
+    "cdvdfsv": {
+      "imports": {
+        "sysmem@0101": [
+          "iop_kernel_printf"
+        ],
+        "thbase@0101": [
+          "iop_create_thread",
+          "iop_start_thread",
+          "iop_get_thread_id",
+          "iop_delay_thread"
+        ],
+        "intrman@0102": [
+          "iop_cpu_suspend_interrupts",
+          "iop_cpu_resume_interrupts"
+        ],
+        "sifman@0101": [
+          "iop_sif_set_dma",
+          "iop_sif_dma_status"
+        ],
+        "sifcmd@0101": [
+          "iop_sif_init_rpc",
+          "iop_sif_register_rpc",
+          "iop_sif_set_rpc_queue",
+          "iop_sif_rpc_loop"
+        ],
+        "cdvdman@0101": [
+          "iop_cdvd_init",
+          "iop_cdvd_read",
+          "iop_cdvd_sync",
+          "iop_cdvd_get_error",
+          "iop_cdvd_get_disk_type",
+          "iop_cdvd_disk_ready",
+          "iop_cdvd_tray_request",
+          "iop_cdvd_read_clock",
+          "iop_cdvd_status",
+          "iop_cdvd_break"
+        ]
+      }
+    },
+    "eeconf": {
+      "imports": {
+        "sysclib@0101": [
+          "memcpy"
+        ],
+        "sysmem@0101": [
+          "iop_allocate_system_memory",
+          "iop_free_system_memory"
+        ],
+        "loadcore@0101": [
+          "iop_query_boot_mode"
+        ]
+      },
+      "exports": {
+        "name": "eeconfig",
+        "version": 258,
+        "entries": [
+          "_start",
+          "iop_return_only",
+          "iop_return_only",
+          "iop_return_only",
+          "iop_return_only",
+          "iop_return_only",
+          "iop_return_only",
+          "iop_return_only"
+        ],
+        "return_stub": {
+          "symbol": "iop_return_only",
+          "zero": false
+        }
+      }
+    },
+    "eesync": {
+      "imports": {
+        "sifman@0101": [
+          "iop_sif_set_sm_flag"
+        ],
+        "loadcore@0101": [
+          "iop_register_library_entries",
+          "iop_query_boot_mode",
+          "iop_add_post_boot_callback"
+        ]
+      },
+      "exports": {
+        "name": "eesync",
+        "version": 257,
+        "entries": [
+          "_start",
+          "iop_return_only",
+          "iop_return_only",
+          "iop_return_only",
+          "iop_return_only",
+          "iop_return_only"
+        ],
+        "getter": "iop_eesync_exports",
+        "return_stub": {
+          "symbol": "iop_return_only",
+          "zero": false
+        }
+      }
+    },
+    "excepman": {
+      "imports": {
+        "sysmem@0101": [
+          "iop_kernel_printf",
+          "iop_allocate_system_memory"
+        ],
+        "loadcore@0101": [
+          "iop_register_library_entries"
+        ]
+      },
+      "exports": {
+        "name": "excepman",
+        "version": 257,
+        "entries": [
+          "_start",
+          "iop_reinitialize_exception_manager",
+          "iop_shutdown_exception_manager",
+          "iop_get_exception_handlers_table",
+          "iop_register_exception_handler",
+          "iop_register_priority_exception_handler",
+          "iop_register_default_exception_handler",
+          "iop_release_exception_handler",
+          "iop_release_default_exception_handler"
+        ],
+        "getter": "iop_excepman_exports"
+      }
+    },
+    "intrmanp": {
+      "imports": {
+        "loadcore@0101": [
+          "iop_register_library_entries"
+        ],
+        "excepman@0101": [
+          "iop_register_exception_handler",
+          "iop_register_priority_exception_handler"
+        ],
+        "sysmem@0101": [
+          "iop_kernel_printf"
+        ]
+      },
+      "exports": {
+        "name": "intrman",
+        "version": 258,
+        "entries": [
+          "_start",
+          "iop_intrman_stub",
+          "intrman_deinit",
+          "iop_get_intrman_internal_data",
+          "iop_register_interrupt_handler",
+          "iop_release_interrupt_handler",
+          "iop_enable_interrupt",
+          "iop_disable_interrupt",
+          "iop_cpu_disable_interrupts",
+          "iop_cpu_enable_interrupts",
+          "intrman_syscall_disable_interrupts",
+          "intrman_syscall_enable_interrupts",
+          "iop_cpu_get_interrupt_control",
+          "iop_cpu_enable_interrupt_control",
+          "iop_cpu_execute_kernel_mode",
+          "iop_disable_interrupt_dispatch",
+          "iop_enable_interrupt_dispatch",
+          "iop_cpu_suspend_interrupts",
+          "iop_cpu_resume_interrupts",
+          "iop_cpu_suspend_interrupts",
+          "iop_cpu_resume_interrupts",
+          "intrman_syscall_suspend_interrupts",
+          "intrman_syscall_resume_interrupts",
+          "iop_query_interrupt_context",
+          "iop_query_interrupt_stack",
+          "iop_catch_nested_interrupt",
+          "iop_intrman_stub",
+          "iop_set_dma2_interrupt_handler_mask",
+          "iop_set_new_context_callback",
+          "iop_reset_new_context_callback",
+          "iop_set_preemption_callback",
+          "iop_reset_preemption_callback"
+        ],
+        "getter": "iop_intrman_exports",
+        "return_stub": {
+          "symbol": "iop_intrman_stub",
+          "zero": true
+        }
+      }
+    },
+    "intrmani": {
+      "imports": {
+        "loadcore@0101": [
+          "iop_register_library_entries"
+        ],
+        "excepman@0101": [
+          "iop_register_exception_handler",
+          "iop_register_priority_exception_handler"
+        ],
+        "sysmem@0101": [
+          "iop_kernel_printf"
+        ]
+      },
+      "exports": {
+        "name": "intrman",
+        "version": 258,
+        "entries": [
+          "_start",
+          "iop_intrman_stub",
+          "intrman_deinit",
+          "iop_get_intrman_internal_data",
+          "iop_register_interrupt_handler",
+          "iop_release_interrupt_handler",
+          "iop_enable_interrupt",
+          "iop_disable_interrupt",
+          "iop_cpu_disable_interrupts",
+          "iop_cpu_enable_interrupts",
+          "intrman_syscall_disable_interrupts",
+          "intrman_syscall_enable_interrupts",
+          "iop_cpu_get_interrupt_control",
+          "iop_cpu_enable_interrupt_control",
+          "iop_cpu_execute_kernel_mode",
+          "iop_disable_interrupt_dispatch",
+          "iop_enable_interrupt_dispatch",
+          "iop_cpu_suspend_interrupts",
+          "iop_cpu_resume_interrupts",
+          "iop_cpu_suspend_interrupts",
+          "iop_cpu_resume_interrupts",
+          "intrman_syscall_suspend_interrupts",
+          "intrman_syscall_resume_interrupts",
+          "iop_query_interrupt_context",
+          "iop_query_interrupt_stack",
+          "iop_catch_nested_interrupt",
+          "iop_intrman_stub",
+          "iop_set_dma2_interrupt_handler_mask",
+          "iop_set_new_context_callback",
+          "iop_reset_new_context_callback",
+          "iop_set_preemption_callback",
+          "iop_reset_preemption_callback"
+        ],
+        "getter": "iop_intrman_exports",
+        "return_stub": {
+          "symbol": "iop_intrman_stub",
+          "zero": true
+        }
+      }
+    },
+    "vblank": {
+      "imports": {
+        "loadcore@0101": [
+          "iop_register_library_entries"
+        ],
+        "intrman@0101": [
+          "iop_register_interrupt_handler",
+          "iop_release_interrupt_handler",
+          "iop_enable_interrupt"
+        ],
+        "intrman@0102": [
+          "iop_cpu_suspend_interrupts",
+          "iop_cpu_resume_interrupts",
+          "iop_query_interrupt_context"
+        ],
+        "thevent@0101": [
+          "iop_create_event_flag",
+          "iop_delete_event_flag",
+          "iop_set_event_flag_interrupt",
+          "iop_clear_event_flag_interrupt",
+          "iop_wait_event_flag"
+        ],
+        "thbase@0101": [
+          "iop_get_system_status_flag"
+        ]
+      },
+      "exports": {
+        "name": "vblank",
+        "version": 257,
+        "entries": [
+          "_start",
+          ".Lvblank_stub",
+          ".Lvblank_stub",
+          "vblank_get_state",
+          "vblank_wait_start",
+          "vblank_wait_end",
+          "vblank_wait_in",
+          "vblank_wait_out",
+          "vblank_register",
+          "vblank_release"
+        ],
+        "getter": "iop_vblank_exports",
+        "return_stub": {
+          "symbol": ".Lvblank_stub",
+          "zero": true
+        }
+      }
+    },
+    "cdvdman": {
+      "imports": {
+        "sysclib@0101": [
+          "memcpy"
+        ],
+        "sysmem@0101": [
+          "iop_kernel_printf"
+        ],
+        "loadcore@0101": [
+          "iop_register_library_entries"
+        ],
+        "ioman@0102": [
+          "iop_add_driver",
+          "iop_delete_driver"
+        ],
+        "dmacman@0102": [
+          "iop_dma_set_priority",
+          "iop_dma_enable_channel",
+          "iop_dma_disable_channel"
+        ],
+        "thbase@0101": [
+          "iop_delay_thread"
+        ],
+        "thsemap@0101": [
+          "iop_create_semaphore",
+          "iop_delete_semaphore",
+          "iop_wait_semaphore",
+          "iop_signal_semaphore"
+        ]
+      },
+      "exports": {
+        "name": "cdvdman",
+        "version": 257,
+        "entries": [
+          "_start",
+          "cdvdman_unsupported",
+          "cdvdman_deinit",
+          "cdvdman_unsupported",
+          "iop_cdvd_init",
+          "cdvdman_unsupported",
+          "iop_cdvd_read",
+          "cdvdman_unsupported",
+          "iop_cdvd_get_error",
+          "cdvdman_unsupported",
+          "cdvdman_unsupported",
+          "iop_cdvd_sync",
+          "iop_cdvd_get_disk_type",
+          "iop_cdvd_disk_ready",
+          "iop_cdvd_tray_request",
+          "cdvdman_unsupported",
+          "cdvdman_unsupported",
+          "cdvdman_unsupported",
+          "cdvdman_unsupported",
+          "cdvdman_unsupported",
+          "cdvdman_unsupported",
+          "cdvdman_unsupported",
+          "cdvdman_unsupported",
+          "cdvdman_unsupported",
+          "iop_cdvd_read_clock",
+          "cdvdman_unsupported",
+          "cdvdman_unsupported",
+          "cdvdman_unsupported",
+          "iop_cdvd_status",
+          "cdvdman_unsupported",
+          "cdvdman_unsupported",
+          "cdvdman_unsupported",
+          "cdvdman_unsupported",
+          "cdvdman_unsupported",
+          "cdvdman_unsupported",
+          "cdvdman_unsupported",
+          "cdvdman_unsupported",
+          "cdvdman_unsupported",
+          "cdvdman_unsupported",
+          "iop_cdvd_break",
+          "cdvdman_unsupported",
+          "cdvdman_unsupported",
+          "cdvdman_unsupported",
+          "cdvdman_unsupported",
+          "cdvdman_unsupported",
+          "cdvdman_unsupported",
+          "cdvdman_unsupported",
+          "cdvdman_unsupported",
+          "cdvdman_unsupported",
+          "cdvdman_unsupported",
+          "cdvdman_unsupported",
+          "cdvdman_unsupported",
+          "cdvdman_unsupported",
+          "cdvdman_unsupported",
+          "cdvdman_unsupported",
+          "cdvdman_unsupported",
+          "cdvdman_unsupported",
+          "cdvdman_unsupported",
+          "cdvdman_unsupported",
+          "cdvdman_unsupported",
+          "cdvdman_unsupported",
+          "cdvdman_unsupported"
+        ],
+        "getter": "iop_cdvdman_exports"
+      }
+    },
+    "sio2man": {
+      "imports": {
+        "loadcore@0101": [
+          "iop_register_library_entries"
+        ],
+        "intrman@0101": [
+          "iop_register_interrupt_handler",
+          "iop_release_interrupt_handler",
+          "iop_enable_interrupt",
+          "iop_disable_interrupt"
+        ],
+        "intrman@0102": [
+          "iop_cpu_suspend_interrupts",
+          "iop_cpu_resume_interrupts"
+        ],
+        "thbase@0101": [
+          "iop_create_thread",
+          "iop_delete_thread",
+          "iop_start_thread",
+          "iop_terminate_thread"
+        ],
+        "thsemap@0101": [
+          "iop_create_semaphore",
+          "iop_delete_semaphore",
+          "iop_wait_semaphore",
+          "iop_signal_semaphore"
+        ],
+        "thevent@0101": [
+          "iop_create_event_flag",
+          "iop_delete_event_flag",
+          "iop_set_event_flag",
+          "iop_set_event_flag_interrupt",
+          "iop_clear_event_flag",
+          "iop_wait_event_flag"
+        ],
+        "dmacman@0102": [
+          "iop_dma_set_slice",
+          "iop_dma_start",
+          "iop_dma_set_priority",
+          "iop_dma_enable_channel",
+          "iop_dma_disable_channel"
+        ]
+      },
+      "exports": {
+        "name": "sio2man",
+        "version": 257,
+        "entries": [
+          "_start",
+          ".Lsio2_stub",
+          "sio2man_deinit",
+          ".Lsio2_stub",
+          "sio2_set_control",
+          "sio2_get_control",
+          "sio2_get_status_6c",
+          "sio2_set_port_control0",
+          "sio2_get_port_control0",
+          "sio2_set_port_control1",
+          "sio2_get_port_control1",
+          "sio2_get_status_70",
+          "sio2_set_command",
+          "sio2_get_command",
+          "sio2_get_status_74",
+          "sio2_set_aux_78",
+          "sio2_get_aux_78",
+          "sio2_set_aux_7c",
+          "sio2_get_aux_7c",
+          "sio2_write_fifo",
+          "sio2_read_fifo",
+          "sio2_set_irq_status",
+          "sio2_get_irq_status",
+          "iop_sio2_pad_transfer_initialize",
+          "iop_sio2_memory_card_transfer_initialize",
+          "iop_sio2_transfer"
+        ],
+        "getter": "iop_sio2man_exports",
+        "return_stub": {
+          "symbol": ".Lsio2_stub",
+          "zero": true
+        }
+      }
+    },
+    "dmacman": {
+      "imports": {
+        "loadcore@0101": [
+          "iop_register_library_entries"
+        ],
+        "intrman@0102": [
+          "iop_cpu_suspend_interrupts",
+          "iop_cpu_resume_interrupts"
+        ],
+        "sysmem@0101": [
+          "iop_kernel_printf"
+        ]
+      },
+      "exports": {
+        "name": "dmacman",
+        "version": 258,
+        "entries": [
+          "_start",
+          "iop_dmacman_stub",
+          "dmacman_deinit",
+          "iop_dmacman_stub",
+          "iop_dma_set_memory_address",
+          "iop_dma_get_memory_address",
+          "iop_dma_set_block_control",
+          "iop_dma_get_block_control",
+          "iop_dma_set_channel_control",
+          "iop_dma_get_channel_control",
+          "iop_dma_set_tag_address",
+          "iop_dma_get_tag_address",
+          "iop_dma_set_channel_auxiliary",
+          "iop_dma_get_channel_auxiliary",
+          "iop_dma_set_priority_control",
+          "iop_dma_get_priority_control",
+          "iop_dma_set_priority_control2",
+          "iop_dma_get_priority_control2",
+          "iop_dma_set_priority_control3",
+          "iop_dma_get_priority_control3",
+          "iop_dma_set_interrupt_control",
+          "iop_dma_get_interrupt_control",
+          "iop_dma_set_interrupt_control2",
+          "iop_dma_get_interrupt_control2",
+          "iop_dma_set_register_157c",
+          "iop_dma_get_register_157c",
+          "iop_dma_set_register_1578",
+          "iop_dma_get_register_1578",
+          "iop_dma_set_slice",
+          "iop_dma_set_chained_spu_sif0",
+          "iop_dma_set_sif0",
+          "iop_dma_set_sif1",
+          "iop_dma_start",
+          "iop_dma_set_priority",
+          "iop_dma_enable_channel",
+          "iop_dma_disable_channel"
+        ],
+        "getter": "iop_dmacman_exports",
+        "return_stub": {
+          "symbol": "iop_dmacman_stub",
+          "zero": false
+        }
+      }
+    },
+    "fileio": {
+      "imports": {
+        "sysclib@0101": [
+          "memset"
+        ],
+        "sysmem@0101": [
+          "iop_kernel_printf",
+          "iop_allocate_system_memory",
+          "iop_free_system_memory",
+          "iop_query_block_top_address",
+          "iop_query_block_size"
+        ],
+        "intrman@0102": [
+          "iop_cpu_suspend_interrupts",
+          "iop_cpu_resume_interrupts"
+        ],
+        "thbase@0101": [
+          "iop_create_thread",
+          "iop_start_thread",
+          "iop_get_thread_id",
+          "iop_delay_thread"
+        ],
+        "sifcmd@0101": [
+          "iop_sif_init_rpc",
+          "iop_sif_register_rpc",
+          "iop_sif_set_rpc_queue",
+          "iop_sif_rpc_loop",
+          "iop_sif_get_other_data"
+        ],
+        "sifman@0101": [
+          "iop_sif_set_dma",
+          "iop_sif_dma_status"
+        ],
+        "ioman@0102": [
+          "iop_open",
+          "iop_close",
+          "iop_read",
+          "iop_write",
+          "iop_seek"
+        ]
+      }
+    },
+    "igreeting": {
+      "imports": {
+        "stdio@0102": [
+          "printf"
+        ]
+      }
+    },
+    "ioman": {
+      "imports": {
+        "sysclib@0101": [
+          "memset"
+        ],
+        "sysmem@0101": [
+          "iop_kernel_printf"
+        ],
+        "loadcore@0101": [
+          "iop_register_library_entries"
+        ],
+        "intrman@0102": [
+          "iop_cpu_suspend_interrupts",
+          "iop_cpu_resume_interrupts"
+        ]
+      },
+      "exports": {
+        "name": "ioman",
+        "version": 258,
+        "entries": [
+          "_start",
+          "iop_return_only",
+          "iop_return_only",
+          "iop_return_only",
+          "iop_open",
+          "iop_close",
+          "iop_read",
+          "iop_write",
+          "iop_seek",
+          "iop_control",
+          "iop_remove",
+          "iop_make_directory",
+          "iop_remove_directory",
+          "iop_open_directory",
+          "iop_close_directory",
+          "iop_read_directory",
+          "iop_get_status",
+          "iop_change_status",
+          "iop_format_device",
+          "iop_return_only",
+          "iop_add_driver",
+          "iop_delete_driver",
+          "iop_return_only",
+          "iop_return_only",
+          "iop_return_only"
+        ],
+        "getter": "iop_ioman_exports",
+        "return_stub": {
+          "symbol": "iop_return_only",
+          "zero": true
+        }
+      }
+    },
+    "loadcore": {
+      "imports": {
+        "sysmem@0101": [
+          "iop_kernel_printf",
+          "iop_allocate_system_memory",
+          "iop_free_system_memory",
+          "iop_query_memory_size"
+        ]
+      },
+      "import_end_symbol": "loadcore_text_end",
+      "exports": {
+        "name": "loadcore",
+        "version": 259,
+        "entries": [
+          "_start",
+          "iop_return_only",
+          "iop_return_only",
+          "iop_get_loadcore_information",
+          "iop_flush_instruction_cache",
+          "iop_flush_data_cache",
+          "iop_register_library_entries",
+          "iop_release_library_entries",
+          "iop_link_library_entries",
+          "iop_unlink_library_entries",
+          "iop_register_non_auto_link_entries",
+          "iop_query_library_entry_table",
+          "iop_query_boot_mode",
+          "iop_register_boot_mode",
+          "iop_lock_library_client",
+          "iop_unlock_library_client",
+          "iop_register_module",
+          "iop_release_module",
+          "iop_return_only",
+          "iop_return_only",
+          "iop_add_post_boot_callback",
+          "iop_return_only",
+          "iop_probe_executable",
+          "iop_load_executable",
+          "iop_search_module_by_address",
+          "iop_return_only",
+          "iop_return_only",
+          "iop_return_only"
+        ],
+        "getter": "loadcore_get_exports",
+        "section": ".text.iop_id"
+      }
+    },
+    "loadfile": {
+      "imports": {
+        "sysclib@0101": [
+          "memset"
+        ],
+        "sysmem@0101": [
+          "iop_kernel_printf"
+        ],
+        "intrman@0102": [
+          "iop_cpu_suspend_interrupts",
+          "iop_cpu_resume_interrupts"
+        ],
+        "thbase@0101": [
+          "iop_create_thread",
+          "iop_start_thread",
+          "iop_get_thread_id",
+          "iop_delay_thread"
+        ],
+        "sifcmd@0101": [
+          "iop_sif_init_rpc",
+          "iop_sif_register_rpc",
+          "iop_sif_set_rpc_queue",
+          "iop_sif_rpc_loop"
+        ],
+        "sifman@0101": [
+          "iop_sif_set_dma",
+          "iop_sif_dma_status"
+        ],
+        "ioman@0102": [
+          "iop_open",
+          "iop_close",
+          "iop_read",
+          "iop_seek"
+        ],
+        "modload@0101": [
+          "iop_load_start_module"
+        ]
+      }
+    },
+    "mcman": {
+      "imports": {
+        "sysclib@0101": [
+          "memcmp",
+          "memcpy",
+          "memset"
+        ],
+        "loadcore@0101": [
+          "iop_register_library_entries"
+        ],
+        "sysmem@0101": [
+          "iop_kernel_printf"
+        ],
+        "sio2man@0101": [
+          "iop_sio2_memory_card_transfer_initialize",
+          "iop_sio2_transfer"
+        ]
+      },
+      "exports": {
+        "name": "mcman",
+        "version": 257,
+        "entries": [
+          "_start",
+          "mc_unsupported",
+          "mc_unsupported",
+          "mc_unsupported",
+          "_start",
+          "iop_mc_detect_card",
+          "iop_mc_open",
+          "iop_mc_close",
+          "iop_mc_read",
+          "iop_mc_write",
+          "iop_mc_seek",
+          "iop_mc_format",
+          "iop_mc_get_directory",
+          "iop_mc_delete",
+          "iop_mc_flush",
+          "iop_mc_change_directory",
+          "iop_mc_set_file_info",
+          "iop_mc_erase_block",
+          "iop_mc_read_page",
+          "iop_mc_write_page",
+          "iop_mc_data_checksum",
+          "mc_unsupported",
+          "mc_unsupported",
+          "mc_unsupported",
+          "mc_unsupported",
+          "mc_unsupported",
+          "mc_unsupported",
+          "mc_unsupported",
+          "mc_unsupported",
+          "iop_mc_read_ps1_pda_card",
+          "iop_mc_write_ps1_pda_card",
+          "mc_unsupported",
+          "mc_unsupported",
+          "mc_unsupported",
+          "mc_unsupported",
+          "mc_unsupported",
+          "iop_mc_unformat",
+          "iop_mc_return_only",
+          "iop_mc_get_free_clusters",
+          "iop_mc_get_type",
+          "iop_mc_set_ps1_card_flag"
+        ],
+        "getter": "iop_mcman_exports"
+      }
+    },
+    "mcserv": {
+      "imports": {
+        "sysclib@0101": [
+          "memset"
+        ],
+        "sysmem@0101": [
+          "iop_kernel_printf"
+        ],
+        "intrman@0102": [
+          "iop_cpu_suspend_interrupts",
+          "iop_cpu_resume_interrupts"
+        ],
+        "thbase@0101": [
+          "iop_create_thread",
+          "iop_start_thread",
+          "iop_get_thread_id",
+          "iop_delay_thread"
+        ],
+        "sifcmd@0101": [
+          "iop_sif_init_rpc",
+          "iop_sif_register_rpc",
+          "iop_sif_set_rpc_queue",
+          "iop_sif_rpc_loop"
+        ],
+        "sifman@0101": [
+          "iop_sif_set_dma",
+          "iop_sif_dma_status"
+        ],
+        "mcman@0101": [
+          "iop_mc_detect_card",
+          "iop_mc_open",
+          "iop_mc_close",
+          "iop_mc_read",
+          "iop_mc_seek",
+          "iop_mc_get_directory",
+          "iop_mc_get_free_clusters",
+          "iop_mc_get_type"
+        ]
+      }
+    },
+    "modload": {
+      "imports": {
+        "sysmem@0101": [
+          "iop_kernel_printf",
+          "iop_allocate_system_memory",
+          "iop_free_system_memory",
+          "iop_query_memory_size"
+        ],
+        "ioman@0102": [
+          "iop_open",
+          "iop_close",
+          "iop_read",
+          "iop_seek"
+        ],
+        "loadcore@0101": [
+          "iop_get_loadcore_information",
+          "iop_flush_instruction_cache",
+          "iop_register_library_entries",
+          "iop_link_library_entries",
+          "iop_unlink_library_entries",
+          "iop_query_boot_mode",
+          "iop_register_module",
+          "iop_release_module",
+          "iop_add_post_boot_callback",
+          "iop_set_cache_control",
+          "iop_probe_executable",
+          "iop_load_executable"
+        ]
+      },
+      "exports": {
+        "name": "modload",
+        "version": 257,
+        "entries": [
+          "_start",
+          "iop_return_only",
+          "iop_return_only",
+          "iop_modload_unsupported",
+          "iop_reboot_start",
+          "iop_modload_unsupported",
+          "iop_load_module",
+          "iop_load_start_module",
+          "iop_modload_unsupported",
+          "iop_modload_unsupported",
+          "iop_modload_unsupported",
+          "iop_modload_unsupported",
+          "iop_modload_unsupported",
+          "iop_modload_unsupported",
+          "iop_modload_unsupported",
+          "iop_modload_boot_device_allowed",
+          "iop_modload_unsupported",
+          "iop_modload_unsupported",
+          "iop_modload_unsupported",
+          "iop_modload_unsupported",
+          "iop_modload_unsupported",
+          "iop_modload_unsupported",
+          "iop_modload_unsupported",
+          "iop_modload_unsupported",
+          "iop_return_only",
+          "iop_return_only",
+          "iop_modload_unsupported",
+          "iop_modload_unsupported",
+          "iop_modload_unsupported",
+          "iop_modload_unsupported",
+          "iop_modload_unsupported",
+          "iop_return_only"
+        ],
+        "getter": "iop_modload_exports",
+        "return_stub": {
+          "symbol": "iop_return_only",
+          "zero": true
+        }
+      }
+    },
+    "osdpad": {
+      "imports": {
+        "sysclib@0101": [
+          "memset"
+        ],
+        "thbase@0101": [
+          "iop_create_thread",
+          "iop_delete_thread",
+          "iop_start_thread",
+          "iop_get_thread_id",
+          "iop_delay_thread",
+          "iop_sleep_thread"
+        ],
+        "sifcmd@0101": [
+          "iop_sif_init_rpc",
+          "iop_sif_register_rpc",
+          "iop_sif_set_rpc_queue",
+          "iop_sif_get_next_request",
+          "iop_sif_execute_request"
+        ],
+        "sifman@0101": [
+          "iop_sif_set_dma",
+          "iop_sif_dma_status"
+        ],
+        "sio2man@0101": [
+          "iop_sio2_pad_transfer_initialize",
+          "iop_sio2_transfer"
+        ]
+      }
+    },
+    "osdcdvd": {
+      "imports": {
+        "sysclib@0101": [
+          "memcmp",
+          "memcpy"
+        ],
+        "thbase@0101": [
+          "iop_create_thread",
+          "iop_delete_thread",
+          "iop_start_thread",
+          "iop_get_thread_id",
+          "iop_delay_thread",
+          "iop_sleep_thread"
+        ],
+        "sifcmd@0101": [
+          "iop_sif_init_rpc",
+          "iop_sif_register_rpc",
+          "iop_sif_set_rpc_queue",
+          "iop_sif_get_next_request",
+          "iop_sif_execute_request"
+        ],
+        "sifman@0101": [
+          "iop_sif_set_dma",
+          "iop_sif_dma_status"
+        ],
+        "cdvdman@0101": [
+          "iop_cdvd_get_disk_type",
+          "iop_cdvd_disk_ready"
+        ]
+      }
+    },
+    "osdaudio": {
+      "imports": {
+        "thbase@0101": [
+          "iop_create_thread",
+          "iop_delete_thread",
+          "iop_start_thread",
+          "iop_get_thread_id",
+          "iop_delay_thread",
+          "iop_sleep_thread"
+        ],
+        "sifcmd@0101": [
+          "iop_sif_init_rpc",
+          "iop_sif_add_command_handler",
+          "iop_sif_register_rpc",
+          "iop_sif_set_rpc_queue",
+          "iop_sif_get_next_request",
+          "iop_sif_execute_request"
+        ],
+        "sifman@0101": [
+          "iop_sif_set_dma",
+          "iop_sif_dma_status"
+        ],
+        "ioman@0102": [
+          "iop_open",
+          "iop_close",
+          "iop_read"
+        ]
+      }
+    },
+    "padman": {
+      "imports": {
+        "sysclib@0101": [
+          "memset"
+        ],
+        "sysmem@0101": [
+          "iop_kernel_printf"
+        ],
+        "thbase@0101": [
+          "iop_create_thread",
+          "iop_start_thread",
+          "iop_get_thread_id",
+          "iop_delay_thread"
+        ],
+        "sifcmd@0101": [
+          "iop_sif_init_rpc",
+          "iop_sif_register_rpc",
+          "iop_sif_set_rpc_queue",
+          "iop_sif_rpc_loop"
+        ],
+        "sifman@0101": [
+          "iop_sif_set_dma",
+          "iop_sif_dma_status"
+        ],
+        "sio2man@0101": [
+          "iop_sio2_pad_transfer_initialize",
+          "iop_sio2_transfer"
+        ]
+      }
+    },
+    "reboot": {
+      "imports": {
+        "sysmem@0101": [
+          "iop_kernel_printf"
+        ],
+        "intrman@0101": [
+          "iop_cpu_enable_interrupts"
+        ],
+        "thbase@0101": [
+          "iop_create_thread",
+          "iop_start_thread",
+          "iop_get_system_status_flag"
+        ],
+        "thevent@0101": [
+          "iop_set_event_flag_interrupt",
+          "iop_wait_event_flag"
+        ],
+        "sifman@0101": [
+          "iop_sif_init",
+          "iop_sif_set_ms_flag",
+          "iop_sif_check_init"
+        ],
+        "sifcmd@0101": [
+          "iop_sif_init_command",
+          "iop_sif_add_command_handler"
+        ],
+        "modload@0101": [
+          "iop_reboot_start"
+        ]
+      }
+    },
+    "romdrv": {
+      "imports": {
+        "sysclib@0101": [
+          "memcpy",
+          "memset"
+        ],
+        "loadcore@0101": [
+          "iop_register_library_entries"
+        ],
+        "intrman@0102": [
+          "iop_cpu_suspend_interrupts",
+          "iop_cpu_resume_interrupts"
+        ],
+        "ioman@0102": [
+          "iop_add_driver",
+          "iop_delete_driver"
+        ]
+      },
+      "exports": {
+        "name": "romdrv",
+        "version": 513,
+        "entries": [
+          "_start",
+          "iop_return_only",
+          "iop_return_only",
+          "iop_return_only",
+          "romdrv_register_volume",
+          "romdrv_unregister_volume"
+        ],
+        "getter": "iop_romdrv_exports",
+        "return_stub": {
+          "symbol": "iop_return_only",
+          "zero": false
+        }
+      }
+    },
+    "sifman": {
+      "imports": {
+        "loadcore@0101": [
+          "iop_register_library_entries"
+        ],
+        "intrman@0101": [
+          "iop_register_interrupt_handler",
+          "iop_release_interrupt_handler",
+          "iop_enable_interrupt",
+          "iop_disable_interrupt"
+        ],
+        "intrman@0102": [
+          "iop_cpu_suspend_interrupts",
+          "iop_cpu_resume_interrupts"
+        ],
+        "sysmem@0101": [
+          "iop_kernel_printf"
+        ]
+      },
+      "exports": {
+        "name": "sifman",
+        "version": 257,
+        "entries": [
+          "_start",
+          "iop_sif_stub",
+          "iop_sif_shutdown",
+          "iop_sif_stub",
+          "iop_sif_dma2_init",
+          "iop_sif_init",
+          "iop_sif_set_dma_chain",
+          "iop_sif_set_dma",
+          "iop_sif_dma_status",
+          "iop_sif_set_one_dma",
+          "iop_sif_send_sync",
+          "iop_sif_is_sending",
+          "iop_sif_dma0_transfer",
+          "iop_sif_dma0_sync",
+          "iop_sif_dma0_sending",
+          "iop_sif_dma1_transfer",
+          "iop_sif_dma1_sync",
+          "iop_sif_dma1_sending",
+          "iop_sif_dma2_transfer",
+          "iop_sif_dma2_sync",
+          "iop_sif_dma2_sending",
+          "iop_sif_get_ms_flag",
+          "iop_sif_set_ms_flag",
+          "iop_sif_get_sm_flag",
+          "iop_sif_set_sm_flag",
+          "iop_sif_get_main_address",
+          "iop_sif_get_sub_address",
+          "iop_sif_set_sub_address",
+          "iop_sif_interrupt_main",
+          "iop_sif_check_init",
+          "iop_sif_set_dma_interrupt_handler",
+          "iop_sif_reset_dma_interrupt_handler",
+          "iop_sif_stub"
+        ],
+        "getter": "iop_sifman_exports"
+      }
+    },
+    "secrman": {
+      "imports": {
+        "loadcore@0101": [
+          "iop_register_library_entries"
+        ],
+        "sysmem@0101": [
+          "iop_kernel_printf"
+        ]
+      },
+      "exports": {
+        "name": "secrman",
+        "version": 259,
+        "entries": [
+          "_start",
+          "iop_return_only",
+          "iop_secrman_stop",
+          "iop_return_only",
+          "iop_secrman_set_handler",
+          "iop_secrman_set_handler",
+          "iop_secrman_auth_card",
+          "iop_secrman_unsupported",
+          "iop_secrman_unsupported",
+          "iop_secrman_unsupported",
+          "iop_secrman_unsupported",
+          "iop_secrman_unsupported",
+          "iop_secrman_unsupported",
+          "iop_secrman_unsupported"
+        ],
+        "getter": "iop_secrman_exports",
+        "return_stub": {
+          "symbol": "iop_return_only",
+          "zero": false
+        }
+      }
+    },
+    "sifcmd": {
+      "imports": {
+        "sysclib@0101": [
+          "memset"
+        ],
+        "loadcore@0101": [
+          "iop_register_library_entries"
+        ],
+        "intrman@0101": [
+          "iop_register_interrupt_handler",
+          "iop_release_interrupt_handler",
+          "iop_enable_interrupt",
+          "iop_disable_interrupt"
+        ],
+        "intrman@0102": [
+          "iop_cpu_suspend_interrupts",
+          "iop_cpu_resume_interrupts"
+        ],
+        "sifman@0101": [
+          "iop_sif_init",
+          "iop_sif_check_init",
+          "iop_sif_set_dma_chain",
+          "iop_sif_set_dma",
+          "iop_sif_get_ms_flag",
+          "iop_sif_set_ms_flag",
+          "iop_sif_get_sm_flag",
+          "iop_sif_set_sm_flag",
+          "iop_sif_get_sub_address",
+          "iop_sif_set_sub_address",
+          "iop_sif_set_dma_interrupt_handler",
+          "iop_sif_reset_dma_interrupt_handler"
+        ],
+        "thbase@0101": [
+          "iop_delay_thread",
+          "iop_get_system_status_flag",
+          "iop_sleep_thread",
+          "iop_wakeup_thread_interrupt"
+        ],
+        "thevent@0101": [
+          "iop_set_event_flag_interrupt",
+          "iop_wait_event_flag"
+        ],
+        "sysmem@0101": [
+          "iop_kernel_printf"
+        ]
+      },
+      "exports": {
+        "name": "sifcmd",
+        "version": 257,
+        "entries": [
+          "_start",
+          "iop_sifcmd_stub",
+          "iop_sifcmd_stub",
+          "iop_sifcmd_stub",
+          "iop_sif_init_command",
+          "iop_sif_exit_command",
+          "iop_sif_get_software_register",
+          "iop_sif_set_software_register",
+          "iop_sif_set_command_buffer",
+          "iop_sif_set_system_command_buffer",
+          "iop_sif_add_command_handler",
+          "iop_sif_remove_command_handler",
+          "iop_sif_send_command",
+          "iop_sif_send_command_interrupt",
+          "iop_sif_init_rpc",
+          "iop_sif_bind_rpc",
+          "iop_sif_call_rpc",
+          "iop_sif_register_rpc",
+          "iop_sif_check_rpc",
+          "iop_sif_set_rpc_queue",
+          "iop_sif_get_next_request",
+          "iop_sif_execute_request",
+          "iop_sif_rpc_loop",
+          "iop_sif_get_other_data",
+          "iop_sif_remove_rpc",
+          "iop_sif_remove_rpc_queue",
+          "iop_sif_set_dma_callback",
+          "iop_sif_clear_dma_callback",
+          "iop_sif_send_command_interrupt",
+          "iop_sif_send_command_interrupt"
+        ],
+        "getter": "iop_sifcmd_exports",
+        "return_stub": {
+          "symbol": "iop_sifcmd_stub",
+          "zero": true
+        }
+      }
+    },
+    "sifinit": {
+      "imports": {
+        "loadcore@0101": [
+          "iop_query_boot_mode"
+        ],
+        "stdio@0102": [
+          "printf"
+        ],
+        "sifman@0101": [
+          "iop_sif_init"
+        ]
+      }
+    },
+    "ssbusc": {
+      "imports": {
+        "loadcore@0101": [
+          "iop_register_library_entries"
+        ],
+        "intrman@0102": [
+          "iop_cpu_suspend_interrupts",
+          "iop_cpu_resume_interrupts"
+        ],
+        "sysmem@0101": [
+          "iop_kernel_printf"
+        ]
+      },
+      "exports": {
+        "name": "ssbusc",
+        "version": 257,
+        "entries": [
+          "_start",
+          "iop_ssbusc_stub",
+          "iop_ssbusc_initialize",
+          "iop_ssbusc_stub",
+          "iop_ssbusc_set_register4",
+          "iop_ssbusc_get_register5",
+          "iop_ssbusc_set_register6",
+          "iop_ssbusc_get_register7",
+          "iop_ssbusc_set_delay0",
+          "iop_ssbusc_get_delay0",
+          "iop_ssbusc_set_delay1",
+          "iop_ssbusc_get_delay1",
+          "iop_ssbusc_set_delay2",
+          "iop_ssbusc_get_delay2",
+          "iop_ssbusc_set_delay3",
+          "iop_ssbusc_get_delay3",
+          "iop_ssbusc_set_delay_control",
+          "iop_ssbusc_get_delay_control"
+        ],
+        "getter": "iop_ssbusc_exports",
+        "return_stub": {
+          "symbol": "iop_ssbusc_stub",
+          "zero": true
+        }
+      }
+    },
+    "stdio": {
+      "imports": {
+        "loadcore@0101": [
+          "iop_register_library_entries"
+        ],
+        "sysclib@0101": [
+          "iop_format"
+        ],
+        "ioman@0102": [
+          "iop_read",
+          "iop_write"
+        ]
+      },
+      "exports": {
+        "name": "stdio",
+        "version": 258,
+        "entries": [
+          "_start",
+          "stdio_start",
+          "iop_return_only",
+          "iop_return_only",
+          "printf",
+          "getchar",
+          "putchar",
+          "puts",
+          "gets",
+          "fdprintf",
+          "fdgetc",
+          "fdputc",
+          "fdputs",
+          "fdgets"
+        ],
+        "getter": "iop_stdio_exports",
+        "alignment": 16,
+        "return_stub": {
+          "symbol": "iop_return_only",
+          "zero": false
+        }
+      }
+    },
+    "heaplib": {
+      "imports": {
+        "loadcore@0101": [
+          "iop_register_library_entries"
+        ],
+        "sysmem@0101": [
+          "iop_allocate_system_memory",
+          "iop_free_system_memory",
+          "iop_kernel_printf"
+        ]
+      },
+      "exports": {
+        "name": "heaplib",
+        "version": 257,
+        "entries": [
+          "_start",
+          "iop_heaplib_stub",
+          "iop_heaplib_stub",
+          "iop_heaplib_stub",
+          "iop_create_heap",
+          "iop_delete_heap",
+          "iop_allocate_heap_memory",
+          "iop_free_heap_memory",
+          "iop_heap_total_free_size",
+          "iop_heaplib_stub",
+          "iop_heaplib_stub",
+          "iop_prepare_heap",
+          "iop_heap_arena_empty",
+          "iop_allocate_prepared_heap_memory",
+          "iop_free_prepared_heap_memory",
+          "iop_heap_chunk_free_size",
+          "iop_heaplib_stub",
+          "iop_heaplib_stub"
+        ],
+        "getter": "iop_heaplib_exports",
+        "return_stub": {
+          "symbol": "iop_heaplib_stub",
+          "zero": true
+        }
+      }
+    },
+    "sysclib": {
+      "imports": {
+        "loadcore@0101": [
+          "iop_register_library_entries"
+        ],
+        "sysmem@0101": [
+          "iop_kernel_printf"
+        ]
+      },
+      "exports": {
+        "name": "sysclib",
+        "version": 257,
+        "entries": [
+          "_start",
+          "_start",
+          "sysclib_stub",
+          "sysclib_stub",
+          "sysclib_setjmp",
+          "sysclib_longjmp",
+          "sysclib_toupper",
+          "sysclib_tolower",
+          "sysclib_ctype",
+          "sysclib_ctype_table",
+          "memchr",
+          "memcmp",
+          "memcpy",
+          "memmove",
+          "memset",
+          "bcmp",
+          "bcopy",
+          "bzero",
+          "iop_format",
+          "sprintf",
+          "strcat",
+          "strchr",
+          "strcmp",
+          "strcpy",
+          "strcspn",
+          "strchr",
+          "strrchr",
+          "strlen",
+          "strncat",
+          "strncmp",
+          "strncpy",
+          "strpbrk",
+          "strrchr",
+          "strspn",
+          "strstr",
+          "strtok",
+          "strtol",
+          "atob",
+          "strtoul",
+          "sysclib_stub",
+          "_wmemcopy",
+          "_wmemset",
+          "vsprintf",
+          "strtok_r",
+          "sysclib_unsupported"
+        ],
+        "getter": "iop_sysclib_exports",
+        "return_stub": {
+          "symbol": "sysclib_stub",
+          "zero": true
+        }
+      },
+      "additional_exports": [
+        {
+          "name": "stdio",
+          "version": 257,
+          "entries": [
+            "sysclib_stdio_stub",
+            "sysclib_stdio_stub",
+            "sysclib_stdio_stub",
+            "sysclib_stdio_stub",
+            "sysclib_stdio_stub",
+            "sysclib_stdio_stub",
+            "sysclib_stdio_stub",
+            "sysclib_stdio_stub",
+            "sysclib_stdio_stub",
+            "sysclib_stdio_stub",
+            "sysclib_stdio_stub",
+            "sysclib_stdio_stub",
+            "sysclib_stdio_stub",
+            "sysclib_stdio_stub"
+          ],
+          "getter": "iop_sysclib_stdio_exports",
+          "return_stub": {
+            "symbol": "sysclib_stdio_stub",
+            "zero": true
+          }
+        }
+      ]
+    },
+    "sysmem": {
+      "exports": {
+        "name": "sysmem",
+        "version": 257,
+        "entries": [
+          "_start",
+          "sysmem_reinitialize",
+          ".Lreturn_only",
+          "iop_get_sysmem_internal_data",
+          "iop_allocate_system_memory",
+          "iop_free_system_memory",
+          "iop_query_memory_size",
+          "iop_query_max_free_memory",
+          "iop_query_total_free_memory",
+          "iop_query_block_top_address",
+          "iop_query_block_size",
+          ".Lreturn_only",
+          ".Lreturn_only",
+          ".Lreturn_only",
+          "iop_kernel_printf",
+          "iop_kernel_printf_set"
+        ],
+        "section": ".text.iop_id",
+        "return_stub": {
+          "symbol": ".Lreturn_only",
+          "zero": true
+        }
+      }
+    },
+    "timemanp": {
+      "imports": {
+        "loadcore@0101": [
+          "iop_register_library_entries"
+        ],
+        "intrman@0102": [
+          "iop_cpu_suspend_interrupts",
+          "iop_cpu_resume_interrupts",
+          "iop_query_interrupt_context"
+        ],
+        "sysmem@0101": [
+          "iop_kernel_printf"
+        ]
+      },
+      "exports": {
+        "name": "timrman",
+        "version": 257,
+        "entries": [
+          "_start",
+          "iop_timrman_stub",
+          "iop_timrman_stub",
+          "iop_get_timers_table",
+          "iop_allocate_hardware_timer",
+          "iop_reference_hardware_timer",
+          "iop_free_hardware_timer",
+          "iop_set_timer_mode",
+          "iop_get_timer_status",
+          "iop_set_timer_counter",
+          "iop_get_timer_counter",
+          "iop_set_timer_compare",
+          "iop_get_timer_compare",
+          "iop_set_timer_hold_mode",
+          "iop_get_timer_hold_mode",
+          "iop_get_timer_hold_register",
+          "iop_get_hardware_timer_interrupt"
+        ],
+        "getter": "iop_timrman_exports",
+        "return_stub": {
+          "symbol": "iop_timrman_stub",
+          "zero": true
+        }
+      }
+    },
+    "timemani": {
+      "imports": {
+        "loadcore@0101": [
+          "iop_register_library_entries"
+        ],
+        "intrman@0102": [
+          "iop_cpu_suspend_interrupts",
+          "iop_cpu_resume_interrupts",
+          "iop_query_interrupt_context"
+        ],
+        "sysmem@0101": [
+          "iop_kernel_printf"
+        ]
+      },
+      "exports": {
+        "name": "timrman",
+        "version": 257,
+        "entries": [
+          "_start",
+          "iop_timrman_stub",
+          "iop_timrman_stub",
+          "iop_get_timers_table",
+          "iop_allocate_hardware_timer",
+          "iop_reference_hardware_timer",
+          "iop_free_hardware_timer",
+          "iop_set_timer_mode",
+          "iop_get_timer_status",
+          "iop_set_timer_counter",
+          "iop_get_timer_counter",
+          "iop_set_timer_compare",
+          "iop_get_timer_compare",
+          "iop_set_timer_hold_mode",
+          "iop_get_timer_hold_mode",
+          "iop_get_timer_hold_register",
+          "iop_get_hardware_timer_interrupt"
+        ],
+        "getter": "iop_timrman_exports",
+        "return_stub": {
+          "symbol": "iop_timrman_stub",
+          "zero": true
+        }
+      }
+    },
+    "threadman": {
+      "imports": {
+        "sysmem@0101": [
+          "iop_allocate_system_memory",
+          "iop_free_system_memory",
+          "iop_query_block_top_address",
+          "iop_query_block_size",
+          "iop_kernel_printf"
+        ],
+        "loadcore@0101": [
+          "iop_register_library_entries",
+          "iop_register_non_auto_link_entries",
+          "iop_query_boot_mode",
+          "iop_add_post_boot_callback"
+        ],
+        "intrman@0101": [
+          "iop_register_interrupt_handler",
+          "iop_enable_interrupt",
+          "iop_cpu_enable_interrupts",
+          "iop_cpu_execute_kernel_mode"
+        ],
+        "intrman@0102": [
+          "iop_cpu_suspend_interrupts",
+          "iop_cpu_resume_interrupts",
+          "iop_query_interrupt_context",
+          "iop_set_new_context_callback",
+          "iop_set_preemption_callback"
+        ],
+        "timrman@0101": [
+          "iop_allocate_hardware_timer",
+          "iop_set_timer_mode",
+          "iop_get_timer_status",
+          "iop_set_timer_counter",
+          "iop_get_timer_counter",
+          "iop_set_timer_compare",
+          "iop_get_hardware_timer_interrupt"
+        ],
+        "heaplib@0101": [
+          "iop_create_heap",
+          "iop_delete_heap",
+          "iop_allocate_heap_memory",
+          "iop_free_heap_memory",
+          "iop_heap_total_free_size"
+        ]
+      },
+      "exports": {
+        "name": "thbase",
+        "version": 257,
+        "entries": [
+          "_start", "iop_threadman_stub", "iop_threadman_stub",
+          "iop_get_threadman_data", "iop_create_thread", "iop_delete_thread",
+          "iop_start_thread", "iop_start_thread_args", "iop_exit_thread",
+          "iop_exit_delete_thread", "iop_terminate_thread",
+          "iop_terminate_thread_interrupt", "iop_disable_thread_dispatch",
+          "iop_enable_thread_dispatch", "iop_change_thread_priority",
+          "iop_change_thread_priority_interrupt", "iop_rotate_thread_ready_queue",
+          "iop_rotate_thread_ready_queue_interrupt", "iop_release_wait_thread",
+          "iop_release_wait_thread_interrupt", "iop_get_thread_id",
+          "iop_check_thread_stack", "iop_reference_thread_status",
+          "iop_reference_thread_status_interrupt", "iop_sleep_thread",
+          "iop_wakeup_thread", "iop_wakeup_thread_interrupt",
+          "iop_cancel_wakeup_thread", "iop_cancel_wakeup_thread_interrupt",
+          "iop_suspend_thread", "iop_suspend_thread_interrupt",
+          "iop_resume_thread", "iop_resume_thread_interrupt", "iop_delay_thread",
+          "iop_get_system_time", "iop_set_alarm", "iop_set_alarm_interrupt",
+          "iop_cancel_alarm", "iop_cancel_alarm_interrupt",
+          "iop_microseconds_to_system_clock",
+          "iop_system_clock_to_microseconds", "iop_get_system_status_flag"
+        ],
+        "getter": "iop_thbase_exports",
+        "return_stub": {"symbol": "iop_threadman_stub", "zero": true}
+      },
+      "additional_exports": [
+        {
+          "name": "thrdman", "version": 258,
+          "entries": ["iop_threadman_stub", "iop_threadman_stub",
+                      "iop_threadman_stub", "iop_threadman_stub"],
+          "getter": "iop_thrdman_exports"
+        },
+        {
+          "name": "thevent", "version": 257,
+          "entries": ["iop_threadman_stub", "iop_threadman_stub",
+                      "iop_threadman_stub", "iop_threadman_stub",
+                      "iop_create_event_flag", "iop_delete_event_flag",
+                      "iop_set_event_flag", "iop_set_event_flag_interrupt",
+                      "iop_clear_event_flag", "iop_clear_event_flag_interrupt",
+                      "iop_wait_event_flag", "iop_poll_event_flag",
+                      "iop_threadman_stub", "iop_reference_event_flag_status",
+                      "iop_reference_event_flag_status_interrupt"],
+          "getter": "iop_thevent_exports"
+        },
+        {
+          "name": "thsemap", "version": 257,
+          "entries": ["iop_threadman_stub", "iop_threadman_stub",
+                      "iop_threadman_stub", "iop_threadman_stub",
+                      "iop_create_semaphore", "iop_delete_semaphore",
+                      "iop_signal_semaphore", "iop_signal_semaphore_interrupt",
+                      "iop_wait_semaphore", "iop_poll_semaphore",
+                      "iop_threadman_stub", "iop_reference_semaphore_status",
+                      "iop_reference_semaphore_status_interrupt"],
+          "getter": "iop_thsemap_exports"
+        },
+        {
+          "name": "thmsgbx", "version": 257,
+          "entries": ["iop_threadman_stub", "iop_threadman_stub",
+                      "iop_threadman_stub", "iop_threadman_stub",
+                      "iop_create_message_box", "iop_delete_message_box",
+                      "iop_send_message_box", "iop_send_message_box_interrupt",
+                      "iop_receive_message_box", "iop_poll_message_box",
+                      "iop_threadman_stub", "iop_reference_message_box_status",
+                      "iop_reference_message_box_status_interrupt"],
+          "getter": "iop_thmsgbx_exports"
+        },
+        {
+          "name": "thfpool", "version": 257,
+          "entries": ["iop_threadman_stub", "iop_threadman_stub",
+                      "iop_threadman_stub", "iop_threadman_stub",
+                      "iop_create_fixed_pool", "iop_delete_fixed_pool",
+                      "iop_allocate_fixed_pool", "iop_poll_fixed_pool",
+                      "iop_poll_fixed_pool_interrupt", "iop_free_fixed_pool",
+                      "iop_threadman_stub", "iop_reference_fixed_pool_status",
+                      "iop_reference_fixed_pool_status_interrupt"],
+          "getter": "iop_thfpool_exports"
+        },
+        {
+          "name": "thvpool", "version": 257,
+          "entries": ["iop_threadman_stub", "iop_threadman_stub",
+                      "iop_threadman_stub", "iop_threadman_stub",
+                      "iop_create_variable_pool", "iop_delete_variable_pool",
+                      "iop_allocate_variable_pool", "iop_poll_variable_pool",
+                      "iop_poll_variable_pool_interrupt", "iop_free_variable_pool",
+                      "iop_threadman_stub", "iop_reference_variable_pool_status",
+                      "iop_reference_variable_pool_status_interrupt"],
+          "getter": "iop_thvpool_exports"
+        }
+      ]
+    },
+    "udnl": {
+      "imports": {
+        "sysmem@0101": [
+          "iop_kernel_printf",
+          "iop_allocate_system_memory",
+          "iop_query_memory_size",
+          "iop_query_block_top_address",
+          "iop_query_block_size"
+        ],
+        "ioman@0102": [
+          "iop_open",
+          "iop_close",
+          "iop_read",
+          "iop_seek"
+        ],
+        "intrman@0101": [
+          "iop_cpu_execute_kernel_mode"
+        ]
+      }
+    }
+  }
+}

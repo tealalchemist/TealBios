@@ -1,0 +1,34 @@
+# SPDX-FileCopyrightText: 2026 Teal Alchemist
+# SPDX-License-Identifier: MIT-0
+
+start_address: 0x800
+modules:
+  - SYSMEM
+  - LOADCORE
+  - EXCEPMAN
+  - INTRMANP
+  - INTRMANI
+  - SSBUSC
+  - DMACMAN
+  - TIMEMANP
+  - TIMEMANI
+  - SYSCLIB
+  - HEAPLIB
+  - EECONF
+  - THREADMAN
+  - VBLANK
+  - IOMAN
+  - MODLOAD
+  - ROMDRV
+  - STDIO
+  - SIFMAN
+  - IGREETING
+  - SIFCMD
+  - REBOOT
+  - XLOADFILE
+  - XCDVDMAN
+  - CDVDFSV
+  - SIFINIT
+  - FILEIO
+  - SECRMAN
+  - EESYNC
