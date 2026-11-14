@@ -1,0 +1,46 @@
+{
+  "version": 8,
+  "configurePresets": [
+    {
+      "name": "reset-base",
+      "hidden": true,
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/${presetName}",
+      "toolchainFile": "${sourceDir}/cmake/toolchains/iop.cmake",
+      "cacheVariables": {
+        "PS2DEV_ROOT": "/usr/local/ps2dev"
+      },
+      "condition": {
+        "type": "equals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Linux"
+      }
+    },
+    {
+      "name": "reset-debug",
+      "displayName": "TealBios RESET Debug",
+      "inherits": "reset-base",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug"
+      }
+    },
+    {
+      "name": "reset-release",
+      "displayName": "TealBios RESET Release",
+      "inherits": "reset-base",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release"
+      }
+    }
+  ],
+  "buildPresets": [
+    {
+      "name": "reset-debug",
+      "configurePreset": "reset-debug"
+    },
+    {
+      "name": "reset-release",
+      "configurePreset": "reset-release"
+    }
+  ]
+}

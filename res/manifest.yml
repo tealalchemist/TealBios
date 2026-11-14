@@ -1,0 +1,7 @@
+rom:
+  size: 4194304
+  fill: 0xff
+
+files:
+  - name: RESET
+    path: build/boot/reset.bin

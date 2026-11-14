@@ -1,0 +1,5 @@
+#pragma once
+
+#define RESET_BASE 0xBFC00000
+#define RESET_EE_START_OFFSET 0x0800
+#define RESET_IOP_START_OFFSET 0x2000
