@@ -6,9 +6,9 @@
 .set noreorder
 .set nomacro
 .section .text.start, "ax"
-.word 0, 0
 .globl _start
 _start:
+    .word 0, 0
     lui $t0, %hi(__bss_start)
     daddiu $t0, $t0, %lo(__bss_start)
     lui $t1, %hi(__bss_end)
@@ -43,6 +43,8 @@ _start:
     lui $a1, %hi(__arguments)
     daddiu $a1, $a1, %lo(__arguments)
     lw $a0, 0($a1)
+    // PCSX2 finds EELOAD's main routine by decoding the JAL at 0x0008209c.
+    .org 0x9c, 0
     jal eeload_main
     addiu $a1, $a1, 4
 3:

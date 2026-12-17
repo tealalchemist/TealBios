@@ -924,7 +924,7 @@
     sw $k1, 0($k0)
     sd $ra, 64($sp)
     lui $a0, 0x8
-    ori $a0, $a0, 0x2008
+    ori $a0, $a0, 0x2000
     jal .Lexec_cleanup
     or $a1, $zero, $zero
     ld $ra, 64($sp)
@@ -954,7 +954,7 @@
     jal .Lcopy_eeload
     sll $zero, $zero, 0
     lui $a0, 0x8
-    ori $a0, $a0, 0x2008
+    ori $a0, $a0, 0x2000
     beq $zero, $zero, .Lexec_enter
     sll $zero, $zero, 0
 .Lload_exec_restore_error:
@@ -1904,7 +1904,7 @@ _start:
     sw $zero, 0($t0)
     sync
     lui $t0, 0x8
-    ori $t0, $t0, 0x2008
+    ori $t0, $t0, 0x2000
     mtc0 $t0, $14
     // Enable the DMA interrupt line. D_STAT selects the channel.
     lui $t0, 0x2001
