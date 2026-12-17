@@ -4,14 +4,16 @@
 
 """Build the static project site from site/ into an output directory."""
 import argparse
-from datetime import datetime, timezone
 import html
 import json
+import os
 from pathlib import Path
 import re
 import shutil
 from string import Template
 import sys
+import urllib.error
+import urllib.request
 
 try:
     import yaml
@@ -90,13 +92,35 @@ def compat_rows(entries):
     return '\n'.join(rows)
 
 
+def latest_release():
+    """Return the tag and date of the project's newest GitLab release, or None."""
+    url = (f'{os.environ["CI_API_V4_URL"]}/projects/{os.environ["CI_PROJECT_ID"]}'
+           '/releases/permalink/latest')
+    request = urllib.request.Request(url, headers={'JOB-TOKEN': os.environ['CI_JOB_TOKEN']})
+    try:
+        with urllib.request.urlopen(request, timeout=30) as response:
+            release = json.load(response)
+    except urllib.error.HTTPError as error:
+        if error.code == 404:
+            return None
+        raise
+    return release['tag_name'], release['released_at'][:10]
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output', type=Path, required=True)
-    parser.add_argument('--version', required=True, help='Release tag, such as v00.25')
     parser.add_argument('--project-url', required=True)
-    parser.add_argument('--date', help='Release date, YYYY-MM-DD (default: today, UTC)')
+    parser.add_argument('--version', help='Release tag, such as v00.25')
+    parser.add_argument('--date', help='Release date, YYYY-MM-DD')
+    parser.add_argument('--latest-release', action='store_true',
+                        help='Read the version and date of the newest release from GitLab CI')
     args = parser.parse_args()
+
+    if args.latest_release:
+        release = latest_release()
+        if release:
+            args.version, args.date = release
 
     project_url = args.project_url.rstrip('/')
     emulator, compat = load_compat(ROOT / 'site/compat.yml')
@@ -106,11 +130,12 @@ def main():
         'compat_summary': compat_summary(compat),
         'compat_rows': compat_rows(compat),
         'logo': logo_svg(),
-        'version': args.version,
-        'date': args.date or datetime.now(timezone.utc).date().isoformat(),
+        'download_label': f'Download {args.version}' if args.version else 'Download',
+        'release_date': f'Released {args.date} · ' if args.date else '',
         'project_url': project_url,
         # Release assets keep the same filepath, so this link follows the newest release.
-        'download_url': f'{project_url}/-/releases/permalink/latest/downloads/TealBios.zip',
+        'download_url': (f'{project_url}/-/releases/permalink/latest/downloads/TealBios.zip'
+                         if args.version else f'{project_url}/-/releases'),
     }
 
     if args.output.exists():

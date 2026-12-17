@@ -140,13 +140,14 @@ The standalone project manifest packs all modules used by the PS2 boot lists.
 
 ## Project site
 
-`site/` holds the GitLab Pages site. CI publishes it after each release tag.
+`site/` holds the GitLab Pages site. CI publishes it on pushes to main and
+after each release, reading the newest release's version and date from GitLab.
 The compatibility table comes from `site/compat.yml`; its header lists the
 allowed regions and statuses, and `test_site` checks every entry.
 To preview it locally:
 
 ```sh
-python3 tools/build_site.py --output build/site --version v00.25 \
+python3 tools/build_site.py --output build/site --version v00.25 --date 2026-12-17 \
   --project-url https://gitlab.com/tealalchemist/tealbios
 ```
 

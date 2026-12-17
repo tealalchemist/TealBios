@@ -55,12 +55,26 @@ class BuildTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             output = Path(directory) / 'public'
             subprocess.run([sys.executable, str(ROOT / 'tools/build_site.py'), '--output', str(output),
-                            '--version', 'v00.00', '--project-url', 'https://example.com/tealbios'],
+                            '--version', 'v00.00', '--date', '2026-01-02', '--project-url', 'https://example.com/tealbios'],
                            check=True, capture_output=True)
             page = (output / 'index.html').read_text()
             self.assertNotIn('$', page)
             self.assertIn('Ratchet &amp; Clank', page)
+            self.assertIn('Download v00.00', page)
+            self.assertIn('Released 2026-01-02', page)
             self.assertFalse((output / 'compat.yml').exists())
+
+    def test_site_builds_without_a_release(self):
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / 'public'
+            subprocess.run([sys.executable, str(ROOT / 'tools/build_site.py'), '--output', str(output),
+                            '--project-url', 'https://example.com/tealbios'],
+                           check=True, capture_output=True)
+            page = (output / 'index.html').read_text()
+            self.assertNotIn('$', page)
+            self.assertIn('>Download<', page)
+            self.assertNotIn('Released', page)
+            self.assertNotIn('permalink', page)
 
 
 if __name__ == '__main__':

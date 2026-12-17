@@ -3,8 +3,8 @@
 
 # Builds both presets and runs the tests. The ps2dev image provides the EE and
 # IOP toolchains at /usr/local/ps2dev; CMake 4.5.1 and Ninja come from pip.
-# A tag named v<ROMVER version>, such as v00.25, also publishes a release and
-# the project site.
+# A tag named v<ROMVER version>, such as v00.25, also publishes a release.
+# Pushes to main and tags publish the project site.
 
 stages:
   - build
@@ -87,16 +87,19 @@ release:
           filepath: /TealBios.zip
           link_type: package
 
-# Publishes site/ to GitLab Pages once the release exists.
+# Publishes site/ to GitLab Pages from main, and after a tag's release exists
+# so the download button shows the new version.
 site:
   stage: release
   image: python:3-alpine
   rules:
     - if: $CI_COMMIT_TAG
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
   needs:
-    - release
+    - job: release
+      optional: true
   script:
     - pip install -r requirements.txt
-    - python3 tools/build_site.py --output public --version "$CI_COMMIT_TAG"
+    - python3 tools/build_site.py --output public --latest-release
       --project-url "$CI_PROJECT_URL"
   pages: true
