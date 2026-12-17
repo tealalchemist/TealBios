@@ -1,5 +1,7 @@
 # TealBios
 
+![TealBios](res/TealBios.png)
+
 ## What is TealBios?
 
 TealBios is a free and open source PS2 bios reimplementation.
