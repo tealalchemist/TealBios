@@ -3,10 +3,15 @@
 
 # Builds both presets and runs the tests. The ps2dev image provides the EE and
 # IOP toolchains at /usr/local/ps2dev; CMake 4.5.1 and Ninja come from pip.
+# A tag named v<ROMVER version>, such as v00.25, also publishes a release.
 
-image: ps2dev/ps2dev:latest
+stages:
+  - build
+  - release
 
 build:
+  stage: build
+  image: ps2dev/ps2dev:latest
   parallel:
     matrix:
       - PRESET: [debug, release]
@@ -25,3 +30,57 @@ build:
       - build/$PRESET/TealBios.bin
       - build/$PRESET/TealBios-headless.bin
       - build/$PRESET/ZenMaruGothic-OFL.txt
+
+# Zips the release ROMs and stores the zip in the package registry, where it
+# does not expire.
+package:
+  stage: release
+  image: alpine:latest
+  rules:
+    - if: $CI_COMMIT_TAG
+  needs:
+    - job: build
+      parallel:
+        matrix:
+          - PRESET: release
+  script:
+    - apk add --no-cache curl zip
+    - VERSION=$(sed -n 's/^version:[[:space:]]*"\(.*\)"/\1/p' src/romver/romver.yml)
+    - |
+      if [ "$CI_COMMIT_TAG" != "v$VERSION" ]; then
+        echo "Tag $CI_COMMIT_TAG does not match ROMVER version $VERSION"
+        exit 1
+      fi
+    - NAME="TealBios-$CI_COMMIT_TAG"
+    - mkdir "$NAME"
+    - cp build/release/TealBios.bin build/release/TealBios-headless.bin
+      build/release/ZenMaruGothic-OFL.txt LICENSE.txt README.md "$NAME/"
+    - zip -r "$NAME.zip" "$NAME"
+    - |
+      curl --fail-with-body --location --header "JOB-TOKEN: $CI_JOB_TOKEN" \
+           --upload-file "$NAME.zip" \
+           "$CI_API_V4_URL/projects/$CI_PROJECT_ID/packages/generic/tealbios/$CI_COMMIT_TAG/$NAME.zip"
+    - printf '%s\n' "${CI_COMMIT_TAG_MESSAGE:-TealBios $CI_COMMIT_TAG}" > release-notes.md
+  artifacts:
+    paths:
+      - release-notes.md
+
+release:
+  stage: release
+  image: registry.gitlab.com/gitlab-org/cli:latest
+  rules:
+    - if: $CI_COMMIT_TAG
+  needs:
+    - package
+  script:
+    - echo "Publishing $CI_COMMIT_TAG"
+  release:
+    tag_name: $CI_COMMIT_TAG
+    name: TealBios $CI_COMMIT_TAG
+    description: release-notes.md
+    assets:
+      links:
+        - name: TealBios-$CI_COMMIT_TAG.zip
+          url: $CI_API_V4_URL/projects/$CI_PROJECT_ID/packages/generic/tealbios/$CI_COMMIT_TAG/TealBios-$CI_COMMIT_TAG.zip
+          filepath: /TealBios-$CI_COMMIT_TAG.zip
+          link_type: package
