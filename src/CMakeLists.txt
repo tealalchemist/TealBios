@@ -10,6 +10,8 @@ set(CMAKE_C_EXTENSIONS OFF)
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
+# No C++ modules. Scanning makes CMake 4.5+ build the freestanding toolchain's std module.
+set(CMAKE_CXX_SCAN_FOR_MODULES OFF)
 
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
 

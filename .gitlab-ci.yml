@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT-0
 
 # Builds both presets and runs the tests. The ps2dev image provides the EE and
-# IOP toolchains at /usr/local/ps2dev; CMake 4 and Ninja come from pip.
+# IOP toolchains at /usr/local/ps2dev; CMake 4.5.1 and Ninja come from pip.
 
 image: ps2dev/ps2dev:latest
 
@@ -13,7 +13,7 @@ build:
   before_script:
     - apk add --no-cache build-base python3
     - python3 -m venv venv
-    - venv/bin/python -m pip install -r requirements.txt cmake ninja
+    - venv/bin/python -m pip install -r requirements.txt cmake==4.5.1 ninja
     - export PATH="$CI_PROJECT_DIR/venv/bin:$PATH"
   script:
     - cmake --preset "$PRESET"
