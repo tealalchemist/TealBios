@@ -33,6 +33,18 @@ struct iop_cdvd_read_mode
 int iop_cdvd_read(u32 sector, u32 count, void *destination,
                   const struct iop_cdvd_read_mode *mode);
 int iop_cdvd_sync(int mode);
+
+struct iop_cdvd_file
+{
+    u32 sector;
+    u32 size;
+    char name[16];
+    u8 date[8];
+};
+
+STATIC_ASSERT(sizeof(struct iop_cdvd_file) == 32, "CDVD file result ABI");
+
+int iop_cdvd_search_file(struct iop_cdvd_file *file, const char *path);
 int iop_cdvd_read_clock(struct iop_cdvd_clock *clock);
 int iop_cdvd_get_disk_type();
 int iop_cdvd_disk_ready(int mode);

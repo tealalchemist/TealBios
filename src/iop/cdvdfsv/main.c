@@ -1,10 +1,11 @@
 // SPDX-FileCopyrightText: 2026 Teal Alchemist
 // SPDX-License-Identifier: MIT-0
 
-// CDVDFSV provides the CD/DVD RPC services the EE calls: INIT, SCMD, NCMD and
-// disc readiness. It forwards requests to CDVDMAN and copies sector reads into
-// EE memory over SIF DMA.
+// CDVDFSV provides the CD/DVD RPC services the EE calls: INIT, SCMD, NCMD,
+// file search and disc readiness. It forwards requests to CDVDMAN and
+// copies sector reads into EE memory over SIF DMA.
 
+#include <common/bit.h>
 #include <common/compiler.h>
 #include <common/log.h>
 #include <ipc/cdvd.h>
@@ -33,11 +34,24 @@ static struct iop_sif_rpc_queue rpc_queue;
 static struct iop_sif_rpc_server init_server;
 static struct iop_sif_rpc_server scmd_server;
 static struct iop_sif_rpc_server ncmd_server;
+static struct iop_sif_rpc_server search_file_server;
 static struct iop_sif_rpc_server disk_ready_server;
 static u8 init_buffer[64] __attribute__((aligned(16)));
 static u8 scmd_buffer[64] __attribute__((aligned(16)));
 static u8 ncmd_buffer[64] __attribute__((aligned(16)));
 static u8 disk_ready_buffer[64] __attribute__((aligned(16)));
+
+struct cdvd_search_file_request
+{
+    struct iop_cdvd_file file;
+    char path[256];
+    u32 destination;
+};
+
+STATIC_ASSERT(sizeof(struct cdvd_search_file_request) == 292, "CDVD file search request ABI");
+static u8 search_file_buffer[ALIGN_UP(sizeof(struct cdvd_search_file_request),
+                                     EE_DMA_ALIGNMENT)] ALIGN(16);
+static u32 search_file_result[16] ALIGN(16);
 
 struct cdvd_read_request
 {
@@ -319,6 +333,39 @@ static void *handle_disk_ready(MAYBE_UNUSED int function, void *buffer, int size
     return buffer;
 }
 
+static void *handle_search_file(int function, void *buffer, int size)
+{
+    struct cdvd_search_file_request *request = buffer;
+    search_file_result[0] = 0;
+
+    if (function != 0 || size < (int)sizeof(*request) ||
+        request->destination == 0 ||
+        !ee_ram_range(request->destination, sizeof(request->file)))
+    {
+        return search_file_result;
+    }
+
+    u32 length = 0;
+    while (length < sizeof(request->path) && request->path[length] != '\0')
+    {
+        ++length;
+    }
+    if (length == sizeof(request->path))
+    {
+        return search_file_result;
+    }
+
+    // Red Faction (SLUS-20073) retries this bind before it can search for
+    // IOPRP214.IMG. Stock CDVDFSV sends the file record by DMA and returns
+    // a separate RPC status word.
+    const int result = iop_cdvd_search_file(&request->file, request->path);
+    if (sif_transfer_to_ee(&request->file, request->destination, sizeof(request->file)))
+    {
+        search_file_result[0] = result;
+    }
+    return search_file_result;
+}
+
 static void rpc_thread(MAYBE_UNUSED void *argument)
 {
     int thread_id;
@@ -332,6 +379,8 @@ static void rpc_thread(MAYBE_UNUSED void *argument)
                          scmd_buffer, 0, 0, &rpc_queue);
     iop_sif_register_rpc(&ncmd_server, CDVD_NCMD_SERVICE_ID, handle_ncmd,
                          ncmd_buffer, 0, 0, &rpc_queue);
+    iop_sif_register_rpc(&search_file_server, CDVD_SEARCH_FILE_SERVICE_ID, handle_search_file,
+                         search_file_buffer, 0, 0, &rpc_queue);
     iop_sif_register_rpc(&disk_ready_server, CDVD_DISK_READY_SERVICE_ID,
                          handle_disk_ready, disk_ready_buffer,
                          0, 0, &rpc_queue);

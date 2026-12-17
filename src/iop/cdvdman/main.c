@@ -103,7 +103,8 @@ static bool name_matches(const u8 *name, u32 size,
 }
 
 static int find_child(struct iso_extent directory, const char *name,
-                      u32 length, struct iso_extent *child)
+                      u32 length, struct iso_extent *child,
+                      struct iop_cdvd_file *file)
 {
     for (u32 offset = 0; offset < directory.size;)
     {
@@ -148,6 +149,30 @@ static int find_child(struct iso_extent directory, const char *name,
                     return -5;
                 }
 
+                if (file != 0 && !(child->flags & ISO_DIRECTORY))
+                {
+                    file->sector = child->sector;
+                    file->size = child->size;
+
+                    for (u32 index = 0; index < sizeof(file->name); ++index)
+                    {
+                        file->name[index] = index < record[32] && index < sizeof(file->name) - 1
+                                          ? (char)record[33 + index] : '\0';
+                    }
+
+                    // SCPH-39001's ordinal 10 returns a 32-byte record.
+                    // Its date stores minute before second and a full LE year.
+                    u32 year = 1900u + record[18];
+                    file->date[0] = 0;
+                    file->date[1] = record[22];
+                    file->date[2] = record[23];
+                    file->date[3] = record[21];
+                    file->date[4] = record[20];
+                    file->date[5] = record[19];
+                    file->date[6] = (u8)year;
+                    file->date[7] = (u8)(year >> 8);
+                }
+
                 return 0;
             }
 
@@ -160,7 +185,8 @@ static int find_child(struct iso_extent directory, const char *name,
     return -2;
 }
 
-static int find_file(const char *path, struct iso_extent *extent)
+static int find_file(const char *path, struct iso_extent *extent,
+                     struct iop_cdvd_file *file)
 {
     if (!cdvd_read_sectors(16, 1, sector_buffer))
     {
@@ -203,7 +229,7 @@ static int find_file(const char *path, struct iso_extent *extent)
             return -2;
         }
 
-        int result = find_child(*extent, start, (u32)(path - start), extent);
+        int result = find_child(*extent, start, (u32)(path - start), extent, file);
 
         if (result < 0)
         {
@@ -222,6 +248,28 @@ static int find_file(const char *path, struct iso_extent *extent)
     }
 
     return 0;
+}
+
+int iop_cdvd_search_file(struct iop_cdvd_file *file, const char *path)
+{
+    if (file == 0 || path == 0 || *path != '\\' ||
+        iop_wait_semaphore(filesystem_lock) < 0)
+    {
+        return 0;
+    }
+
+    struct iso_extent extent;
+    struct iop_cdvd_file found;
+    const int result = find_file(path, &extent, &found);
+    iop_signal_semaphore(filesystem_lock);
+
+    if (result < 0)
+    {
+        return 0;
+    }
+
+    *file = found;
+    return 1;
 }
 
 static int cdrom_open(struct iop_file *file, const char *name,
@@ -248,7 +296,7 @@ static int cdrom_open(struct iop_file *file, const char *name,
             continue;
         }
 
-        result = find_file(name, &handle->extent);
+        result = find_file(name, &handle->extent, 0);
 
         if (result == 0)
         {
