@@ -67,6 +67,10 @@ extern void kernel_thread_exit();
 extern u8 kernel_idle_stack[2048];
 extern u32 kernel_ready_order;
 
+// A preempted thread's context must outlive the shared interrupt stack.
+static struct thread_context interrupt_contexts[THREAD_LIMIT]
+    __attribute__((section(".kernel_thread_state")));
+
 // Thread IDs 0 and 1 belong to the idle and initial threads.
 static u32 next_unused_thread = 2;
 static u32 first_recycled_thread __attribute__((section(".data")));
@@ -600,7 +604,7 @@ static s32 refer_thread(u32 id, u32 *status)
     return (s32)thread->state;
 }
 
-struct thread_context *kernel_reschedule(struct thread_context *context)
+static struct thread_context *reschedule(struct thread_context *context, bool from_interrupt)
 {
     const u32 running = kernel_running_thread;
     struct thread_record *current = &kernel_threads[running];
@@ -636,6 +640,24 @@ struct thread_context *kernel_reschedule(struct thread_context *context)
 
     if (current->state != 0)
     {
+        if (from_interrupt)
+        {
+            // Copy aligned quadwords without a C runtime dependency.
+            const u8 *source = (const u8 *)context;
+            u8 *destination = (u8 *)&interrupt_contexts[running];
+            for (u32 offset = 0; offset < sizeof(*context); offset += sizeof(qword))
+            {
+                __asm__ volatile(".set push\n\t"
+                                 ".set noreorder\n\t"
+                                 ".set nomacro\n\t"
+                                 "lq $8, 0(%0)\n\t"
+                                 "sq $8, 0(%1)\n\t"
+                                 ".set pop"
+                                 :: "r"(source + offset), "r"(destination + offset)
+                                 : "$8", "memory");
+            }
+            context = &interrupt_contexts[running];
+        }
         current->context_address = (u32)(uptr)context;
     }
 
@@ -647,6 +669,11 @@ struct thread_context *kernel_reschedule(struct thread_context *context)
     resume->status = (resume->status & ~(u32)EE_COP0_STATUS_INTERRUPT_LINES)
                    | (context->status & EE_COP0_STATUS_INTERRUPT_LINES);
     return resume;
+}
+
+struct thread_context *kernel_reschedule_interrupt(struct thread_context *context)
+{
+    return reschedule(context, true);
 }
 
 // Calls that go straight back to the calling thread. Any other call may
@@ -1019,5 +1046,5 @@ struct thread_context *kernel_schedule(struct thread_context *context)
         return context;
     }
 
-    return kernel_reschedule(context);
+    return reschedule(context, false);
 }

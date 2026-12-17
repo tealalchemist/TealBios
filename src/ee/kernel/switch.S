@@ -29,13 +29,21 @@ kernel_interrupt_stack_top:
 .globl kernel_schedule_syscall
 kernel_schedule_syscall:
     beq $zero, $zero, .Lsave_context
-    addiu $k1, $zero, 4
+    or $k0, $sp, $zero
 
 .globl kernel_schedule_interrupt
 kernel_schedule_interrupt:
+    // Ratchet & Clank builds VIF DMA tags in scratchpad while using it
+    // for SP. DobieStation traced best_ready_thread overwriting those tags
+    // before SPR_FROM copied them. Keep the whole IRQ path on the kernel stack.
+    or $k0, $sp, $zero
+    lui $sp, %hi(kernel_interrupt_stack_top)
+    daddiu $sp, $sp, %lo(kernel_interrupt_stack_top)
+    beq $zero, $zero, .Lallocate_context
     or $k1, $zero, $zero
 .Lsave_context:
-    or $k0, $sp, $zero
+    addiu $k1, $zero, 4
+.Lallocate_context:
     addiu $sp, $sp, -(THREAD_CONTEXT_SIZE + 32)
     // Interrupt handlers can call syscalls with an 8-byte-aligned stack.
     // SQ/LQ require 16-byte alignment, so align the frame before saving GPRs.
@@ -114,27 +122,17 @@ kernel_schedule_interrupt:
     and $t0, $t0, $t1
     mtc0 $t0, $12
     sync.p
-    // SpongeBob SquarePants: The Movie stalled at its first loading screen
-    // in DobieStation. A write watchpoint showed a DMA callback clearing
-    // its 2 KiB local buffer past the idle stack and zeroing the SIF0
-    // handler-list head. The SCPH-39001 ROM's DMAC path switches to a
-    // kernel stack before calling handlers. Keep the saved context on the
-    // interrupted thread's stack and dispatch callbacks on a dedicated stack.
-    or $t0, $sp, $zero
-    lui $sp, %hi(kernel_interrupt_stack_top)
-    daddiu $sp, $sp, %lo(kernel_interrupt_stack_top)
-    addiu $sp, $sp, -16
-    sd $t0, 0($sp)
+    // The dedicated stack also gives DMA callbacks room for local buffers,
+    // such as the 2 KiB buffer used by SpongeBob SquarePants: The Movie.
     jal kernel_dispatch_interrupt
     sll $zero, $zero, 0
-    ld $sp, 0($sp)
     // Stock interrupt handlers can change the interrupted thread's FPU state.
     jal .Lsave_fpu
     sll $zero, $zero, 0
     lw $t0, 32 + 552($sp)
     mtc0 $t0, $12
     sync.p
-    jal kernel_reschedule
+    jal kernel_reschedule_interrupt
     addiu $a0, $sp, 32
 .Lrestore_context:
     or $k0, $v0, $zero
