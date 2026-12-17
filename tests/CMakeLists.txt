@@ -61,6 +61,7 @@ endfunction()
 
 tealbios_add_python_test(check_assembly check_assembly.py)
 tealbios_add_python_test(test_rom_pack test_rom_pack.py)
+tealbios_add_python_test(test_site test_site.py)
 tealbios_add_python_test(test_vram_layout test_vram_layout.py)
 tealbios_add_python_test(verify_abi verify_abi.py "${module_dir}")
 

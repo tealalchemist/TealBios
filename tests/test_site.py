@@ -1,0 +1,67 @@
+# SPDX-FileCopyrightText: 2026 Teal Alchemist
+# SPDX-License-Identifier: MIT-0
+
+"""Checks the compatibility list and that the project site builds."""
+from pathlib import Path
+import runpy
+import subprocess
+import sys
+import tempfile
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+SITE = runpy.run_path(str(ROOT / 'tools/build_site.py'))
+
+
+class CompatTests(unittest.TestCase):
+    def load(self, text):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'compat.yml'
+            path.write_text('emulator: PCSX2 test\ngames:\n' + text)
+            return SITE['load_compat'](path)
+
+    def test_project_list_is_valid(self):
+        _, entries = SITE['load_compat'](ROOT / 'site/compat.yml')
+        self.assertTrue(entries)
+        games = [(entry['game'], entry['region']) for entry in entries]
+        self.assertEqual(len(games), len(set(games)), 'duplicate game and region')
+
+    def test_rejects_unknown_status(self):
+        with self.assertRaisesRegex(ValueError, 'unknown status'):
+            self.load('- {game: A, region: US, status: Playable, version: "00.01"}\n')
+
+    def test_rejects_unknown_region(self):
+        with self.assertRaisesRegex(ValueError, 'unknown region'):
+            self.load('- {game: A, region: Unspecified, status: Title, version: "00.01"}\n')
+
+    def test_rejects_missing_field(self):
+        with self.assertRaisesRegex(ValueError, 'missing version'):
+            self.load('- {game: A, region: US, status: Title}\n')
+
+    def test_rejects_short_version(self):
+        with self.assertRaisesRegex(ValueError, 'xx.xx'):
+            self.load('- {game: A, region: US, status: Title, version: "0.26"}\n')
+
+    def test_requires_emulator(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'compat.yml'
+            path.write_text('games: []\n')
+            with self.assertRaisesRegex(ValueError, 'emulator'):
+                SITE['load_compat'](path)
+
+
+class BuildTests(unittest.TestCase):
+    def test_site_builds_with_no_placeholders_left(self):
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / 'public'
+            subprocess.run([sys.executable, str(ROOT / 'tools/build_site.py'), '--output', str(output),
+                            '--version', 'v00.00', '--project-url', 'https://example.com/tealbios'],
+                           check=True, capture_output=True)
+            page = (output / 'index.html').read_text()
+            self.assertNotIn('$', page)
+            self.assertIn('Ratchet &amp; Clank', page)
+            self.assertFalse((output / 'compat.yml').exists())
+
+
+if __name__ == '__main__':
+    unittest.main()

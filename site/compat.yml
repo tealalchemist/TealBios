@@ -1,0 +1,748 @@
+# SPDX-FileCopyrightText: 2026 Teal Alchemist
+# SPDX-License-Identifier: MIT-0
+
+# Game compatibility shown on the project site. emulator names the build used
+# for testing. Each game needs a title, region (US, JP or PAL), status and the
+# TealBios version tested (xx.xx); notes are optional.
+#
+# No Boot:  fails before the first graphics output (a screen clear doesn't count).
+# Boot:     boots but doesn't reach the title screen or gameplay.
+# Title:    reaches the title screen; gameplay not tested.
+# In-Game:  reaches gameplay.
+# Complete: playable start to finish with no known issues.
+
+emulator: PCSX2 d75a0ad
+
+games:
+  - game: "007: Agent Under Fire"
+    region: US
+    status: Title
+    version: "00.26"
+    notes: "Major audio issues."
+
+  - game: "Ace Combat 4"
+    region: US
+    status: Title
+    version: "00.26"
+
+  - game: "American Chopper 2"
+    region: US
+    status: Title
+    version: "00.17"
+
+  - game: "American Chopper"
+    region: US
+    status: Title
+    version: "00.26"
+
+  - game: "Ar Tonelico II"
+    region: US
+    status: Title
+    version: "00.26"
+
+  - game: "Armored Core 3"
+    region: US
+    status: Title
+    version: "00.17"
+
+  - game: "Armored Core Last Raven"
+    region: US
+    status: Title
+    version: "00.17"
+
+  - game: "Atelier Iris 3"
+    region: US
+    status: Title
+    version: "00.17"
+
+  - game: "ATV Offroad Fury"
+    region: US
+    status: Title
+    version: "00.17"
+
+  - game: "Baldur's Gate Dark Alliance"
+    region: US
+    status: Title
+    version: "00.17"
+
+  - game: "Berserk Millennium Falcon"
+    region: JP
+    status: Title
+    version: "00.17"
+
+  - game: "Beyond Good & Evil"
+    region: US
+    status: Title
+    version: "00.17"
+
+  - game: "Bionicle"
+    region: US
+    status: Title
+    version: "00.17"
+
+  - game: "Black"
+    region: US
+    status: Title
+    version: "00.17"
+
+  - game: "Breath of Fire Dragon Quarter"
+    region: US
+    status: Title
+    version: "00.17"
+    notes: "Possible graphical issues."
+
+  - game: "Burnout 2"
+    region: US
+    status: In-Game
+    version: "00.17"
+    notes: "Graphical issues."
+
+  - game: "Burnout 3 Takedown"
+    region: JP
+    status: Title
+    version: "00.17"
+
+  - game: "Burnout Revenge"
+    region: JP
+    status: Title
+    version: "00.17"
+
+  - game: "Call of Duty 3"
+    region: US
+    status: Title
+    version: "00.17"
+
+  - game: "The Chronicles of Narnia: Prince Caspian"
+    region: US
+    status: Title
+    version: "00.17"
+
+  - game: "Coraline"
+    region: US
+    status: Title
+    version: "00.17"
+
+  - game: "Crash Nitro Kart"
+    region: US
+    status: Title
+    version: "00.17"
+
+  - game: "Crash Twinsanity"
+    region: US
+    status: Boot
+    version: "00.27"
+    notes: "Crashes on the loading screen."
+
+  - game: "Crimson Tears"
+    region: US
+    status: Title
+    version: "00.17"
+
+  - game: "Dead or Alive 2"
+    region: US
+    status: Title
+    version: "00.26"
+
+  - game: "Death by Degrees"
+    region: US
+    status: Title
+    version: "00.17"
+
+  - game: "Def Jam Fight for NY"
+    region: US
+    status: No Boot
+    version: "00.27"
+    notes: "Crashes as soon as the game loads."
+
+  - game: "Despicable Me"
+    region: US
+    status: Title
+    version: "00.17"
+
+  - game: "Destroy All Humans"
+    region: US
+    status: Title
+    version: "00.16"
+
+  - game: "Devil May Cry"
+    region: US
+    status: Title
+    version: "00.17"
+
+  - game: "Devil May Cry 3"
+    region: JP
+    status: Title
+    version: "00.17"
+
+  - game: "Dirge of Cerberus"
+    region: JP
+    status: Title
+    version: "00.17"
+
+  - game: "Dog's Life"
+    region: US
+    status: Title
+    version: "00.17"
+
+  - game: "Dr Muto"
+    region: US
+    status: In-Game
+    version: "00.17"
+
+  - game: "Dragon Quest VIII"
+    region: US
+    status: Title
+    version: "00.14"
+
+  - game: "Driving Emotion Type-S"
+    region: US
+    status: Title
+    version: "00.17"
+
+  - game: "Dropship"
+    region: US
+    status: Title
+    version: "00.17"
+
+  - game: "Dynasty Warriors 3"
+    region: US
+    status: Title
+    version: "00.10"
+
+  - game: "Elemental Gelade"
+    region: JP
+    status: Title
+    version: "00.17"
+
+  - game: "Evangelion Jo"
+    region: JP
+    status: Title
+    version: "00.17"
+
+  - game: "Evil Dead"
+    region: US
+    status: Title
+    version: "00.17"
+
+  - game: "Extermination"
+    region: US
+    status: Title
+    version: "00.17"
+
+  - game: "FFX"
+    region: JP
+    status: Title
+    version: "00.24"
+
+  - game: "Final Fantasy XII"
+    region: JP
+    status: Title
+    version: "00.17"
+
+  - game: "Forbidden Siren 2"
+    region: PAL
+    status: Title
+    version: "00.18"
+
+  - game: "From Software First Previews"
+    region: JP
+    status: Title
+    version: "00.12"
+
+  - game: "Fullmetal Alchemist 2"
+    region: US
+    status: Title
+    version: "00.14"
+
+  - game: "Futurama"
+    region: US
+    status: Title
+    version: "00.14"
+
+  - game: "Fuuun Super Combo"
+    region: JP
+    status: Boot
+    version: "00.27"
+    notes: "Crashes after skipping the opening movie."
+
+  - game: "Galaxy Angel"
+    region: JP
+    status: Title
+    version: "00.15"
+
+  - game: "Godfather"
+    region: US
+    status: In-Game
+    version: "00.18"
+
+  - game: "Grandia II"
+    region: US
+    status: Title
+    version: "00.16"
+
+  - game: "GTA 3"
+    region: US
+    status: In-Game
+    version: "00.10"
+
+  - game: "GTA Vice City"
+    region: US
+    status: In-Game
+    version: "00.10"
+
+  - game: "GTA San Andreas"
+    region: US
+    status: In-Game
+    version: "00.10"
+
+  - game: "GT4"
+    region: US
+    status: In-Game
+    version: "00.10"
+
+  - game: "Hasbro Family Game Night"
+    region: US
+    status: Boot
+    version: "00.27"
+    notes: "Reaches the save screens, then crashes."
+
+  - game: "Haunting Ground"
+    region: US
+    status: Title
+    version: "00.14"
+
+  - game: "Hitman 2"
+    region: US
+    status: Title
+    version: "00.18"
+
+  - game: "Hitman Blood Money"
+    region: US
+    status: Title
+    version: "00.26"
+
+  - game: "Homerun"
+    region: PAL
+    status: Title
+    version: "00.18"
+
+  - game: "ICO"
+    region: US
+    status: Title
+    version: "00.14"
+
+  - game: "International Superstar Soccer"
+    region: PAL
+    status: Title
+    version: "00.10"
+
+  - game: "Itadaki Street"
+    region: JP
+    status: Title
+    version: "00.17"
+
+  - game: "Jackie Chan Adventures"
+    region: PAL
+    status: Title
+    version: "00.16"
+    notes: "Tested in English at 60 Hz."
+
+  - game: "Jak 2"
+    region: US
+    status: Boot
+    version: "00.10"
+    notes: "Crashes after booting."
+
+  - game: "Jak 3"
+    region: US
+    status: Boot
+    version: "00.16"
+    notes: "Crashes after booting."
+
+  - game: "Jak X"
+    region: US
+    status: Boot
+    version: "00.27"
+    notes: "Crashes after booting."
+
+  - game: "JoJo"
+    region: JP
+    status: Title
+    version: "00.10"
+
+  - game: "Jonny Moseley Mad Trix"
+    region: US
+    status: Title
+    version: "00.14"
+
+  - game: "Jurassic Park: Operation Genesis"
+    region: US
+    status: Title
+    version: "00.14"
+
+  - game: "K1 World Cup GP 2006"
+    region: JP
+    status: Title
+    version: "00.10"
+
+  - game: "King of Fighters 98"
+    region: US
+    status: Title
+    version: "00.10"
+
+  - game: "Kingdom Hearts"
+    region: US
+    status: Title
+    version: "00.12"
+
+  - game: "Kingdom Hearts 2"
+    region: US
+    status: Title
+    version: "00.12"
+
+  - game: "King’s Field IV"
+    region: US
+    status: Title
+    version: "00.12"
+
+  - game: "Kung Fu Panda"
+    region: US
+    status: Title
+    version: "00.24"
+    notes: "Tested with an existing save. Creating a new save hung on 00.17."
+
+  - game: "Lego Batman"
+    region: US
+    status: Title
+    version: "00.12"
+
+  - game: "Lego Racers 2"
+    region: US
+    status: Title
+    version: "00.12"
+
+  - game: "Lego Star Wars"
+    region: US
+    status: Title
+    version: "00.12"
+
+  - game: "Makai Kingdom"
+    region: US
+    status: Title
+    version: "00.12"
+
+  - game: "Mana Khemia 2"
+    region: US
+    status: Title
+    version: "00.12"
+
+  - game: "Metal Gear Solid 3"
+    region: US
+    status: Title
+    version: "00.12"
+
+  - game: "Midnight Club 3"
+    region: US
+    status: Boot
+    version: "00.18"
+    notes: "Crashes on the first loading screen."
+
+  - game: "MLB Power Pros 08"
+    region: US
+    status: Title
+    version: "00.12"
+
+  - game: "Monster Hunter"
+    region: US
+    status: Title
+    version: "00.12"
+
+  - game: "Monster Lab"
+    region: US
+    status: Title
+    version: "00.12"
+
+  - game: "Mortal Kombat: Shaolin Monks"
+    region: US
+    status: Title
+    version: "00.12"
+
+  - game: "Musashi"
+    region: US
+    status: Title
+    version: "00.12"
+
+  - game: "Namco X Capcom"
+    region: JP
+    status: Title
+    version: "00.17"
+
+  - game: "NARC"
+    region: US
+    status: Title
+    version: "00.12"
+
+  - game: "Need for Speed: Hot Pursuit 2"
+    region: US
+    status: Title
+    version: "00.12"
+
+  - game: "Need for Speed: Most Wanted"
+    region: JP
+    status: Title
+    version: "00.12"
+
+  - game: "Need for Speed: Underground 2"
+    region: JP
+    status: Title
+    version: "00.12"
+
+  - game: "Night Shade"
+    region: US
+    status: Title
+    version: "00.12"
+
+  - game: "Nuga-cel"
+    region: JP
+    status: Title
+    version: "00.12"
+
+  - game: "Oni"
+    region: US
+    status: Boot
+    version: "00.18"
+    notes: "Hangs after the intro movies."
+
+  - game: "The Operative"
+    region: US
+    status: Title
+    version: "00.12"
+
+  - game: "OutRun 2006"
+    region: US
+    status: Title
+    version: "00.12"
+    notes: "Tested in progressive 60 Hz mode."
+
+  - game: "PaRappa 2"
+    region: JP
+    status: Title
+    version: "00.12"
+
+  - game: "Perfect Ace 2"
+    region: PAL
+    status: Title
+    version: "00.18"
+
+  - game: "Pool Master"
+    region: PAL
+    status: Title
+    version: "00.12"
+
+  - game: "Powerdrome"
+    region: US
+    status: Title
+    version: "00.12"
+
+  - game: "Powerpuff Girls: Relish Rampage"
+    region: US
+    status: Title
+    version: "00.12"
+
+  - game: "Prince of Tennis"
+    region: JP
+    status: Title
+    version: "00.12"
+
+  - game: "Radio Helicopter 2"
+    region: PAL
+    status: Title
+    version: "00.12"
+    notes: "Tested in 60 Hz mode."
+
+  - game: "Ratchet & Clank"
+    region: US
+    status: Title
+    version: "00.27"
+
+  - game: "Raw Danger"
+    region: US
+    status: Title
+    version: "00.18"
+
+  - game: "Rayman 3"
+    region: US
+    status: Boot
+    version: "00.27"
+    notes: "Hangs after language selection."
+
+  - game: "Red Faction"
+    region: US
+    status: Title
+    version: "00.28"
+
+  - game: "Red Ninja"
+    region: US
+    status: Title
+    version: "00.18"
+
+  - game: "Resident Evil 4"
+    region: US
+    status: Title
+    version: "00.18"
+
+  - game: "Rez"
+    region: US
+    status: In-Game
+    version: "00.25"
+
+  - game: "Ridge Racer V"
+    region: JP
+    status: No Boot
+    version: "00.27"
+    notes: "Hangs during boot."
+
+  - game: "Rogue Galaxy"
+    region: US
+    status: Title
+    version: "00.18"
+
+  - game: "Romance of the Three Kingdoms VII"
+    region: US
+    status: Title
+    version: "00.18"
+
+  - game: "Rurouni Kenshin"
+    region: JP
+    status: Title
+    version: "00.18"
+
+  - game: "Sakura Taisen 3"
+    region: JP
+    status: Title
+    version: "00.18"
+
+  - game: "Sakurazaka Shouboutai"
+    region: JP
+    status: Title
+    version: "00.18"
+
+  - game: "Scarface"
+    region: US
+    status: Title
+    version: "00.27"
+
+  - game: "Scooby-Doo! and the Spooky Swamp"
+    region: US
+    status: Title
+    version: "00.18"
+
+  - game: "Seek and Destroy"
+    region: US
+    status: Title
+    version: "00.18"
+
+  - game: "Shin Megami Tensei: Nocturne"
+    region: US
+    status: Title
+    version: "00.18"
+
+  - game: "Shin Megami Tensei: Persona 3 FES"
+    region: US
+    status: Title
+    version: "00.18"
+
+  - game: "Shin Megami Tensei: Persona 4"
+    region: US
+    status: Title
+    version: "00.18"
+
+  - game: "Silent Hill Origins"
+    region: US
+    status: Title
+    version: "00.18"
+    notes: "Tested in 4:3 mode."
+
+  - game: "Silent Hill: Shattered Memories"
+    region: US
+    status: Title
+    version: "00.18"
+
+  - game: "Silent Hill 2"
+    region: US
+    status: Title
+    version: "00.18"
+
+  - game: "Silent Hill 3"
+    region: US
+    status: Title
+    version: "00.18"
+
+  - game: "The Simpsons: Road Rage"
+    region: US
+    status: Boot
+    version: "00.27"
+    notes: "Hangs after the intro movie."
+
+  - game: "Sly 3"
+    region: US
+    status: In-Game
+    version: "00.18"
+
+  - game: "Sniper Elite"
+    region: US
+    status: Title
+    version: "00.18"
+
+  - game: "SNK vs. Capcom"
+    region: PAL
+    status: Title
+    version: "00.18"
+    notes: "Tested in 60 Hz mode."
+
+  - game: "Sonic Heroes"
+    region: US
+    status: Title
+    version: "00.18"
+
+  - game: "Sonic Unleashed"
+    region: US
+    status: Title
+    version: "00.18"
+
+  - game: "Soulcalibur III"
+    region: US
+    status: Boot
+    version: "00.27"
+    notes: "Controller input doesn't respond, so the intro movie can't be skipped."
+
+  - game: "Speed Kings"
+    region: PAL
+    status: Boot
+    version: "00.27"
+    notes: "Hangs on the loading screen."
+
+  - game: "Spider-Man 2"
+    region: US
+    status: Title
+    version: "00.18"
+
+  - game: "Spider-Man 3"
+    region: US
+    status: Title
+    version: "00.18"
+
+  - game: "SpongeBob SquarePants: The Movie"
+    region: US
+    status: Title
+    version: "00.17"
+
+  - game: "SSX On Tour"
+    region: US
+    status: Title
+    version: "00.18"
+
+  - game: "Star Ocean 3"
+    region: JP
+    status: Title
+    version: "00.26"

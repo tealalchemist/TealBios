@@ -137,3 +137,23 @@ Their sources default to paths relative to the manifest, or to `--module-dir`
 when supplied; their preserved tail remains relative to the manifest.
 
 The standalone project manifest packs all modules used by the PS2 boot lists.
+
+## Project site
+
+`site/` holds the GitLab Pages site. CI publishes it after each release tag.
+The compatibility table comes from `site/compat.yml`; its header lists the
+allowed regions and statuses, and `test_site` checks every entry.
+To preview it locally:
+
+```sh
+python3 tools/build_site.py --output build/site --version v00.25 \
+  --project-url https://gitlab.com/tealalchemist/tealbios
+```
+
+Browsers don't run the cube's module script from a file, so serve it:
+
+```sh
+python3 -m http.server --directory build/site
+```
+
+Then open <http://localhost:8000>.

@@ -1,0 +1,178 @@
+/* SPDX-FileCopyrightText: 2026 Teal Alchemist */
+/* SPDX-License-Identifier: MIT-0 */
+
+/* Colours follow the OSDSYS menu: near-black navy with the cube's teal. */
+:root {
+  --background: #03050c;
+  --panel: #0a1018;
+  --text: #d5e4e6;
+  --muted: #8a9da1;
+  --teal: #00e8e8;
+  --teal-deep: #007f86;
+  --warning: #f0b45a;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--background);
+  color: var(--text);
+  font: 17px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+a { color: var(--teal); }
+a:hover { color: #fff; }
+code { font-family: ui-monospace, "Cascadia Mono", Menlo, monospace; font-size: 0.95em; }
+
+.bar, main, footer {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 0 24px;
+}
+
+.bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 12px 16px;
+  padding-top: 24px;
+  padding-bottom: 24px;
+}
+
+.logo svg { display: block; height: 28px; width: auto; fill: var(--teal); }
+nav { display: flex; gap: 20px; }
+nav a { text-decoration: none; color: var(--muted); }
+nav a:hover { color: var(--teal); }
+
+.hero {
+  display: grid;
+  grid-template-columns: 1fr 1.1fr;
+  gap: 48px;
+  align-items: center;
+  padding: 48px 0 64px;
+}
+
+h1 { font-size: clamp(2rem, 4vw, 2.8rem); line-height: 1.15; margin: 0 0 16px; color: #fff; }
+h2 { font-size: 1.4rem; margin: 0 0 16px; color: #fff; }
+
+.download { margin-top: 32px; }
+
+.button {
+  display: inline-block;
+  padding: 14px 28px;
+  border-radius: 8px;
+  background: var(--teal);
+  color: #021012;
+  font-weight: 600;
+  text-decoration: none;
+  box-shadow: 0 0 32px rgb(0 232 232 / 0.25);
+}
+.button:hover, .button:focus-visible { background: #fff; color: #021012; }
+.button:focus-visible, a:focus-visible { outline: 2px solid var(--teal); outline-offset: 3px; }
+
+.meta { color: var(--muted); font-size: 0.9rem; margin: 12px 0 0; }
+
+.cube { margin: 0; }
+.cube canvas {
+  display: block;
+  width: 100%;
+  max-width: 520px;
+  margin: 0 auto;
+  aspect-ratio: 300 / 270;
+  background: rgb(0 1 8);
+  border-radius: 12px;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.contents {
+  background: var(--panel);
+  border-radius: 12px;
+  padding: 32px;
+  margin-bottom: 48px;
+}
+
+dl { display: grid; grid-template-columns: max-content 1fr; gap: 12px 24px; margin: 0; }
+dt { color: var(--teal); }
+dd { margin: 0; }
+
+.warning {
+  margin: 24px 0 0;
+  padding-left: 14px;
+  border-left: 3px solid var(--warning);
+}
+
+.compat { margin-bottom: 64px; }
+
+.status {
+  display: inline-block;
+  padding: 1px 10px;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  white-space: nowrap;
+  color: #021012;
+}
+.status-complete { --status: #5ee08a; }
+.status-in-game { --status: #00e8e8; }
+.status-title { --status: #6aa8ff; }
+.status-boot { --status: #f0b45a; }
+.status-no-boot { --status: #ff6b6b; }
+.status { background: var(--status); }
+
+.summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  list-style: none;
+  padding: 0;
+  margin: 24px 0;
+}
+.summary li {
+  background: var(--panel);
+  border-top: 3px solid var(--status);
+  border-radius: 8px;
+  padding: 10px 16px;
+  color: var(--muted);
+}
+.summary strong { color: #fff; font-size: 1.3rem; margin-right: 4px; }
+
+.legend { margin-bottom: 32px; color: var(--muted); font-size: 0.95rem; }
+
+.table-wrap { overflow-x: auto; border-radius: 12px; background: var(--panel); }
+table { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
+th, td { text-align: left; padding: 10px 16px; vertical-align: top; }
+th { color: var(--muted); font-weight: 600; border-bottom: 1px solid #1c2a33; white-space: nowrap; }
+tbody tr + tr td { border-top: 1px solid #121c24; }
+td:first-child { color: #fff; }
+td:nth-child(4) { color: var(--muted); }
+td:last-child { color: var(--muted); min-width: 16rem; }
+
+footer {
+  color: var(--muted);
+  font-size: 0.85rem;
+  padding-bottom: 48px;
+}
+
+@media (max-width: 760px) {
+  .hero { grid-template-columns: 1fr; padding-top: 16px; }
+  .contents dl { grid-template-columns: 1fr; }
+  .contents dd { margin-bottom: 8px; }
+  .legend { gap: 8px 12px; }
+
+  /* One card per game: title, then region, status and version, then notes. */
+  thead { display: none; }
+  table, tbody, tr { display: block; }
+  tr { padding: 12px 16px; }
+  tbody tr + tr { border-top: 1px solid #121c24; }
+  tbody tr + tr td { border-top: 0; }
+  td { display: inline-block; padding: 0 12px 0 0; }
+  td:first-child { display: block; font-weight: 600; margin-bottom: 4px; }
+  td:last-child { display: block; min-width: 0; padding-top: 4px; }
+  td:last-child:empty { display: none; }
+  nav { gap: 14px; }
+  .logo svg { height: 22px; }
+}

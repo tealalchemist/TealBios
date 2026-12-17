@@ -1,0 +1,125 @@
+#!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 Teal Alchemist
+# SPDX-License-Identifier: MIT-0
+
+"""Build the static project site from site/ into an output directory."""
+import argparse
+from datetime import datetime, timezone
+import html
+import json
+from pathlib import Path
+import re
+import shutil
+from string import Template
+import sys
+
+try:
+    import yaml
+except ImportError:
+    sys.exit('PyYAML is required. Run: source venv/bin/activate && pip install -r requirements.txt')
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def logo_svg():
+    """Draw the intro's pixel letters as one SVG path, one unit per pixel."""
+    letters = json.loads((ROOT / 'res/intro.json').read_text())['letters']
+    pixels = []
+    for index, rows in enumerate(letters):
+        for y, row in enumerate(rows):
+            pixels += [f'M{index * 6 + x} {y}h1v1h-1z' for x, cell in enumerate(row) if cell == '#']
+    width = len(letters) * 6 - 1
+    return (f'<svg viewBox="0 0 {width} 7" role="img" aria-label="TealBios">'
+            f'<path d="{"".join(pixels)}"/></svg>')
+
+
+STATUSES = ['Complete', 'In-Game', 'Title', 'Boot', 'No Boot']
+REGIONS = {'US', 'JP', 'PAL'}
+FIELDS = {'game', 'region', 'status', 'version', 'notes'}
+
+
+def load_compat(path):
+    """Read and check the compatibility list. Returns the emulator and the games."""
+    data = yaml.safe_load(path.read_text())
+    if not isinstance(data, dict) or set(data) != {'emulator', 'games'}:
+        raise ValueError(f'{path}: expected emulator and games')
+    if not isinstance(data['emulator'], str) or not data['emulator']:
+        raise ValueError(f'{path}: emulator must name the build used for testing')
+    games = data['games']
+    if not isinstance(games, list):
+        raise ValueError(f'{path}: games must be a list')
+    for index, entry in enumerate(games, 1):
+        where = f'{path} game {index}'
+        if not isinstance(entry, dict):
+            raise ValueError(f'{where}: expected a mapping')
+        missing = {'game', 'region', 'status', 'version'} - entry.keys()
+        if missing:
+            raise ValueError(f'{where}: missing {", ".join(sorted(missing))}')
+        unknown = entry.keys() - FIELDS
+        if unknown:
+            raise ValueError(f'{where}: unknown field {", ".join(sorted(unknown))}')
+        if entry['status'] not in STATUSES:
+            raise ValueError(f'{where} ({entry["game"]}): unknown status {entry["status"]!r}')
+        if entry['region'] not in REGIONS:
+            raise ValueError(f'{where} ({entry["game"]}): unknown region {entry["region"]!r}')
+        if not isinstance(entry['version'], str) or not re.fullmatch(r'\d\d\.\d\d', entry['version']):
+            raise ValueError(f'{where} ({entry["game"]}): version must be a quoted "xx.xx"')
+    return data['emulator'], games
+
+
+def status_class(status):
+    return 'status-' + status.lower().replace(' ', '-')
+
+
+def compat_summary(entries):
+    counts = {status: 0 for status in STATUSES}
+    for entry in entries:
+        counts[entry['status']] += 1
+    items = ''.join(f'<li class="{status_class(status)}"><strong>{count}</strong> {status}</li>'
+                    for status, count in counts.items())
+    return f'<ul class="summary">{items}</ul>'
+
+
+def compat_rows(entries):
+    rows = []
+    for entry in sorted(entries, key=lambda e: e['game'].casefold()):
+        cells = [html.escape(entry['game']), entry['region'],
+                 f'<span class="status {status_class(entry["status"])}">{entry["status"]}</span>',
+                 html.escape(str(entry['version'])), html.escape(entry.get('notes') or '')]
+        rows.append('<tr>' + ''.join(f'<td>{cell}</td>' for cell in cells) + '</tr>')
+    return '\n'.join(rows)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--output', type=Path, required=True)
+    parser.add_argument('--version', required=True, help='Release tag, such as v00.25')
+    parser.add_argument('--project-url', required=True)
+    parser.add_argument('--date', help='Release date, YYYY-MM-DD (default: today, UTC)')
+    args = parser.parse_args()
+
+    project_url = args.project_url.rstrip('/')
+    emulator, compat = load_compat(ROOT / 'site/compat.yml')
+    values = {
+        'compat_emulator': html.escape(emulator),
+        'compat_count': len(compat),
+        'compat_summary': compat_summary(compat),
+        'compat_rows': compat_rows(compat),
+        'logo': logo_svg(),
+        'version': args.version,
+        'date': args.date or datetime.now(timezone.utc).date().isoformat(),
+        'project_url': project_url,
+        # Release assets keep the same filepath, so this link follows the newest release.
+        'download_url': f'{project_url}/-/releases/permalink/latest/downloads/TealBios.zip',
+    }
+
+    if args.output.exists():
+        shutil.rmtree(args.output)
+    shutil.copytree(ROOT / 'site', args.output, ignore=shutil.ignore_patterns('*.yml'))
+    page = args.output / 'index.html'
+    page.write_text(Template(page.read_text()).substitute(values))
+    print(f'Wrote site to {args.output}')
+
+
+if __name__ == '__main__':
+    main()

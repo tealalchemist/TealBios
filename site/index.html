@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<!-- SPDX-FileCopyrightText: 2026 Teal Alchemist -->
+<!-- SPDX-License-Identifier: MIT-0 -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TealBios</title>
+<meta name="description" content="A free and open source PS2 BIOS reimplementation for emulators.">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="cube.js"></script>
+</head>
+<body>
+<header class="bar">
+  <a class="logo" href="./" aria-label="TealBios home">$logo</a>
+  <nav>
+    <a href="#download">Download</a>
+    <a href="#compatibility">Compatibility</a>
+    <a href="$project_url">Source</a>
+    <a href="$project_url/-/blob/main/LEGAL.md">Legal</a>
+  </nav>
+</header>
+
+<main>
+  <section class="hero">
+    <div class="pitch">
+      <h1>A free PS2 BIOS for emulators</h1>
+      <p>TealBios reimplements the PlayStation&nbsp;2 BIOS, so LLE emulators can run
+        games without a BIOS dumped from a console. The DVD player, HDD support and
+        PS1 compatibility are not included.</p>
+      <div id="download" class="download">
+        <a class="button" href="$download_url">Download $version</a>
+        <p class="meta">Released $date · <a href="$project_url/-/releases">All releases</a></p>
+      </div>
+    </div>
+    <figure class="cube">
+      <canvas id="cube" width="300" height="270" aria-hidden="true"></canvas>
+    </figure>
+  </section>
+
+  <section class="contents">
+    <h2>What's in the download</h2>
+    <dl>
+      <dt><code>TealBios.bin</code></dt>
+      <dd>The BIOS with its menu, for playing games.</dd>
+      <dt><code>TealBios-headless.bin</code></dt>
+      <dd>No menu. It boots the inserted disc and reports problems with a screen
+        colour, for emulator development and automated tests.</dd>
+    </dl>
+    <p class="warning">Do not flash TealBios to a real PlayStation&nbsp;2. It is designed
+      only for emulation.</p>
+  </section>
+
+  <section id="compatibility" class="compat">
+    <h2>Compatibility</h2>
+    <p>$compat_count games tested so far, all in $compat_emulator.</p>
+    $compat_summary
+    <dl class="legend">
+      <dt><span class="status status-complete">Complete</span></dt>
+      <dd>Playable start to finish with no known issues.</dd>
+      <dt><span class="status status-in-game">In-Game</span></dt>
+      <dd>Reaches gameplay.</dd>
+      <dt><span class="status status-title">Title</span></dt>
+      <dd>Reaches the title screen. Gameplay not tested.</dd>
+      <dt><span class="status status-boot">Boot</span></dt>
+      <dd>Boots, but doesn't reach the title screen.</dd>
+      <dt><span class="status status-no-boot">No Boot</span></dt>
+      <dd>Fails before showing anything.</dd>
+    </dl>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th scope="col">Game</th><th scope="col">Region</th><th scope="col">Status</th>
+            <th scope="col">Tested on</th><th scope="col">Notes</th></tr>
+        </thead>
+        <tbody>
+$compat_rows
+        </tbody>
+      </table>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <p>TealBios is licensed under <a href="$project_url/-/blob/main/LICENSE.txt">MIT No
+    Attribution</a>.</p>
+  <p>TealBios and Teal Alchemist are not affiliated with, endorsed by, or sponsored by
+    Sony Group Corporation, Sony Interactive Entertainment Inc., or their subsidiaries or
+    affiliates. PlayStation and PS2 are trademarks or registered trademarks of Sony
+    Interactive Entertainment Inc., used here only to describe compatibility.</p>
+</footer>
+</body>
+</html>
