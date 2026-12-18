@@ -316,43 +316,43 @@ games:
 
   - game: "Haunting Ground"
     region: US
-    status: Title
-    version: "00.14"
+    status: In-Game
+    version: "00.32"
 
   - game: "Hitman 2"
     region: US
-    status: Title
-    version: "00.18"
+    status: In-Game
+    version: "00.32"
 
   - game: "Hitman Blood Money"
     region: US
-    status: Title
-    version: "00.26"
+    status: In-Game
+    version: "00.32"
 
   - game: "Homerun"
     region: PAL
-    status: Title
-    version: "00.18"
+    status: In-Game
+    version: "00.32"
 
   - game: "ICO"
     region: US
-    status: Title
-    version: "00.14"
+    status: In-Game
+    version: "00.32"
 
   - game: "International Superstar Soccer"
     region: PAL
-    status: Title
-    version: "00.10"
+    status: In-Game
+    version: "00.32"
 
   - game: "Itadaki Street"
     region: JP
-    status: Title
-    version: "00.17"
+    status: In-Game
+    version: "00.32"
 
   - game: "Jackie Chan Adventures"
     region: PAL
-    status: Title
-    version: "00.16"
+    status: In-Game
+    version: "00.32"
     notes: "Tested in English at 60 Hz."
 
   - game: "Jak 2"
@@ -380,13 +380,13 @@ games:
 
   - game: "Jonny Moseley Mad Trix"
     region: US
-    status: Title
-    version: "00.14"
+    status: In-Game
+    version: "00.32"
 
   - game: "Jurassic Park: Operation Genesis"
     region: US
-    status: Title
-    version: "00.14"
+    status: In-Game
+    version: "00.32"
 
   - game: "K1 World Cup GP 2006"
     region: JP
@@ -400,13 +400,13 @@ games:
 
   - game: "Kingdom Hearts"
     region: US
-    status: Title
-    version: "00.12"
+    status: In-Game
+    version: "00.32"
 
   - game: "Kingdom Hearts 2"
     region: US
-    status: Title
-    version: "00.12"
+    status: In-Game
+    version: "00.32"
 
   - game: "King’s Field IV"
     region: US
@@ -421,18 +421,18 @@ games:
 
   - game: "Lego Batman"
     region: US
-    status: Title
-    version: "00.12"
+    status: In-Game
+    version: "00.32"
 
   - game: "Lego Racers 2"
     region: US
-    status: Title
-    version: "00.12"
+    status: In-Game
+    version: "00.32"
 
   - game: "Lego Star Wars"
     region: US
-    status: Title
-    version: "00.12"
+    status: In-Game
+    version: "00.32"
 
   - game: "Makai Kingdom"
     region: US
@@ -446,8 +446,8 @@ games:
 
   - game: "Metal Gear Solid 3"
     region: US
-    status: Title
-    version: "00.12"
+    status: In-Game
+    version: "00.32"
 
   - game: "Midnight Club 3"
     region: US
@@ -461,13 +461,13 @@ games:
 
   - game: "Monster Hunter"
     region: US
-    status: Title
-    version: "00.12"
+    status: In-Game
+    version: "00.32"
 
   - game: "Monster Lab"
     region: US
-    status: Title
-    version: "00.12"
+    status: In-Game
+    version: "00.32"
 
   - game: "Mortal Kombat: Shaolin Monks"
     region: US
@@ -476,8 +476,8 @@ games:
 
   - game: "Musashi"
     region: US
-    status: Title
-    version: "00.12"
+    status: In-Game
+    version: "00.32"
 
   - game: "Namco X Capcom"
     region: JP
@@ -491,18 +491,18 @@ games:
 
   - game: "Need for Speed: Hot Pursuit 2"
     region: US
-    status: Title
-    version: "00.12"
+    status: In-Game
+    version: "00.32"
 
   - game: "Need for Speed: Most Wanted"
     region: JP
-    status: Title
-    version: "00.12"
+    status: In-Game
+    version: "00.32"
 
   - game: "Need for Speed: Underground 2"
     region: JP
-    status: Title
-    version: "00.12"
+    status: In-Game
+    version: "00.32"
 
   - game: "Night Shade"
     region: US
@@ -532,8 +532,8 @@ games:
 
   - game: "PaRappa 2"
     region: JP
-    status: Title
-    version: "00.12"
+    status: In-Game
+    version: "00.32"
 
   - game: "Perfect Ace 2"
     region: PAL
@@ -552,8 +552,8 @@ games:
 
   - game: "Powerpuff Girls: Relish Rampage"
     region: US
-    status: Title
-    version: "00.12"
+    status: In-Game
+    version: "00.32"
 
   - game: "Prince of Tennis"
     region: JP
@@ -568,13 +568,13 @@ games:
 
   - game: "Ratchet & Clank"
     region: US
-    status: Title
-    version: "00.27"
+    status: In-Game
+    version: "00.32"
 
   - game: "Raw Danger"
     region: US
-    status: Title
-    version: "00.18"
+    status: In-Game
+    version: "00.32"
 
   - game: "Rayman 3"
     region: US
@@ -594,8 +594,8 @@ games:
 
   - game: "Resident Evil 4"
     region: US
-    status: Title
-    version: "00.18"
+    status: In-Game
+    version: "00.32"
 
   - game: "Rez"
     region: US
