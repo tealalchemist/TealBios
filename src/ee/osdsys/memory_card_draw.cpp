@@ -92,7 +92,7 @@ static void DrawMemoryCardIcon(const gs_display_config& display,
                            * transition_scale;
     const Matrix4 rotation = Matrix4::RotationY(yaw)
                            * Matrix4::RotationX(pitch);
-    const Matrix4 transform = Matrix4::Translation(2.65f, bob, 5.2f)
+    const Matrix4 transform = Matrix4::Translation(osd_object_x, bob, osd_object_z)
                             * rotation
                             * Matrix4::Scaling(model_scale);
     float normalized_lights[3][3];

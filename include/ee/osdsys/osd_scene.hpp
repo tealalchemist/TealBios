@@ -7,6 +7,10 @@
 #include <ee/osdsys/math.hpp>
 #include <ee/osdsys/string_view.hpp>
 
+// Where the cube and save icons sit.
+inline constexpr float osd_object_x = 2.65f;
+inline constexpr float osd_object_z = 11.56f;
+
 ScreenVertex ProjectOsdPoint(const Vector3& point);
 float OsdRingVisibility(float distance);
 float OsdSmoothStep(float value);

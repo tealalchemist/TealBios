@@ -18,7 +18,10 @@ struct CubeFace
 
 ScreenVertex ProjectOsdPoint(const Vector3& point)
 {
-    constexpr float focal_length = 180.0f;
+    // A long lens keeps the cube from skewing as it turns. Logical rows are
+    // osd_vertical_scale display lines tall, so rows use a shorter focal length.
+    constexpr float focal_length = 400.0f;
+    constexpr float vertical_focal_length = focal_length / osd_vertical_scale;
     const float inverse_depth = 1.0f / point.Z();
 
     return
@@ -27,7 +30,7 @@ ScreenVertex ProjectOsdPoint(const Vector3& point)
                               + point.X() * focal_length * inverse_depth)
                               * 16.0f),
         .m_y = static_cast<u16>((112.0f
-                              - point.Y() * focal_length * inverse_depth)
+                              - point.Y() * vertical_focal_length * inverse_depth)
                               * 16.0f),
         .m_depth = point.Z(),
     };
@@ -43,15 +46,16 @@ static void DrawCubeGeometry(const gs_display_config& display,
                       float bob, float scale, u8 intensity, u8 alpha,
                       bool alpha_blend)
 {
+    constexpr float half_size = 0.84f;
     constexpr Vector3 vertices[] =
     {
-        {-0.6f, -0.6f, -0.6f}, {0.6f, -0.6f, -0.6f},
-        {0.6f, 0.6f, -0.6f}, {-0.6f, 0.6f, -0.6f},
-        {-0.6f, -0.6f, 0.6f}, {0.6f, -0.6f, 0.6f},
-        {0.6f, 0.6f, 0.6f}, {-0.6f, 0.6f, 0.6f},
+        {-half_size, -half_size, -half_size}, {half_size, -half_size, -half_size},
+        {half_size, half_size, -half_size}, {-half_size, half_size, -half_size},
+        {-half_size, -half_size, half_size}, {half_size, -half_size, half_size},
+        {half_size, half_size, half_size}, {-half_size, half_size, half_size},
     };
 
-    const Matrix4 transform = Matrix4::Translation(2.65f, bob, 5.2f)
+    const Matrix4 transform = Matrix4::Translation(osd_object_x, bob, osd_object_z)
                             * Matrix4::RotationY(yaw)
                             * Matrix4::RotationX(pitch)
                             * Matrix4::Scaling(scale);
@@ -251,10 +255,11 @@ static void DrawRadialLight(const gs_display_config& display,
 
 static void DrawCubeLight(const gs_display_config& display, float bob, float opacity)
 {
-    const ScreenVertex cube_center = ProjectOsdPoint(Vector3{2.65f, bob, 5.2f});
-    const ScreenVertex floor_center = ProjectOsdPoint(Vector3{2.65f, -1.25f, 5.2f});
+    const ScreenVertex cube_center = ProjectOsdPoint(Vector3{osd_object_x, bob, osd_object_z});
+    const ScreenVertex floor_center = ProjectOsdPoint(Vector3{osd_object_x, -2.0f, osd_object_z});
     DrawRadialLight(display, floor_center.m_x, floor_center.m_y, 120, 24, static_cast<u8>(0x30 * opacity));
-    DrawRadialLight(display, cube_center.m_x, cube_center.m_y, 62, 62, static_cast<u8>(0x24 * opacity));
+    DrawRadialLight(display, cube_center.m_x, cube_center.m_y,
+                    87, 87 / osd_vertical_scale, static_cast<u8>(0x24 * opacity));
 }
 
 float OsdRingVisibility(float distance)

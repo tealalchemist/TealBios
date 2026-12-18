@@ -5,9 +5,10 @@
 // Coordinates are 640x480 display pixels; the canvas shows a window around the
 // cube. Timing constants are per 60 Hz frame, as in osd_ui.cpp.
 
-const FOCAL = 180;
+// A long lens keeps the cube from skewing as it turns.
+const FOCAL = 400;
 const CENTER = { x: 320, y: 240 };
-const CUBE = { x: 2.65, z: 5.2, halfSize: 0.84 };
+const CUBE = { x: 2.65, z: 11.56, halfSize: 0.84 };
 const FLOOR_Y = -2.0;
 const VIEW = { x: 262, y: 110, width: 300, height: 270 };
 const BACKGROUND = 'rgb(0 1 8)';
