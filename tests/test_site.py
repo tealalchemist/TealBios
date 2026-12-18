@@ -26,6 +26,11 @@ class CompatTests(unittest.TestCase):
         games = [(entry['game'], entry['region']) for entry in entries]
         self.assertEqual(len(games), len(set(games)), 'duplicate game and region')
 
+    def test_every_region_has_a_flag(self):
+        flags = (ROOT / 'site/flags.svg').read_text()
+        for region in SITE['REGIONS']:
+            self.assertIn(f'<symbol id="{region}"', flags)
+
     def test_rejects_unknown_status(self):
         with self.assertRaisesRegex(ValueError, 'unknown status'):
             self.load('- {game: A, region: US, status: Playable, version: "00.01"}\n')

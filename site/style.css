@@ -149,6 +149,13 @@ th { color: var(--muted); font-weight: 600; border-bottom: 1px solid #1c2a33; wh
 tbody tr + tr td { border-top: 1px solid #121c24; }
 td:first-child { color: #fff; }
 td:nth-child(4) { color: var(--muted); }
+.flag {
+  width: 24px;
+  height: 16px;
+  vertical-align: -3px;
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.15);
+}
 td:last-child { color: var(--muted); min-width: 16rem; }
 
 footer {

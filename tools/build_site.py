@@ -36,7 +36,8 @@ def logo_svg():
 
 
 STATUSES = ['Complete', 'In-Game', 'Title', 'Boot', 'No Boot']
-REGIONS = {'US', 'JP', 'TW', 'PAL'}
+# Shown as flags from site/flags.svg, with these names as the tooltip and accessible label.
+REGIONS = {'US': 'United States', 'JP': 'Japan', 'TW': 'Taiwan', 'PAL': 'PAL (Europe)'}
 FIELDS = {'game', 'region', 'status', 'version', 'notes'}
 
 
@@ -82,10 +83,16 @@ def compat_summary(entries):
     return f'<ul class="summary">{items}</ul>'
 
 
+def region_flag(region):
+    name = REGIONS[region]
+    return (f'<svg class="flag" role="img" aria-label="{name}"><title>{name}</title>'
+            f'<use href="flags.svg#{region}"/></svg>')
+
+
 def compat_rows(entries):
     rows = []
     for entry in sorted(entries, key=lambda e: e['game'].casefold()):
-        cells = [html.escape(entry['game']), entry['region'],
+        cells = [html.escape(entry['game']), region_flag(entry['region']),
                  f'<span class="status {status_class(entry["status"])}">{entry["status"]}</span>',
                  html.escape(str(entry['version'])), html.escape(entry.get('notes') or '')]
         rows.append('<tr>' + ''.join(f'<td>{cell}</td>' for cell in cells) + '</tr>')
