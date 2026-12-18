@@ -608,9 +608,8 @@ games:
 
   - game: "Ridge Racer V"
     region: JP
-    status: No Boot
-    version: "00.29"
-    notes: "Hangs during boot."
+    status: In-Game
+    version: "00.31"
 
   - game: "Rogue Galaxy"
     region: US

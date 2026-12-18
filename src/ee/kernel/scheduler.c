@@ -67,8 +67,8 @@ extern void kernel_thread_exit();
 extern u8 kernel_idle_stack[2048];
 extern u32 kernel_ready_order;
 
-// A preempted thread's context must outlive the shared interrupt stack.
-static struct thread_context interrupt_contexts[THREAD_LIMIT]
+// Saved thread contexts must outlive the shared kernel stack.
+static struct thread_context thread_contexts[THREAD_LIMIT]
     __attribute__((section(".kernel_thread_state")));
 
 // Thread IDs 0 and 1 belong to the idle and initial threads.
@@ -362,14 +362,16 @@ static void cancel_thread_wait(struct thread_record *thread)
 
 static bool start_thread(struct thread_record *thread, u32 argument, u32 status)
 {
-    if (thread->state != THREAD_DORMANT || thread->stack_size < THREAD_STACK_RESERVE)
+    if (thread->state != THREAD_DORMANT || thread->stack_size < 32)
     {
         return false;
     }
 
+    // Ridge Racer V creates a 512-byte CDVD worker stack, accepted by SCPH-39001.
+    // Keep the register context in kernel memory so it fits independently.
     const u32 stack_top = ALIGN_DOWN(thread->stack + thread->stack_size, 16);
     struct thread_context *context =
-        (struct thread_context *)(uptr)(stack_top - THREAD_STACK_RESERVE);
+        &thread_contexts[thread - kernel_threads];
 
     for (u32 index = 0; index < THREAD_CONTEXT_SIZE / sizeof(u32); ++index)
     {
@@ -604,7 +606,7 @@ static s32 refer_thread(u32 id, u32 *status)
     return (s32)thread->state;
 }
 
-static struct thread_context *reschedule(struct thread_context *context, bool from_interrupt)
+static struct thread_context *reschedule(struct thread_context *context)
 {
     const u32 running = kernel_running_thread;
     struct thread_record *current = &kernel_threads[running];
@@ -640,24 +642,21 @@ static struct thread_context *reschedule(struct thread_context *context, bool fr
 
     if (current->state != 0)
     {
-        if (from_interrupt)
+        // Copy aligned quadwords without a C runtime dependency.
+        const u8 *source = (const u8 *)context;
+        u8 *destination = (u8 *)&thread_contexts[running];
+        for (u32 offset = 0; offset < sizeof(*context); offset += sizeof(qword))
         {
-            // Copy aligned quadwords without a C runtime dependency.
-            const u8 *source = (const u8 *)context;
-            u8 *destination = (u8 *)&interrupt_contexts[running];
-            for (u32 offset = 0; offset < sizeof(*context); offset += sizeof(qword))
-            {
-                __asm__ volatile(".set push\n\t"
-                                 ".set noreorder\n\t"
-                                 ".set nomacro\n\t"
-                                 "lq $8, 0(%0)\n\t"
-                                 "sq $8, 0(%1)\n\t"
-                                 ".set pop"
-                                 :: "r"(source + offset), "r"(destination + offset)
-                                 : "$8", "memory");
-            }
-            context = &interrupt_contexts[running];
+            __asm__ volatile(".set push\n\t"
+                             ".set noreorder\n\t"
+                             ".set nomacro\n\t"
+                             "lq $8, 0(%0)\n\t"
+                             "sq $8, 0(%1)\n\t"
+                             ".set pop"
+                             :: "r"(source + offset), "r"(destination + offset)
+                             : "$8", "memory");
         }
+        context = &thread_contexts[running];
         current->context_address = (u32)(uptr)context;
     }
 
@@ -673,7 +672,7 @@ static struct thread_context *reschedule(struct thread_context *context, bool fr
 
 struct thread_context *kernel_reschedule_interrupt(struct thread_context *context)
 {
-    return reschedule(context, true);
+    return reschedule(context);
 }
 
 // Calls that go straight back to the calling thread. Any other call may
@@ -1046,5 +1045,5 @@ struct thread_context *kernel_schedule(struct thread_context *context)
         return context;
     }
 
-    return reschedule(context, false);
+    return reschedule(context);
 }

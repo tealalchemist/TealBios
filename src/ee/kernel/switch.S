@@ -28,8 +28,17 @@ kernel_interrupt_stack_top:
 
 .globl kernel_schedule_syscall
 kernel_schedule_syscall:
-    beq $zero, $zero, .Lsave_context
     or $k0, $sp, $zero
+    // A scheduling syscall must fit even on a small application stack.
+    // Nested calls already run on the kernel stack and must preserve its frame.
+    lui $k1, %hi(kernel_fpu_context_active)
+    lw $k1, %lo(kernel_fpu_context_active)($k1)
+    bne $k1, $zero, .Lsave_context
+    sll $zero, $zero, 0
+    lui $sp, %hi(kernel_interrupt_stack_top)
+    daddiu $sp, $sp, %lo(kernel_interrupt_stack_top)
+    beq $zero, $zero, .Lsave_context
+    sll $zero, $zero, 0
 
 .globl kernel_schedule_interrupt
 kernel_schedule_interrupt:
