@@ -38,6 +38,8 @@ struct iop_module_identity _irx_id =
 };
 
 extern void *iop_modload_exports();
+extern int modload_call_entry(u32 entry, u32 global_pointer, int argc,
+                              char **argv, struct iop_module_information *module);
 
 static u8 argument_storage[MODLOAD_ARGUMENT_LIMIT];
 static char *argument_pointers[MODLOAD_ARGUMENT_LIMIT / 2];
@@ -385,8 +387,11 @@ static int start_image(struct iop_module_information *module,
 
     argument_pointers[argc] = 0;
     module->new_flags = IOP_MODULE_STATE_STARTING;
-    result = ((int (*)(int, char **))(uptr)module->entry)(
-        argc, argument_pointers);
+    // Simpsons Road Rage's RADSOUND inherited MODLOAD's GP at startup,
+    // and its RPC threads read unrelated memory instead of the DMA state.
+    // SCPH-39001 installs the module GP for the entry call and restores it on return.
+    result = modload_call_entry(module->entry, module->global_pointer,
+                                argc, argument_pointers, module);
 
     if (module_result != 0)
     {
