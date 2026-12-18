@@ -17,48 +17,47 @@ games:
   - game: "007: Agent Under Fire"
     region: US
     status: Title
-    version: "00.26"
-    notes: "Major audio issues."
+    version: "00.29"
 
   - game: "Ace Combat 4"
     region: US
-    status: Title
-    version: "00.26"
+    status: In-Game
+    version: "00.29"
 
   - game: "American Chopper 2"
     region: US
-    status: Title
-    version: "00.17"
+    status: In-Game
+    version: "00.29"
 
   - game: "American Chopper"
     region: US
-    status: Title
-    version: "00.26"
+    status: In-Game
+    version: "00.29"
 
   - game: "Ar Tonelico II"
     region: US
-    status: Title
-    version: "00.26"
+    status: In-Game
+    version: "00.29"
 
   - game: "Armored Core 3"
     region: US
-    status: Title
-    version: "00.17"
+    status: In-Game
+    version: "00.29"
 
   - game: "Armored Core Last Raven"
     region: US
-    status: Title
-    version: "00.17"
+    status: In-Game
+    version: "00.29"
 
   - game: "Atelier Iris 3"
     region: US
-    status: Title
-    version: "00.17"
+    status: In-Game
+    version: "00.29"
 
   - game: "ATV Offroad Fury"
     region: US
-    status: Title
-    version: "00.17"
+    status: In-Game
+    version: "00.29"
 
   - game: "Baldur's Gate Dark Alliance"
     region: US
@@ -88,7 +87,7 @@ games:
   - game: "Bouken Jidai Katsugeki Goemon"
     region: JP
     status: Boot
-    version: "00.17"
+    version: "00.29"
     notes: "Major graphical issues."
 
   - game: "Breath of Fire Dragon Quarter"
@@ -136,7 +135,7 @@ games:
   - game: "Crash Twinsanity"
     region: US
     status: Boot
-    version: "00.27"
+    version: "00.29"
     notes: "Crashes on the loading screen."
 
   - game: "Crimson Tears"
@@ -157,7 +156,7 @@ games:
   - game: "Def Jam Fight for NY"
     region: US
     status: No Boot
-    version: "00.27"
+    version: "00.29"
     notes: "Crashes as soon as the game loads."
 
   - game: "Despicable Me"
@@ -268,7 +267,7 @@ games:
   - game: "Fuuun Super Combo"
     region: JP
     status: Boot
-    version: "00.27"
+    version: "00.29"
     notes: "Crashes after skipping the opening movie."
 
   - game: "Galaxy Angel"
@@ -309,7 +308,7 @@ games:
   - game: "Hasbro Family Game Night"
     region: US
     status: Boot
-    version: "00.27"
+    version: "00.29"
     notes: "Reaches the save screens, then crashes."
 
   - game: "Haunting Ground"
@@ -356,19 +355,19 @@ games:
   - game: "Jak 2"
     region: US
     status: Boot
-    version: "00.10"
+    version: "00.29"
     notes: "Crashes after booting."
 
   - game: "Jak 3"
     region: US
     status: Boot
-    version: "00.16"
+    version: "00.29"
     notes: "Crashes after booting."
 
   - game: "Jak X"
     region: US
     status: Boot
-    version: "00.27"
+    version: "00.29"
     notes: "Crashes after booting."
 
   - game: "JoJo"
@@ -450,7 +449,7 @@ games:
   - game: "Midnight Club 3"
     region: US
     status: Boot
-    version: "00.18"
+    version: "00.29"
     notes: "Crashes on the first loading screen."
 
   - game: "MLB Power Pros 08"
@@ -515,9 +514,8 @@ games:
 
   - game: "Oni"
     region: US
-    status: Boot
-    version: "00.18"
-    notes: "Hangs after the intro movies."
+    status: In-Game
+    version: "00.29"
 
   - game: "The Operative"
     region: US
@@ -579,7 +577,7 @@ games:
   - game: "Rayman 3"
     region: US
     status: Boot
-    version: "00.27"
+    version: "00.29"
     notes: "Hangs after language selection."
 
   - game: "Red Faction"
@@ -605,7 +603,7 @@ games:
   - game: "Ridge Racer V"
     region: JP
     status: No Boot
-    version: "00.27"
+    version: "00.29"
     notes: "Hangs during boot."
 
   - game: "Rogue Galaxy"
@@ -686,9 +684,8 @@ games:
 
   - game: "The Simpsons: Road Rage"
     region: US
-    status: Boot
-    version: "00.27"
-    notes: "Hangs after the intro movie."
+    status: In-Game
+    version: "00.29"
 
   - game: "Sly 3"
     region: US
@@ -719,13 +716,13 @@ games:
   - game: "Soulcalibur III"
     region: US
     status: Boot
-    version: "00.27"
+    version: "00.29"
     notes: "Controller input doesn't respond, so the intro movie can't be skipped."
 
   - game: "Speed Kings"
     region: PAL
     status: Boot
-    version: "00.27"
+    version: "00.29"
     notes: "Hangs on the loading screen."
 
   - game: "Spider-Man 2"
