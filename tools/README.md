@@ -158,3 +158,18 @@ python3 -m http.server --directory build/site
 ```
 
 Then open <http://localhost:8000>.
+
+## Release notes
+
+`release_notes.py` drafts the notes for the next tag from the commits since the
+previous `v*` tag. A commit that bumps ROMVER is a fix, and the compatibility
+changes in that commit are listed under it. Other compatibility changes are
+grouped by their new status. Status drops are marked and warned about.
+Edit the draft, then tag with it:
+
+```sh
+python3 tools/release_notes.py > build/notes.md
+git tag -a v00.32 -F build/notes.md
+```
+
+CI uses the tag message as the release description.
