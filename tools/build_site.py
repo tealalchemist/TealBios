@@ -36,7 +36,7 @@ def logo_svg():
 
 
 STATUSES = ['Complete', 'In-Game', 'Title', 'Boot', 'No Boot']
-REGIONS = {'US', 'JP', 'PAL'}
+REGIONS = {'US', 'JP', 'TW', 'PAL'}
 FIELDS = {'game', 'region', 'status', 'version', 'notes'}
 
 

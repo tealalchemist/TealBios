@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT-0
 
 # Game compatibility shown on the project site. emulator names the build used
-# for testing. Each game needs a title, region (US, JP or PAL), status and the
+# for testing. Each game needs a title, region (US, JP, TW or PAL), status and the
 # TealBios version tested (xx.xx); notes are optional.
 #
 # No Boot:  fails before the first graphics output (a screen clear doesn't count).
@@ -749,3 +749,93 @@ games:
     region: JP
     status: Title
     version: "00.26"
+
+  - game: "Tom & Jerry: War of the Whiskers"
+    region: US
+    status: In-Game
+    version: "00.29"
+
+  - game: "Transformers (2004)"
+    region: US
+    status: In-Game
+    version: "00.29"
+
+  - game: "Tribes: Aerial Assault"
+    region: US
+    status: In-Game
+    version: "00.29"
+
+  - game: "True Crime: New York City"
+    region: US
+    status: In-Game
+    version: "00.29"
+
+  - game: "Twisted Metal: Black"
+    region: US
+    status: In-Game
+    version: "00.29"
+
+  - game: "Ultimate Spider-Man"
+    region: US
+    status: In-Game
+    version: "00.29"
+
+  - game: "Urban Chaos: Riot Response"
+    region: US
+    status: In-Game
+    version: "00.29"
+
+  - game: "Valkyrie Profile 2"
+    region: US
+    status: In-Game
+    version: "00.29"
+
+  - game: "Virtua Fighter 4"
+    region: US
+    status: In-Game
+    version: "00.29"
+
+  - game: "Wanda to Kyozou"
+    region: JP
+    status: In-Game
+    version: "00.29"
+
+  - game: "Wizardry: Tale of the Forsaken Land"
+    region: US
+    status: In-Game
+    version: "00.29"
+
+  - game: "World Rally Championship"
+    region: US
+    status: In-Game
+    version: "00.29"
+
+  - game: "X2: Wolverine's Revenge"
+    region: US
+    status: In-Game
+    version: "00.29"
+
+  - game: "Xenosaga Episode I"
+    region: US
+    status: In-Game
+    version: "00.29"
+
+  - game: "X-Men Origins: Wolverine"
+    region: US
+    status: In-Game
+    version: "00.29"
+
+  - game: "Yakuza"
+    region: US
+    status: In-Game
+    version: "00.29"
+
+  - game: "Zapper: One Wicked Cricket"
+    region: US
+    status: In-Game
+    version: "00.29"
+
+  - game: "Zhen San Guo Wu Shuang 2"
+    region: TW
+    status: Title
+    version: "00.29"
