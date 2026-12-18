@@ -17,7 +17,7 @@ build:
     matrix:
       - PRESET: [debug, release]
   before_script:
-    - apk add --no-cache build-base python3
+    - apk add --no-cache build-base git python3
     - python3 -m venv venv
     - venv/bin/python -m pip install -r requirements.txt cmake==4.5.1 ninja
     - export PATH="$CI_PROJECT_DIR/venv/bin:$PATH"
