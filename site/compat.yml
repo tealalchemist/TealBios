@@ -454,9 +454,8 @@ games:
 
   - game: "Midnight Club 3"
     region: US
-    status: Boot
-    version: "00.29"
-    notes: "Crashes on the first loading screen."
+    status: In-Game
+    version: "00.32"
 
   - game: "MLB Power Pros 08"
     region: US

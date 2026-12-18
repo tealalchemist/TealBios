@@ -993,11 +993,13 @@
     sll $zero, $zero, 0
     jal .Lexec_cleanup
     sll $zero, $zero, 0
-    // Theme Park Roller Coaster showed block artifacts on both PCSX2
-    // renderers. An ExecPS2 probe resetting the IPU at handoff resolved them.
-    // Reset the GIF and IPU before handing control to the new executable.
+    // Theme Park Roller Coaster showed block artifacts without the IPU reset.
+    // Midnight Club 3 uses VIF0 UNPACK without setting STCYCL first. Paired
+    // DobieStation traces showed identical DMA data, but SCPH-39001 leaves
+    // CL=WL=4 while the previous handoff left both at zero.
+    // Reset the EE units selected by the stock executable restart.
     jal kernel_reset_ee
-    addiu $a0, $zero, EE_RESET_GIF | EE_RESET_IPU
+    addiu $a0, $zero, EE_RESET_DMAC | EE_RESET_VU1 | EE_RESET_VIF1 | EE_RESET_GIF | EE_RESET_VU0 | EE_RESET_IPU
     lq $a0, 0($sp)
     lq $a1, 16($sp)
     lq $a2, 48($sp)
