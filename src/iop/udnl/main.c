@@ -17,11 +17,6 @@
 #include <iop/shared/boot_plan.h>
 #include <iop/shared/reset_data.h>
 
-enum
-{
-    UDNL_STORAGE_SEARCH_START = 0x00001860,
-};
-
 struct iop_module_identity _irx_id =
 {
     .name = "TealBios UDNL",
@@ -30,10 +25,15 @@ struct iop_module_identity _irx_id =
 
 extern void udnl_boot(struct udnl_reset_block *block,
                       const struct udnl_boot_plan *plan);
+extern u8 __iop_module_end[];
 
 static void *reserve_high_memory(u32 size)
 {
-    uptr cursor = UDNL_STORAGE_SEARCH_START;
+    // SCPH-39001 UDNL begins searching at its relocated module end.
+    // Burnout Revenge regressed after CDSEARCHFILE changed the low-memory
+    // layout: its rounded sector read overwrote an adjacent GTFS descriptor.
+    // Keep the reboot image above the executing UDNL, as the stock ROM does.
+    uptr cursor = (uptr)__iop_module_end;
 
     for (;;)
     {

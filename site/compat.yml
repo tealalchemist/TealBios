@@ -109,9 +109,8 @@ games:
 
   - game: "Burnout Revenge"
     region: JP
-    status: Boot
-    version: "00.29"
-    notes: "Hangs on the loading screen."
+    status: In-Game
+    version: "00.30"
 
   - game: "Call of Duty 3"
     region: US
