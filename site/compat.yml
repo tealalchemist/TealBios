@@ -172,23 +172,23 @@ games:
 
   - game: "Devil May Cry"
     region: US
-    status: Title
-    version: "00.17"
+    status: In-Game
+    version: "00.29"
 
   - game: "Devil May Cry 3"
     region: JP
-    status: Title
-    version: "00.17"
+    status: In-Game
+    version: "00.29"
 
   - game: "Dirge of Cerberus"
     region: JP
-    status: Title
-    version: "00.17"
+    status: In-Game
+    version: "00.29"
 
   - game: "Dog's Life"
     region: US
-    status: Title
-    version: "00.17"
+    status: In-Game
+    version: "00.29"
 
   - game: "Dr Muto"
     region: US
@@ -202,13 +202,14 @@ games:
 
   - game: "Driving Emotion Type-S"
     region: US
-    status: Title
-    version: "00.17"
+    status: In-Game
+    version: "00.29"
 
   - game: "Dropship"
     region: US
     status: Title
-    version: "00.17"
+    version: "00.29"
+    notes: "Hangs before gameplay."
 
   - game: "Dynasty Warriors 3"
     region: US
@@ -217,8 +218,8 @@ games:
 
   - game: "Elemental Gelade"
     region: JP
-    status: Title
-    version: "00.17"
+    status: In-Game
+    version: "00.29"
 
   - game: "Evangelion Jo"
     region: JP
@@ -227,8 +228,8 @@ games:
 
   - game: "Evil Dead"
     region: US
-    status: Title
-    version: "00.17"
+    status: In-Game
+    version: "00.29"
 
   - game: "Extermination"
     region: US
@@ -237,8 +238,8 @@ games:
 
   - game: "FFX"
     region: JP
-    status: Title
-    version: "00.24"
+    status: In-Game
+    version: "00.29"
 
   - game: "Final Fantasy XII"
     region: JP
@@ -247,8 +248,8 @@ games:
 
   - game: "Forbidden Siren 2"
     region: PAL
-    status: Title
-    version: "00.18"
+    status: In-Game
+    version: "00.29"
 
   - game: "From Software First Previews"
     region: JP
@@ -257,13 +258,13 @@ games:
 
   - game: "Fullmetal Alchemist 2"
     region: US
-    status: Title
-    version: "00.14"
+    status: In-Game
+    version: "00.29"
 
   - game: "Futurama"
     region: US
-    status: Title
-    version: "00.14"
+    status: In-Game
+    version: "00.29"
 
   - game: "Fuuun Super Combo"
     region: JP
@@ -275,6 +276,11 @@ games:
     region: JP
     status: Title
     version: "00.15"
+
+  - game: "Global Defense Force"
+    region: PAL
+    status: In-Game
+    version: "00.29"
 
   - game: "Godfather"
     region: US
