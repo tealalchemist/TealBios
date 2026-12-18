@@ -11,9 +11,7 @@ struct CubeFace
     u8 m_second;
     u8 m_third;
     u8 m_fourth;
-    Color m_color;
-    bool m_visible;
-    u8 padding[3];
+    Vector3 m_normal;
 };
 
 ScreenVertex ProjectOsdPoint(const Vector3& point)
@@ -36,9 +34,54 @@ ScreenVertex ProjectOsdPoint(const Vector3& point)
     };
 }
 
-static u8 Shade(u8 intensity, u8 numerator)
+static float Dot(const Vector3& first, const Vector3& second)
 {
-    return static_cast<u8>(static_cast<u32>(intensity) * numerator / 8);
+    return first.X() * second.X() + first.Y() * second.Y() + first.Z() * second.Z();
+}
+
+// Shades a face from its camera-space normal and centre. A glow term keeps every face lit,
+// a light from the upper left brightens faces turned toward it, and faces pointing at the
+// viewer brighten so the cube looks lit from inside. Faces turned fully to the light pick
+// up a little white.
+static Color ShadeCubeFace(const Vector3& normal, const Vector3& center, u8 intensity, u8 alpha)
+{
+    constexpr float glow = 0.56f;
+    constexpr float key = 0.36f;
+    constexpr float facing = 0.28f;
+    constexpr float highlight = 0.4f;
+    constexpr Vector3 light{-0.4963f, 0.7444f, -0.4467f};
+
+    const float inverse_distance = 1.0f / SquareRoot(Dot(center, center));
+    float lit = Dot(normal, light);
+    float toward_viewer = -Dot(normal, center) * inverse_distance;
+
+    if (lit < 0.0f)
+    {
+        lit = 0.0f;
+    }
+
+    if (toward_viewer < 0.0f)
+    {
+        toward_viewer = 0.0f;
+    }
+
+    const float lit_cubed = lit * lit * lit;
+    const float white = highlight * lit_cubed * lit_cubed;
+    const float brightness = glow + key * lit + facing * toward_viewer;
+    float teal = intensity * brightness + 255.0f * white;
+
+    if (teal > 255.0f)
+    {
+        teal = 255.0f;
+    }
+
+    return Color
+    {
+        .m_red = static_cast<u8>(255.0f * white),
+        .m_green = static_cast<u8>(teal),
+        .m_blue = static_cast<u8>(teal),
+        .m_alpha = alpha,
+    };
 }
 
 static void DrawCubeGeometry(const gs_display_config& display,
@@ -55,9 +98,19 @@ static void DrawCubeGeometry(const gs_display_config& display,
         {half_size, half_size, half_size}, {-half_size, half_size, half_size},
     };
 
+    constexpr CubeFace faces[] =
+    {
+        {.m_first = 0, .m_second = 1, .m_third = 2, .m_fourth = 3, .m_normal = {0.0f, 0.0f, -1.0f}},
+        {.m_first = 5, .m_second = 4, .m_third = 7, .m_fourth = 6, .m_normal = {0.0f, 0.0f, 1.0f}},
+        {.m_first = 4, .m_second = 0, .m_third = 3, .m_fourth = 7, .m_normal = {-1.0f, 0.0f, 0.0f}},
+        {.m_first = 1, .m_second = 5, .m_third = 6, .m_fourth = 2, .m_normal = {1.0f, 0.0f, 0.0f}},
+        {.m_first = 3, .m_second = 2, .m_third = 6, .m_fourth = 7, .m_normal = {0.0f, 1.0f, 0.0f}},
+        {.m_first = 4, .m_second = 5, .m_third = 1, .m_fourth = 0, .m_normal = {0.0f, -1.0f, 0.0f}},
+    };
+
+    const Matrix4 rotation = Matrix4::RotationY(yaw) * Matrix4::RotationX(pitch);
     const Matrix4 transform = Matrix4::Translation(osd_object_x, bob, osd_object_z)
-                            * Matrix4::RotationY(yaw)
-                            * Matrix4::RotationX(pitch)
+                            * rotation
                             * Matrix4::Scaling(scale);
     ScreenVertex projected[8];
 
@@ -66,103 +119,8 @@ static void DrawCubeGeometry(const gs_display_config& display,
         projected[index] = ProjectOsdPoint(transform.TransformPoint(vertices[index]));
     }
 
-    CubeFace faces[] =
+    for (const CubeFace& face : faces)
     {
-        {
-            .m_first = 0,
-            .m_second = 1,
-            .m_third = 2,
-            .m_fourth = 3,
-            .m_color =
-            {
-                .m_red = 0x00,
-                .m_green = Shade(intensity, 6),
-                .m_blue = Shade(intensity, 6),
-                .m_alpha = alpha,
-            },
-            .m_visible = false,
-            .padding = {},
-        },
-        {
-            .m_first = 5,
-            .m_second = 4,
-            .m_third = 7,
-            .m_fourth = 6,
-            .m_color =
-            {
-                .m_red = 0x00,
-                .m_green = intensity,
-                .m_blue = intensity,
-                .m_alpha = alpha,
-            },
-            .m_visible = false,
-            .padding = {},
-        },
-        {
-            .m_first = 4,
-            .m_second = 0,
-            .m_third = 3,
-            .m_fourth = 7,
-            .m_color =
-            {
-                .m_red = 0x00,
-                .m_green = Shade(intensity, 7),
-                .m_blue = Shade(intensity, 7),
-                .m_alpha = alpha,
-            },
-            .m_visible = false,
-            .padding = {},
-        },
-        {
-            .m_first = 1,
-            .m_second = 5,
-            .m_third = 6,
-            .m_fourth = 2,
-            .m_color =
-            {
-                .m_red = 0x00,
-                .m_green = intensity,
-                .m_blue = intensity,
-                .m_alpha = alpha,
-            },
-            .m_visible = false,
-            .padding = {},
-        },
-        {
-            .m_first = 3,
-            .m_second = 2,
-            .m_third = 6,
-            .m_fourth = 7,
-            .m_color =
-            {
-                .m_red = Shade(intensity, 1),
-                .m_green = intensity,
-                .m_blue = intensity,
-                .m_alpha = alpha,
-            },
-            .m_visible = false,
-            .padding = {},
-        },
-        {
-            .m_first = 4,
-            .m_second = 5,
-            .m_third = 1,
-            .m_fourth = 0,
-            .m_color =
-            {
-                .m_red = 0x00,
-                .m_green = Shade(intensity, 6),
-                .m_blue = Shade(intensity, 6),
-                .m_alpha = alpha,
-            },
-            .m_visible = false,
-            .padding = {},
-        },
-    };
-
-    for (u32 index = 0; index < ARRAY_SIZE(faces); ++index)
-    {
-        CubeFace& face = faces[index];
         const ScreenVertex& first = projected[face.m_first];
         const ScreenVertex& second = projected[face.m_second];
         const ScreenVertex& third = projected[face.m_third];
@@ -170,20 +128,23 @@ static void DrawCubeGeometry(const gs_display_config& display,
                        * (static_cast<s32>(third.m_y) - first.m_y)
                        - (static_cast<s32>(second.m_y) - first.m_y)
                        * (static_cast<s32>(third.m_x) - first.m_x);
-        face.m_visible = area < 0;
-    }
 
-    for (const CubeFace& face : faces)
-    {
-        if (!face.m_visible)
+        if (area >= 0)
         {
             continue;
         }
 
-        DrawTriangle(display, projected[face.m_first], projected[face.m_second],
-                     projected[face.m_third], face.m_color, alpha_blend);
-        DrawTriangle(display, projected[face.m_first], projected[face.m_third],
-                     projected[face.m_fourth], face.m_color, alpha_blend);
+        const Vector3 normal = rotation.TransformPoint(face.m_normal);
+        const Vector3 center = transform.TransformPoint(Vector3
+        {
+            face.m_normal.X() * half_size,
+            face.m_normal.Y() * half_size,
+            face.m_normal.Z() * half_size,
+        });
+        const Color color = ShadeCubeFace(normal, center, intensity, alpha);
+
+        DrawTriangle(display, first, second, third, color, alpha_blend);
+        DrawTriangle(display, first, third, projected[face.m_fourth], color, alpha_blend);
     }
 }
 

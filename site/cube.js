@@ -19,31 +19,49 @@ const VERTICES = [
   [-1, -1, 1], [1, -1, 1], [1, 1, 1], [-1, 1, 1],
 ].map((vertex) => vertex.map((value) => value * CUBE.halfSize));
 
-// Corner order and shade (eighths of INTENSITY) match the BIOS face table.
+// Corner order and normals match the BIOS face table.
 const FACES = [
-  { corners: [0, 1, 2, 3], red: 0, shade: 6 },
-  { corners: [5, 4, 7, 6], red: 0, shade: 8 },
-  { corners: [4, 0, 3, 7], red: 0, shade: 7 },
-  { corners: [1, 5, 6, 2], red: 0, shade: 8 },
-  { corners: [3, 2, 6, 7], red: 1, shade: 8 },
-  { corners: [4, 5, 1, 0], red: 0, shade: 6 },
-].map(({ corners, red, shade }) => {
-  const green = Math.floor((INTENSITY * shade) / 8);
-  const r = Math.floor((INTENSITY * red) / 8);
-  return { corners, color: `rgb(${r} ${green} ${green})` };
-});
+  { corners: [0, 1, 2, 3], normal: [0, 0, -1] },
+  { corners: [5, 4, 7, 6], normal: [0, 0, 1] },
+  { corners: [4, 0, 3, 7], normal: [-1, 0, 0] },
+  { corners: [1, 5, 6, 2], normal: [1, 0, 0] },
+  { corners: [3, 2, 6, 7], normal: [0, 1, 0] },
+  { corners: [4, 5, 1, 0], normal: [0, -1, 0] },
+];
+
+// Face lighting, as in ShadeCubeFace: a glow term keeps every face lit, a light
+// from the upper left brightens faces turned toward it, and faces pointing at the
+// viewer brighten so the cube looks lit from inside.
+const LIGHTING = { glow: 0.56, key: 0.36, facing: 0.28, highlight: 0.4 };
+const LIGHT = [-0.4963, 0.7444, -0.4467];
+
+function dot(a, b) {
+  return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+}
+
+function shadeFace(normal, center) {
+  const lit = Math.max(0, dot(normal, LIGHT));
+  const towardViewer = Math.max(0, -dot(normal, center) / Math.sqrt(dot(center, center)));
+  const white = LIGHTING.highlight * lit ** 6;
+  const brightness = LIGHTING.glow + LIGHTING.key * lit + LIGHTING.facing * towardViewer;
+  const teal = Math.floor(Math.min(255, INTENSITY * brightness + 255 * white));
+  return `rgb(${Math.floor(255 * white)} ${teal} ${teal})`;
+}
 
 function project([x, y, z]) {
   return [CENTER.x + (x * FOCAL) / z, CENTER.y - (y * FOCAL) / z];
 }
 
-function transform([x, y, z], yaw, pitch, bob) {
-  // Translation * RotationY(yaw) * RotationX(pitch), applied right to left.
+// RotationY(yaw) * RotationX(pitch), applied right to left.
+function rotate([x, y, z], yaw, pitch) {
   const y1 = y * Math.cos(pitch) - z * Math.sin(pitch);
   const z1 = y * Math.sin(pitch) + z * Math.cos(pitch);
-  const x2 = x * Math.cos(yaw) + z1 * Math.sin(yaw);
-  const z2 = -x * Math.sin(yaw) + z1 * Math.cos(yaw);
-  return [x2 + CUBE.x, y1 + bob, z2 + CUBE.z];
+  return [x * Math.cos(yaw) + z1 * Math.sin(yaw), y1, -x * Math.sin(yaw) + z1 * Math.cos(yaw)];
+}
+
+function transform(point, yaw, pitch, bob) {
+  const [x, y, z] = rotate(point, yaw, pitch);
+  return [x + CUBE.x, y + bob, z + CUBE.z];
 }
 
 // GS Gouraud fades both colour and alpha to zero at the rim, and additive
@@ -92,8 +110,10 @@ function draw(context, yaw, pitch, bob) {
       }
     });
     context.closePath();
-    context.fillStyle = face.color;
-    context.strokeStyle = face.color;
+    const center = transform(face.normal.map((value) => value * CUBE.halfSize), yaw, pitch, bob);
+    const color = shadeFace(rotate(face.normal, yaw, pitch), center);
+    context.fillStyle = color;
+    context.strokeStyle = color;
     context.fill();
     context.stroke();
   }
