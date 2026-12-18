@@ -134,9 +134,8 @@ games:
 
   - game: "Crash Twinsanity"
     region: US
-    status: Boot
-    version: "00.29"
-    notes: "Crashes on the loading screen."
+    status: In-Game
+    version: "00.32"
 
   - game: "Crimson Tears"
     region: US
@@ -155,9 +154,8 @@ games:
 
   - game: "Def Jam Fight for NY"
     region: US
-    status: No Boot
-    version: "00.29"
-    notes: "Crashes as soon as the game loads."
+    status: In-Game
+    version: "00.32"
 
   - game: "Despicable Me"
     region: US
@@ -267,9 +265,8 @@ games:
 
   - game: "Fuuun Super Combo"
     region: JP
-    status: Boot
-    version: "00.29"
-    notes: "Crashes after skipping the opening movie."
+    status: In-Game
+    version: "00.32"
 
   - game: "Galaxy Angel"
     region: JP
