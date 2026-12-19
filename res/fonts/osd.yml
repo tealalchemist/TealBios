@@ -19,3 +19,6 @@ sprite_glyphs:
   "\uF004": controller/card.png
   "\uF005": controller/l1.png
   "\uF006": controller/r1.png
+  "\uF007": controller/l2.png
+  "\uF008": controller/r2.png
+  "\uF009": controller/rstick.png

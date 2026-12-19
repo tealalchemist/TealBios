@@ -603,3 +603,23 @@ OsdSubmenuFade OsdSubmenuTransition(u32 frame)
         .m_shift = static_cast<u16>(slide * (1.0f - inner)),
     };
 }
+
+void DrawHintBar(const gs_display_config& display, const Font& font, StringView hint,
+                 float opacity, u16 shift, StringView upper)
+{
+    const Color color =
+    {
+        .m_red = 0xa0,
+        .m_green = 0xa0,
+        .m_blue = 0xa0,
+        .m_alpha = static_cast<u8>(0x78 * opacity),
+    };
+
+    const u16 x = osd_ring_left + shift;
+    FontDrawText(&display, &font, hint.Data(), hint.Size(), x, 420, color);
+
+    if (upper.Size() != 0)
+    {
+        FontDrawText(&display, &font, upper.Data(), upper.Size(), x, 392, color);
+    }
+}

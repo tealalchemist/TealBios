@@ -15,7 +15,10 @@ tealbios_add_font_atlas(osd_font "${OSDSYS_FONT_CONFIG}" "${OSDSYS_FONT_FILE}"
     "${TEALBIOS_SOURCE_ROOT}/res/fonts/controller/pad.png"
     "${TEALBIOS_SOURCE_ROOT}/res/fonts/controller/card.png"
     "${TEALBIOS_SOURCE_ROOT}/res/fonts/controller/l1.png"
-    "${TEALBIOS_SOURCE_ROOT}/res/fonts/controller/r1.png")
+    "${TEALBIOS_SOURCE_ROOT}/res/fonts/controller/r1.png"
+    "${TEALBIOS_SOURCE_ROOT}/res/fonts/controller/l2.png"
+    "${TEALBIOS_SOURCE_ROOT}/res/fonts/controller/r2.png"
+    "${TEALBIOS_SOURCE_ROOT}/res/fonts/controller/rstick.png")
 
 # Both OSDSYS executables share the startup code, flags and linker script.
 function(tealbios_add_osdsys target output_name)

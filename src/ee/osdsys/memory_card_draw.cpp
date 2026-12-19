@@ -575,16 +575,18 @@ void MemoryCardBrowser::DrawTitles(float pulse_phase, float opacity, u16 shift) 
                      color);
     }
 
-    const Color hint_color =
-    {
-        .m_red = 0xa0,
-        .m_green = 0xa0,
-        .m_blue = 0xa0,
-        .m_alpha = static_cast<u8>(0x78 * opacity),
-    };
+    constexpr StringView saves_hint{OSD_HINT_CROSS " Details" OSD_HINT_GAP OSD_HINT_SLOTS
+                                    " Switch Slot" OSD_HINT_GAP OSD_HINT_BACK};
+    constexpr StringView empty_hint{OSD_HINT_SLOTS " Switch Slot" OSD_HINT_GAP OSD_HINT_BACK};
 
-    constexpr StringView hint{"\uF005 \uF006 Switch Slot"};
-    FontDrawText(&display, &font, hint.Data(), hint.Size(), osd_ring_left + shift, 420, hint_color);
+    if (state == MemoryCardSlotState::Saves)
+    {
+        DrawHintBar(display, font, saves_hint, opacity, shift, OSD_HINT_ICON);
+    }
+    else
+    {
+        DrawHintBar(display, font, empty_hint, opacity, shift);
+    }
 }
 
 
@@ -674,9 +676,9 @@ void MemoryCardBrowser::DrawDetails(float pulse_phase, float opacity, bool size_
         g_renderer->CacheFontGlyphs(title);
     }
 
-    constexpr StringView details_hint{"\uF000 Delete    \uF001 Back"};
-    constexpr StringView confirm_hint{"\uF002 Select    \uF001 Back"};
-    constexpr StringView back_hint{"\uF002 OK    \uF001 Back"};
+    constexpr StringView details_hint{OSD_HINT_SQUARE " Delete" OSD_HINT_GAP OSD_HINT_BACK};
+    constexpr StringView confirm_hint{OSD_HINT_CROSS " Select" OSD_HINT_GAP OSD_HINT_BACK};
+    constexpr StringView back_hint{OSD_HINT_CROSS " OK" OSD_HINT_GAP OSD_HINT_BACK};
     StringView hint = details_hint;
 
     if (view == SaveDetailsView::ConfirmDelete)
@@ -707,10 +709,11 @@ void MemoryCardBrowser::DrawDetails(float pulse_phase, float opacity, bool size_
         .m_alpha = static_cast<u8>(0x78 * opacity),
     };
 
-    constexpr u16 label_x = 32;
-    constexpr u16 value_x = 144;
+    // The save icon sits to the right of x 392.
+    constexpr u16 label_x = osd_ring_left;
+    constexpr u16 value_x = label_x + 112;
     constexpr u8 metadata_scale = 85;
-    constexpr u32 title_width = 360;
+    constexpr u32 title_width = 296;
 
     if (view != SaveDetailsView::Details)
     {
@@ -730,12 +733,12 @@ void MemoryCardBrowser::DrawDetails(float pulse_phase, float opacity, bool size_
             DrawCenteredText(display, font, "Save deletion is unavailable", center_x, 318, header);
         }
 
-        DrawCenteredText(display, font, hint, center_x, 420, normal);
+        DrawHintBar(display, font, hint, opacity);
         return;
     }
 
     const u16 y = DrawWrappedSaveTitle(display, font, title, label_x, 138, title_width, header, false);
-    FontDrawText(&display, &font, hint.Data(), hint.Size(), label_x, 404, normal, metadata_scale);
+    DrawHintBar(display, font, hint, opacity, 0, OSD_HINT_ICON);
 
     char size[] = "0000000KB";
     const u32 size_kb = save.m_size_bytes / 1024 + (save.m_size_bytes % 1024 != 0);

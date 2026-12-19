@@ -924,6 +924,8 @@ static void DrawMenu(const gs_display_config& display, const Font& font,
                       enabled && index == selection,
                       selected, entry_color);
     }
+
+    DrawHintBar(display, font, OSD_HINT_CROSS " Select", opacity);
 }
 
 static void DrawBootStatus(const gs_display_config& display, const Font& font,
@@ -964,6 +966,11 @@ static void DrawBootStatus(const gs_display_config& display, const Font& font,
     };
 
     DrawCenteredText(display, font, status, 200, 220, color);
+
+    if (state == OsdScreen::InvalidConfiguration || state == OsdScreen::LoadFailed)
+    {
+        DrawHintBar(display, font, OSD_HINT_BACK, 1.0f);
+    }
 }
 
 void OsdUi::DrawMemoryCardTransition() const
@@ -1101,7 +1108,7 @@ static void DrawDescription(const gs_display_config& display, const Font& font, 
     for (u32 line = 0; line < ARRAY_SIZE(lines); ++line)
     {
         FontDrawText(&display, &font, lines[line].Data(), lines[line].Size(), osd_ring_left,
-                     360 + line * 28, description);
+                     340 + line * 28, description);
     }
 }
 
@@ -1157,7 +1164,7 @@ void OsdUi::DrawSettings() const
             };
 
             constexpr StringView text{"Could not save settings"};
-            FontDrawText(&display, &font, text.Data(), text.Size(), osd_ring_left, 360, notice);
+            FontDrawText(&display, &font, text.Data(), text.Size(), osd_ring_left, 340, notice);
         }
         else
         {
@@ -1173,6 +1180,13 @@ void OsdUi::DrawSettings() const
                                 ring_opacity * game_fade);
             }
         }
+    }
+
+    constexpr StringView select_hint{OSD_HINT_CROSS " Select" OSD_HINT_GAP OSD_HINT_BACK};
+
+    if (ring_opacity > 0.0f)
+    {
+        DrawHintBar(display, font, select_hint, ring_opacity, entry_shift);
     }
 
     if (opacity <= 0.0f)
@@ -1238,6 +1252,7 @@ void OsdUi::DrawSettings() const
     }
 
     DrawDescription(display, font, setting, opacity);
+    DrawHintBar(display, font, select_hint, opacity);
 }
 
 u32 OsdUi::ChoiceCount() const
@@ -1322,12 +1337,12 @@ void OsdUi::DrawSystemInfo(const Font& font, float opacity) const
         .m_alpha = static_cast<u8>(0x78 * opacity),
     };
 
-    constexpr u16 value_offset = 136;
+    // Laid out like the ring screens: title above, content at the ring's edge.
+    constexpr u16 label_x = osd_ring_left;
+    constexpr u16 value_x = label_x + 136;
     constexpr u16 row_spacing = 28;
-    constexpr u16 title_y = 70;
-    constexpr u16 first_row = title_y + 54;
-    constexpr u16 licence_row = title_y + 244;
-    constexpr u16 hint_y = title_y + 312;
+    constexpr u16 first_row = 150;
+    constexpr u16 licence_row = first_row + 6 * row_spacing + 16;
 
     const StringView rows[][2] =
     {
@@ -1345,33 +1360,7 @@ void OsdUi::DrawSystemInfo(const Font& font, float opacity) const
         "Zen Maru Gothic font: SIL Open Font License 1.1",
     };
 
-    // The block is centred on its widest line.
-    u32 block_width = 0;
-
-    for (const auto& row : rows)
-    {
-        const u32 width = value_offset + FontMeasureText(&font, row[1].Data(), row[1].Size());
-
-        if (width > block_width)
-        {
-            block_width = width;
-        }
-    }
-
-    for (const auto& licence : licences)
-    {
-        const u32 width = FontMeasureText(&font, licence.Data(), licence.Size());
-
-        if (width > block_width)
-        {
-            block_width = width;
-        }
-    }
-
-    const u16 label_x = block_width < display.width ? (display.width - block_width) / 2 : 0;
-    const u16 value_x = label_x + value_offset;
-
-    DrawCenteredText(display, font, "System Info", display.width / 2, title_y, header);
+    DrawScreenTitle(display, font, "System Info", opacity);
 
     for (u32 index = 0; index < ARRAY_SIZE(rows); ++index)
     {
@@ -1388,8 +1377,7 @@ void OsdUi::DrawSystemInfo(const Font& font, float opacity) const
                      licence_row + index * row_spacing, normal);
     }
 
-    constexpr StringView hint{"\uF001 Back"};
-    FontDrawText(&display, &font, hint.Data(), hint.Size(), label_x, hint_y, normal);
+    DrawHintBar(display, font, OSD_HINT_BACK, opacity);
 }
 
 void OsdUi::Draw() const
