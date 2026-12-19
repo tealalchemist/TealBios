@@ -692,7 +692,7 @@ static void DrawMenu(const gs_display_config& display, const Font& font,
 
         const float visibility = OsdRingVisibility(distance);
 
-        const u16 x = static_cast<u16>(200.0f + distance * 48.0f);
+        const u16 x = static_cast<u16>(osd_ring_left + OsdRingOffset(distance));
         const u16 y = static_cast<u16>(220.0f + ring_position * 42.0f);
 
         if (y >= display.height)
@@ -729,7 +729,7 @@ static void DrawMenu(const gs_display_config& display, const Font& font,
             entry_color = disabled;
         }
 
-        DrawMenuEntry(display, font, entries[index], x, y,
+        DrawRingEntry(display, font, entries[index], x, y,
                       enabled && index == selection,
                       selected, entry_color);
     }
@@ -872,7 +872,7 @@ void OsdUi::DrawSettings() const
             distance = -offset;
         }
 
-        const u16 x = static_cast<u16>(200.0f + distance * 42.0f);
+        const u16 x = static_cast<u16>(osd_ring_left + OsdRingOffset(distance));
         const u16 y = static_cast<u16>(220.0f + offset * 36.0f);
 
         const Color selected =
@@ -900,7 +900,7 @@ void OsdUi::DrawSettings() const
             name = setting_names[index];
         }
 
-        DrawMenuEntry(display, font, name, x, y,
+        DrawRingEntry(display, font, name, x, y,
                       index == m_setting, selected, normal, selected.m_alpha);
     }
 

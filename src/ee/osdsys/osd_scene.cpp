@@ -231,6 +231,23 @@ float OsdRingVisibility(float distance)
     return 0.1f;
 }
 
+// Rows sit on an arc: flat beside the selection, bending away further out,
+// then continuing straight once the arc turns vertical.
+float OsdRingOffset(float distance)
+{
+    constexpr float radius = 240.0f;
+    constexpr float step = 0.30f;
+    constexpr float quarter_turn = 1.57079632679f;
+    const float angle = distance * step;
+
+    if (angle < quarter_turn)
+    {
+        return radius * (1.0f - Cos(angle));
+    }
+
+    return radius + (angle - quarter_turn) * radius;
+}
+
 float OsdSmoothStep(float value)
 {
     return value * value * (3.0f - 2.0f * value);
@@ -306,6 +323,36 @@ void DrawMenuEntry(const gs_display_config& display, const Font& font,
     else
     {
         DrawCenteredText(display, font, text, x + 1, y, normal_color);
+    }
+}
+
+void DrawRingEntry(const gs_display_config& display, const Font& font,
+                   StringView text, u16 left, u16 y, bool selected,
+                   Color selected_color, Color normal_color, u8 glow_alpha)
+{
+    Color color = normal_color;
+
+    if (selected)
+    {
+        const Color neutral =
+        {
+            .m_red = 0x80,
+            .m_green = 0x80,
+            .m_blue = 0x80,
+            .m_alpha = glow_alpha,
+        };
+
+        if (!FontDrawTextGlow(&display, &font, text.Data(), text.Size(), left, y, neutral))
+        {
+            panic("Failed to draw text glow");
+        }
+
+        color = selected_color;
+    }
+
+    if (!FontDrawText(&display, &font, text.Data(), text.Size(), left, y, color))
+    {
+        panic("Failed to draw menu text");
     }
 }
 

@@ -298,9 +298,10 @@ static void DrawMemoryCardMenu(const gs_display_config& display, const Font& fon
         .m_alpha = static_cast<u8>(0x80 * opacity),
     };
 
-    constexpr u16 viewport_left = 40;
-    constexpr u16 viewport_right = 320;
+    // Long titles scroll inside a clipped area that starts where short ones do.
     constexpr u16 fade_width = 32;
+    constexpr u16 viewport_left = osd_ring_left - fade_width;
+    constexpr u16 viewport_right = viewport_left + 280;
     constexpr u16 content_width = viewport_right - viewport_left
                                - fade_width * 2;
 
@@ -321,7 +322,7 @@ static void DrawMemoryCardMenu(const gs_display_config& display, const Font& fon
 
         const float visibility = OsdRingVisibility(distance);
 
-        const u16 x = static_cast<u16>(200.0f + distance * 48.0f);
+        const u16 x = static_cast<u16>(osd_ring_left + OsdRingOffset(distance));
         const u16 y = static_cast<u16>(220.0f + ring_position * 42.0f);
 
         if (y >= display.height)
@@ -343,7 +344,7 @@ static void DrawMemoryCardMenu(const gs_display_config& display, const Font& fon
 
         if (title_width <= content_width)
         {
-            DrawMenuEntry(display, font, title,
+            DrawRingEntry(display, font, title,
                           x, y, index == selection,
                           selected_color, normal_color);
             continue;
@@ -378,7 +379,7 @@ static void DrawMemoryCardMenu(const gs_display_config& display, const Font& fon
             }
         }
 
-        const s16 ring_offset = static_cast<s16>(x) - 200;
+        const s16 ring_offset = static_cast<s16>(x) - osd_ring_left;
         const s16 title_x = static_cast<s16>(viewport_left + fade_width)
                          + ring_offset
                          - static_cast<s16>(scroll_offset);

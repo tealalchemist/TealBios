@@ -13,6 +13,7 @@ inline constexpr float osd_object_z = 11.56f;
 
 ScreenVertex ProjectOsdPoint(const Vector3& point);
 float OsdRingVisibility(float distance);
+float OsdRingOffset(float distance);
 float OsdSmoothStep(float value);
 float OsdBobOffset(float phase);
 void DrawOsdCube(const gs_display_config& display, float yaw, float pitch,
@@ -27,3 +28,8 @@ void DrawCenteredText(const gs_display_config& display, const Font& font,
 void DrawMenuEntry(const gs_display_config& display, const Font& font,
                    StringView text, u16 x, u16 y, bool selected,
                    Color selected_color, Color normal_color, u8 glow_alpha = 0x80);
+// Ring rows are left-aligned at their position on the arc.
+void DrawRingEntry(const gs_display_config& display, const Font& font,
+                   StringView text, u16 left, u16 y, bool selected,
+                   Color selected_color, Color normal_color, u8 glow_alpha = 0x80);
+inline constexpr u16 osd_ring_left = 96;
