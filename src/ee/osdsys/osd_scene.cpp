@@ -579,3 +579,27 @@ void DrawScreenTitle(const gs_display_config& display, const Font& font, StringV
 
     FontDrawText(&display, &font, text.Data(), text.Size(), osd_ring_left + shift, 100, color);
 }
+
+static float Saturate(float value)
+{
+    if (value < 0.0f)
+    {
+        return 0.0f;
+    }
+
+    return value > 1.0f ? 1.0f : value;
+}
+
+OsdSubmenuFade OsdSubmenuTransition(u32 frame)
+{
+    constexpr float slide = 32.0f;
+    const float progress = static_cast<float>(frame) / osd_submenu_frames;
+    const float inner = OsdSmoothStep(Saturate(progress * 2.0f - 1.0f));
+
+    return
+    {
+        .m_outer = OsdSmoothStep(Saturate(1.0f - progress * 2.0f)),
+        .m_inner = inner,
+        .m_shift = static_cast<u16>(slide * (1.0f - inner)),
+    };
+}

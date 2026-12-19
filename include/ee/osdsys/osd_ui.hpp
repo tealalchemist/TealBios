@@ -95,6 +95,8 @@ private:
     float m_settings_position{};
     bool m_in_game_settings{};
     u32 m_submenu_frame{};
+    u32 m_settings_frame{};
+    bool m_settings_closing{};
     u32 m_game_setting{};
     float m_game_settings_position{};
     u32 m_choice{};

@@ -16,8 +16,6 @@
 #include <ee/osdsys/osd_scene.hpp>
 #include <ee/osdsys/renderer.hpp>
 
-static constexpr u32 card_transition_frames = 20;
-static constexpr u32 menu_fade_frames = 8;
 static constexpr u32 overlay_frames = 12;
 // Frames at 60 Hz: 7 s before the startup screen boots on its own, and 0.5 s
 // of no disc before it gives up waiting.
@@ -184,7 +182,7 @@ void OsdUi::Update()
             Back();
             m_screen = OsdScreen::ClosingMemoryCards;
         }
-        else if (++m_card_transition_frame == card_transition_frames)
+        else if (++m_card_transition_frame == osd_submenu_frames)
         {
             m_screen = OsdScreen::MemoryCards;
         }
@@ -357,6 +355,8 @@ void OsdUi::UpdateMainMenu(bool navigate_up, bool navigate_down)
         m_settings_position = 0.0f;
         m_in_game_settings = false;
         m_submenu_frame = 0;
+        m_settings_frame = 0;
+        m_settings_closing = false;
         break;
     default:
         break;
@@ -496,7 +496,23 @@ void OsdUi::UpdateSettings(bool navigate_up, bool navigate_down)
     m_game_settings_position +=
         (static_cast<float>(m_game_setting) - m_game_settings_position) * 0.2f;
 
-    if (m_in_game_settings && m_submenu_frame < overlay_frames)
+    // Entering from the main menu, or leaving back to it.
+    if (m_settings_closing)
+    {
+        if (m_settings_frame == 0 || --m_settings_frame == 0)
+        {
+            m_screen = OsdScreen::MainMenu;
+        }
+
+        return;
+    }
+
+    if (m_settings_frame < osd_submenu_frames)
+    {
+        ++m_settings_frame;
+    }
+
+    if (m_in_game_settings && m_submenu_frame < osd_submenu_frames)
     {
         ++m_submenu_frame;
     }
@@ -525,7 +541,7 @@ void OsdUi::UpdateSettings(bool navigate_up, bool navigate_down)
             }
             else
             {
-                m_screen = OsdScreen::MainMenu;
+                m_settings_closing = true;
             }
 
             return;
@@ -953,21 +969,20 @@ static void DrawBootStatus(const gs_display_config& display, const Font& font,
 void OsdUi::DrawMemoryCardTransition() const
 {
     const u32 frame = m_card_transition_frame;
-    const float icon_visibility = OsdSmoothStep(static_cast<float>(frame) / card_transition_frames);
+    const float icon_visibility = OsdSmoothStep(static_cast<float>(frame) / osd_submenu_frames);
     m_memory_cards.DrawScene(m_yaw, m_pitch, m_pulse_phase, icon_visibility);
+    const OsdSubmenuFade fade = OsdSubmenuTransition(frame);
 
-    if (frame < menu_fade_frames)
+    if (fade.m_outer > 0.0f)
     {
-        const float opacity = 1.0f - OsdSmoothStep(static_cast<float>(frame) / menu_fade_frames);
-        const Font font = UploadOsdFont(m_pulse_phase, opacity);
+        const Font font = UploadOsdFont(m_pulse_phase, fade.m_outer);
         DrawMenu(g_renderer->Display(), font, m_selection, m_menu_position,
-                 m_cdvd.GetMediaState(), opacity);
+                 m_cdvd.GetMediaState(), fade.m_outer);
     }
-    else if (frame > menu_fade_frames)
+
+    if (fade.m_inner > 0.0f)
     {
-        const float opacity = OsdSmoothStep(
-            static_cast<float>(frame - menu_fade_frames) / (card_transition_frames - menu_fade_frames));
-        m_memory_cards.DrawTitles(m_pulse_phase, opacity);
+        m_memory_cards.DrawTitles(m_pulse_phase, fade.m_inner, fade.m_shift);
     }
 }
 
@@ -1028,16 +1043,6 @@ void OsdUi::DrawSaveDetails() const
         m_memory_cards.DrawDetails(m_pulse_phase, opacity, m_save_size_pending,
                                    SaveDetailsView::Details, false);
     }
-}
-
-static float Saturate(float value)
-{
-    if (value < 0.0f)
-    {
-        return 0.0f;
-    }
-
-    return value > 1.0f ? 1.0f : value;
 }
 
 // Draws one settings ring.
@@ -1105,25 +1110,35 @@ void OsdUi::DrawSettings() const
     const auto& display = g_renderer->Display();
     const float opacity = OsdSmoothStep(static_cast<float>(m_overlay_frame) / overlay_frames);
     const Font font = UploadOsdFont(m_pulse_phase);
-    const float ring_opacity = 1.0f - opacity;
-    // The main ring fades out, then the Game Settings ring slides in from the
-    // right, so their text never overlaps.
-    const float submenu = static_cast<float>(m_submenu_frame) / overlay_frames;
-    const float main_fade = OsdSmoothStep(Saturate(1.0f - submenu * 2.0f));
-    const float game_fade = OsdSmoothStep(Saturate(submenu * 2.0f - 1.0f));
-    constexpr float submenu_slide = 32.0f;
+    float ring_opacity = 1.0f - opacity;
+    // The settings rings slide in from the main menu, and Game Settings from
+    // the main settings ring.
+    const OsdSubmenuFade entry = OsdSubmenuTransition(m_settings_frame);
+    const OsdSubmenuFade submenu = OsdSubmenuTransition(m_submenu_frame);
+    const float main_fade = submenu.m_outer;
+    const float game_fade = submenu.m_inner;
+    const u16 entry_shift = entry.m_shift;
+
+    if (entry.m_outer > 0.0f)
+    {
+        const Font menu_font = UploadOsdFont(m_pulse_phase, entry.m_outer);
+        DrawMenu(display, menu_font, m_selection, m_menu_position, m_cdvd.GetMediaState(),
+                 entry.m_outer);
+    }
+
+    ring_opacity *= entry.m_inner;
 
     if (ring_opacity > 0.0f && main_fade > 0.0f)
     {
-        DrawScreenTitle(display, font, "Settings", ring_opacity * main_fade);
+        DrawScreenTitle(display, font, "Settings", ring_opacity * main_fade, entry_shift);
         DrawSettingsRing(display, font, main_settings, ARRAY_SIZE(main_settings), m_setting,
-                         m_settings_position, 0, ring_opacity * main_fade);
+                         m_settings_position, entry_shift, ring_opacity * main_fade);
     }
 
     if (ring_opacity > 0.0f && game_fade > 0.0f)
     {
         const float game_opacity = ring_opacity * game_fade;
-        const u16 shift = static_cast<u16>(submenu_slide * (1.0f - game_fade));
+        const u16 shift = submenu.m_shift + entry_shift;
         DrawScreenTitle(display, font, SettingName(SettingId::GameSettings), game_opacity, shift);
         DrawSettingsRing(display, font, game_settings, ARRAY_SIZE(game_settings), m_game_setting,
                          m_game_settings_position, shift, game_opacity);

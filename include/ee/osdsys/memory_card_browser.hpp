@@ -103,7 +103,8 @@ public:
     void ReadSelectedSize();
     void DrawDetails(float pulse_phase, float opacity, bool size_pending,
                      SaveDetailsView view, bool delete_selected) const;
-    void DrawTitles(float pulse_phase, float opacity) const;
+    // shift moves the title, list and hint right, for the submenu transition.
+    void DrawTitles(float pulse_phase, float opacity, u16 shift = 0) const;
 
 private:
     enum class MemoryCardIconLoadState : u8

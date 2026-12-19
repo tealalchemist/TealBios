@@ -36,6 +36,19 @@ void DrawRingEntry(const gs_display_config& display, const Font& font,
                    StringView text, u16 left, u16 y, bool selected,
                    Color selected_color, Color normal_color, u8 glow_alpha = 0x80);
 inline constexpr u16 osd_ring_left = 96;
+
+// Moving into a submenu: the outer menu fades out over the first half, then
+// the submenu fades in, sliding from the right. Leaving plays it backwards.
+inline constexpr u32 osd_submenu_frames = 12;
+
+struct OsdSubmenuFade
+{
+    float m_outer;
+    float m_inner;
+    u16 m_shift; // The submenu's offset to the right.
+};
+
+OsdSubmenuFade OsdSubmenuTransition(u32 frame);
 // The title of a ring screen, above the ring at its left edge.
 void DrawScreenTitle(const gs_display_config& display, const Font& font, StringView text,
                      float opacity, u16 shift = 0);
