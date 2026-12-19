@@ -49,6 +49,10 @@ enum
     OSD_TIME_ZONE_BIAS = 48,
     OSD_TIME_ZONE_LIMIT = 104, // UTC+14:00
     OSD_TIME_ZONE_AUTO = 0x7f,
+    // Menu accent colour: an index into OSDSYS's palette, 0 for teal.
+    OSD_SETTING_ACCENT_SHIFT = 24,
+    OSD_SETTING_ACCENT_MASK = 7 << OSD_SETTING_ACCENT_SHIFT,
+    OSD_ACCENT_COUNT = 7,
 
     OSD_SETTING_DEFAULTS = OSD_SETTING_PLAY_INTRO | OSD_SETTING_MENU_EFFECTS
                          | OSD_SETTING_AMBIENT_SOUND
@@ -59,7 +63,7 @@ enum
     OSD_SETTING_MASK = OSD_SETTING_FLAG_MASK | OSD_SETTING_LANGUAGE_MASK
                      | OSD_SETTING_ASPECT_MASK | OSD_SETTING_TIME_FORMAT_MASK
                      | OSD_SETTING_DATE_FORMAT_MASK | OSD_SETTING_DAYLIGHT_SAVING
-                     | OSD_SETTING_TIME_ZONE_MASK,
+                     | OSD_SETTING_TIME_ZONE_MASK | OSD_SETTING_ACCENT_MASK,
     OSD_SETTINGS_OK = 1u << 31,
     OSD_PAD_CONNECTED = 1u << 16,
     // A controller is in port 2. OSDSYS only shows it; port 1 drives the menu.

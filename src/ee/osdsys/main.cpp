@@ -12,6 +12,7 @@
 #include <ee/shared/sif.h>
 #include <ee/shared/sif_command.h>
 
+#include <ee/osdsys/accent.hpp>
 #include <ee/osdsys/cdvd.hpp>
 #include <ee/osdsys/gamepad.hpp>
 #include <ee/osdsys/intro.hpp>
@@ -163,6 +164,7 @@ extern "C" void osdsys_main()
     cdvd.Initialize(sif_command_context, loadfile_client, loadfile_buffer);
     u32 options = OSD_SETTING_DEFAULTS;
     cdvd.ReadSettings(sif_command_context, options);
+    SetOsdAccent(osd_setting_get(options, OSD_SETTING_ACCENT_MASK, OSD_SETTING_ACCENT_SHIFT));
     const bool play_intro = (options & OSD_SETTING_PLAY_INTRO) != 0;
     IntroAudio intro_audio;
     OsdUi ui{ *g_gamepad, cdvd, memory_cards, intro_audio, sif_command_context,

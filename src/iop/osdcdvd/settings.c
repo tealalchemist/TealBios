@@ -28,7 +28,8 @@ enum
     SETTINGS_DATE_FORMAT = 9,
     SETTINGS_TIME_ZONE = 10,
     SETTINGS_DAYLIGHT_SAVING = 11,
-    SETTINGS_PADDING = 12,
+    SETTINGS_ACCENT = 12,
+    SETTINGS_PADDING = 13,
     SETTINGS_AUTO = 0xff,
 
     // Each version added settings; older blocks get the new ones turned on.
@@ -38,7 +39,8 @@ enum
     SETTINGS_VERSION_GAME_LANGUAGE = 4,
     SETTINGS_VERSION_GAME_ASPECT = 5,
     SETTINGS_VERSION_GAME_CLOCK = 6,
-    SETTINGS_VERSION_CURRENT = SETTINGS_VERSION_GAME_CLOCK,
+    SETTINGS_VERSION_ACCENT = 7,
+    SETTINGS_VERSION_CURRENT = SETTINGS_VERSION_ACCENT,
 };
 
 static const char settings_tag[4] = {'T', 'B', 'O', 'S'};
@@ -130,6 +132,11 @@ static bool is_time_zone(u32 zone)
     return zone <= OSD_TIME_ZONE_LIMIT;
 }
 
+static bool is_accent(u32 accent)
+{
+    return accent < OSD_ACCENT_COUNT;
+}
+
 static bool is_switch(u32 value)
 {
     return value <= 1;
@@ -161,6 +168,8 @@ static const settings_field settings_fields[] =
      OSD_TIME_ZONE_AUTO, OSD_SETTING_TIME_ZONE_MASK, is_time_zone},
     {SETTINGS_DAYLIGHT_SAVING, SETTINGS_VERSION_GAME_CLOCK, OSD_SETTING_DAYLIGHT_SAVING_SHIFT,
      0, OSD_SETTING_DAYLIGHT_SAVING, is_switch},
+    {SETTINGS_ACCENT, SETTINGS_VERSION_ACCENT, OSD_SETTING_ACCENT_SHIFT,
+     0, OSD_SETTING_ACCENT_MASK, is_accent},
 };
 
 static bool field_accepts(const settings_field* field, u32 value)

@@ -11,6 +11,7 @@
 #include <ee/osdsys/gamepad.hpp>
 #include <ee/osdsys/intro_audio.hpp>
 #include <ee/osdsys/build_revision.h>
+#include <ee/osdsys/accent.hpp>
 #include <ee/osdsys/draw.hpp>
 #include <ee/osdsys/game_config.hpp>
 #include <ee/osdsys/osd_scene.hpp>
@@ -31,6 +32,7 @@ enum class SettingId : u8
     PlayIntro,
     AmbientSound,
     MenuEffects,
+    AccentColor,
     GameSettings,
     SystemInfo,
     Language,
@@ -47,6 +49,7 @@ static constexpr StringView setting_names[] =
     "Play Startup Animation",
     "Ambient Sound",
     "Menu Sound Effects",
+    "Accent Color",
     "Game Settings",
     "System Info",
     "Language",
@@ -66,6 +69,7 @@ static constexpr StringView setting_descriptions[][2] =
     { "Show the startup animation before the menu.", "" },
     { "Play the background ambience in the menus.", "" },
     { "Play sounds when moving and selecting in the menus.", "" },
+    { "The color of the cube, its lights and the menu", "highlights." },
     { "Language, display and clock settings that games", "may read." },
     { "Version, build and licence details.", "" },
     { "Games that offer more than one language may use",
@@ -82,7 +86,7 @@ static_assert(ARRAY_SIZE(setting_descriptions) == ARRAY_SIZE(setting_names));
 static constexpr SettingId main_settings[] =
 {
     SettingId::AutoBoot, SettingId::PlayIntro, SettingId::AmbientSound, SettingId::MenuEffects,
-    SettingId::GameSettings, SettingId::SystemInfo,
+    SettingId::AccentColor, SettingId::GameSettings, SettingId::SystemInfo,
 };
 static constexpr SettingId game_settings[] =
 {
@@ -626,10 +630,24 @@ void OsdUi::UpdateSettings(bool navigate_up, bool navigate_down)
         m_move_sound = true;
     }
 
+    // The accent previews as you move through the colours.
+    const bool accent = ActiveSetting() == SettingId::AccentColor;
+
+    if (accent)
+    {
+        SetOsdAccent(m_choice);
+    }
+
     if (m_gamepad.WasPressed(Button::Circle))
     {
         Back();
         m_overlay_closing = true;
+
+        if (accent)
+        {
+            SetOsdAccent(osd_setting_get(m_options, OSD_SETTING_ACCENT_MASK,
+                                         OSD_SETTING_ACCENT_SHIFT));
+        }
     }
     else if (m_gamepad.WasPressed(Button::Cross) && !m_memory_cards.IsLoading())
     {
@@ -673,6 +691,8 @@ u32 OsdUi::CurrentChoice() const
         return game.m_date_format;
     case SettingId::TimeZone:
         return TimeZoneIndex(game.m_time_zone);
+    case SettingId::AccentColor:
+        return osd_setting_get(m_options, OSD_SETTING_ACCENT_MASK, OSD_SETTING_ACCENT_SHIFT);
     default:
         return (m_options & SettingFlag(ActiveSetting())) != 0;
     }
@@ -697,6 +717,9 @@ u32 OsdUi::OptionsWithChoice() const
     case SettingId::TimeZone:
         return osd_setting_set(m_options, OSD_SETTING_TIME_ZONE_MASK, OSD_SETTING_TIME_ZONE_SHIFT,
                                TimeZoneAt(m_choice));
+    case SettingId::AccentColor:
+        return osd_setting_set(m_options, OSD_SETTING_ACCENT_MASK, OSD_SETTING_ACCENT_SHIFT,
+                               m_choice);
     default:
     {
         const u32 flag = SettingFlag(ActiveSetting());
@@ -1265,6 +1288,8 @@ u32 OsdUi::ChoiceCount() const
         return OSD_DATE_FORMAT_COUNT;
     case SettingId::TimeZone:
         return TimeZoneCount();
+    case SettingId::AccentColor:
+        return OSD_ACCENT_COUNT;
     default:
         return 2;
     }
@@ -1282,6 +1307,8 @@ StringView OsdUi::ChoiceName(u32 index, char* buffer, usize capacity) const
         return DateFormatName(index);
     case SettingId::TimeZone:
         return TimeZoneName(TimeZoneAt(index), buffer, capacity);
+    case SettingId::AccentColor:
+        return OsdAccentName(index);
     case SettingId::Language:
         break;
     default:

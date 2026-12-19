@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Teal Alchemist
 // SPDX-License-Identifier: MIT-0
 
+#include <ee/osdsys/accent.hpp>
 #include <ee/osdsys/intro.hpp>
 
 #include <ee/osdsys/math.hpp>
@@ -409,13 +410,7 @@ void IntroLighting::Draw(const IntroCamera& camera, const IntroColumn* columns, 
             .m_z = column.m_z,
         };
 
-        const Color spill =
-        {
-            .m_red = 0,
-            .m_green = 103,
-            .m_blue = 118,
-            .m_alpha = spill_alpha,
-        };
+        const Color spill = OsdAccent(110, spill_alpha);
 
         DrawLight(texture, camera, floor, radius, radius * floor_tilt, spill);
 
@@ -429,13 +424,7 @@ void IntroLighting::Draw(const IntroCamera& camera, const IntroColumn* columns, 
             .m_z = column.m_z,
         };
 
-        const Color halo =
-        {
-            .m_red = 0,
-            .m_green = 112,
-            .m_blue = 120,
-            .m_alpha = halo_alpha,
-        };
+        const Color halo = OsdAccent(116, halo_alpha);
 
         DrawLight(texture, camera, top, halo_radius, halo_radius, halo);
     }
@@ -455,13 +444,7 @@ void IntroLighting::Draw(const IntroCamera& camera, const IntroColumn* columns, 
                 .m_z = column.m_z,
             };
 
-            const Color haze =
-            {
-                .m_red = 1,
-                .m_green = 63,
-                .m_blue = 78,
-                .m_alpha = haze_alpha,
-            };
+            const Color haze = OsdAccent(70, haze_alpha);
 
             DrawLight(texture, camera, middle, 2.9f, 2.3f, haze);
         }
@@ -712,7 +695,7 @@ bool PlayIntro(const u8* data, usize size, OsdUi& ui)
                 for (u32 column_index = 0; column_index < header.m_column_count; ++column_index)
                 {
                     const auto& column = columns[column_index];
-                    Color color = column.m_color;
+                    Color color = OsdAccentTint(column.m_color);
                     color.m_alpha = column_alpha;
                     batch.DrawBox(camera, vertices, faces, column.m_x, column.m_z,
                                   column.m_width, heights[column_index], column.m_width, color);

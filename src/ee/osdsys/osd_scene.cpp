@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Teal Alchemist
 // SPDX-License-Identifier: MIT-0
 
+#include <ee/osdsys/accent.hpp>
 #include <ee/osdsys/osd_scene.hpp>
 
 #include <ee/osdsys/renderer.hpp>
@@ -66,18 +67,25 @@ static Color ShadeCubeFace(const Vector3& normal, const Vector3& center, u8 inte
     const float lit_cubed = lit * lit * lit;
     const float white = highlight * lit_cubed * lit_cubed;
     const float brightness = glow + key * lit + facing * toward_viewer;
-    float teal = intensity * brightness + 255.0f * white;
+    float shade = intensity * brightness;
 
-    if (teal > 255.0f)
+    if (shade > 255.0f)
     {
-        teal = 255.0f;
+        shade = 255.0f;
     }
+
+    const Color accent = OsdAccent(static_cast<u8>(shade), alpha);
+    const auto channel = [white](u8 value)
+    {
+        const float lit_value = value + 255.0f * white;
+        return static_cast<u8>(lit_value > 255.0f ? 255.0f : lit_value);
+    };
 
     return Color
     {
-        .m_red = static_cast<u8>(255.0f * white),
-        .m_green = static_cast<u8>(teal),
-        .m_blue = static_cast<u8>(teal),
+        .m_red = channel(accent.m_red),
+        .m_green = channel(accent.m_green),
+        .m_blue = channel(accent.m_blue),
         .m_alpha = alpha,
     };
 }
@@ -171,13 +179,7 @@ static void DrawRadialLight(const gs_display_config& display,
         .m_depth = 0.0f,
     };
 
-    const Color center_color =
-    {
-        .m_red = 0x00,
-        .m_green = 0xa0,
-        .m_blue = 0xa0,
-        .m_alpha = alpha,
-    };
+    const Color center_color = OsdAccent(0xa0, alpha);
 
     const Color edge_color =
     {
@@ -420,13 +422,7 @@ Font UploadOsdFont(float pulse_phase, float glow_opacity)
     const u8 glow_intensity = static_cast<u8>(
         (0x30 + OsdSmoothStep(pulse_direction) * 0x50) * glow_opacity);
 
-    constexpr Color glyph =
-    {
-        .m_red = 0,
-        .m_green = 0xff,
-        .m_blue = 0xff,
-        .m_alpha = 0x80,
-    };
+    const Color glyph = OsdAccent(0xff, 0x80);
 
     return g_renderer->UploadFont(glyph, glow_intensity);
 }
@@ -506,26 +502,14 @@ static void DrawPortSquare(const gs_display_config& display, u16 x, u16 y,
 
     for (u16 spread = 4; spread > 0; spread--)
     {
-        const Color glow =
-        {
-            .m_red = 0,
-            .m_green = 0xe8,
-            .m_blue = 0xe8,
-            .m_alpha = static_cast<u8>(0x06 * (5 - spread)),
-        };
+        const Color glow = OsdAccent(0xe8, static_cast<u8>(0x06 * (5 - spread)));
 
         DrawRoundedGlow(display, x - spread, y - spread, size + spread * 2, 3 + spread, glow);
     }
 
     SetAlphaBlending();
 
-    constexpr Color fill =
-    {
-        .m_red = 0,
-        .m_green = 0xe8,
-        .m_blue = 0xe8,
-        .m_alpha = 0x7a,
-    };
+    const Color fill = OsdAccent(0xe8, 0x7a);
 
     DrawRoundedSquare(display, x, y, size, fill);
 }
