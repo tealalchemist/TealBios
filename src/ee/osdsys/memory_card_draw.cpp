@@ -322,9 +322,9 @@ static void DrawMemoryCardMenu(const gs_display_config& display, const Font& fon
         const float visibility = OsdRingVisibility(distance);
 
         const u16 x = static_cast<u16>(200.0f + distance * 48.0f);
-        const u16 y = static_cast<u16>(95.0f + ring_position * 34.0f);
+        const u16 y = static_cast<u16>(220.0f + ring_position * 42.0f);
 
-        if (y >= OsdTop(display) + OsdHeight(display))
+        if (y >= display.height)
         {
             continue;
         }
@@ -481,7 +481,7 @@ void MemoryCardBrowser::DrawTitles(float pulse_phase, float opacity) const
 
         for (u32 index = 0; index < m_saves.Size(); ++index)
         {
-            const float y = 95.0f + (static_cast<float>(index) - m_menu_position) * 34.0f;
+            const float y = 220.0f + (static_cast<float>(index) - m_menu_position) * 42.0f;
             const bool visible = y >= 0.0f && y < g_renderer->Display().height;
 
             if (visible && !g_renderer->CacheFontGlyphs(StringView{m_saves[index].m_title}))
@@ -561,7 +561,7 @@ static u16 DrawWrappedSaveTitle(const gs_display_config& display, const Font& fo
             FontDrawText(&display, &font, line.Data(), line.Size(), x, y, color);
         }
 
-        y += 28;
+        y += 30;
         start = end;
 
         while (start < title.Size() && title[start] == ' ')
@@ -631,27 +631,27 @@ void MemoryCardBrowser::DrawDetails(float pulse_phase, float opacity, bool size_
     if (view != SaveDetailsView::Details)
     {
         const u16 center_x = display.width / 2;
-        DrawCenteredText(display, font, "Delete this save?", center_x, 25, header);
-        DrawWrappedSaveTitle(display, font, title, center_x, 54, 560, normal, true);
+        DrawCenteredText(display, font, "Delete this save?", center_x, 80, header);
+        DrawWrappedSaveTitle(display, font, title, center_x, 138, 560, normal, true);
 
         if (view == SaveDetailsView::ConfirmDelete)
         {
-            DrawMenuEntry(display, font, "Cancel", center_x, 140, !delete_selected,
+            DrawMenuEntry(display, font, "Cancel", center_x, 300, !delete_selected,
                           header, normal, header.m_alpha);
-            DrawMenuEntry(display, font, "Delete", center_x, 168, delete_selected,
+            DrawMenuEntry(display, font, "Delete", center_x, 338, delete_selected,
                           header, normal, header.m_alpha);
         }
         else
         {
-            DrawCenteredText(display, font, "Save deletion is unavailable", center_x, 151, header);
+            DrawCenteredText(display, font, "Save deletion is unavailable", center_x, 318, header);
         }
 
-        DrawCenteredText(display, font, hint, center_x, 195, normal);
+        DrawCenteredText(display, font, hint, center_x, 420, normal);
         return;
     }
 
-    const u16 y = DrawWrappedSaveTitle(display, font, title, label_x, 54, title_width, header, false);
-    FontDrawText(&display, &font, hint.Data(), hint.Size(), label_x, 188, normal, metadata_scale);
+    const u16 y = DrawWrappedSaveTitle(display, font, title, label_x, 138, title_width, header, false);
+    FontDrawText(&display, &font, hint.Data(), hint.Size(), label_x, 404, normal, metadata_scale);
 
     char size[] = "0000000KB";
     const u32 size_kb = save.m_size_bytes / 1024 + (save.m_size_bytes % 1024 != 0);
@@ -706,6 +706,6 @@ void MemoryCardBrowser::DrawDetails(float pulse_phase, float opacity, bool size_
                      header, metadata_scale);
     };
 
-    draw_row("Size:", size_value, y + 15);
-    draw_row("Last Modified:", modified_value, y + 39);
+    draw_row("Size:", size_value, y + 16);
+    draw_row("Last Modified:", modified_value, y + 44);
 }

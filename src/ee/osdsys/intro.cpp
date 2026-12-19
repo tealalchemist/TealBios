@@ -299,10 +299,9 @@ static bool ProjectIntroVertex(const IntroCamera& camera, IntroVertex point,
 
     const float inverse_depth = 1.0f / depth;
     const float x = 320.0f + Dot(camera.m_right, relative) * 430.0f * inverse_depth;
-    // The scene uses the same GS field coordinates as the menu's 3D geometry.
-    const float y = 112.0f - Dot(camera.m_up, relative) * 201.0f * inverse_depth;
+    const float y = 240.0f - Dot(camera.m_up, relative) * 402.0f * inverse_depth;
 
-    if (!InRange(x, -1024.0f, 1024.0f) || !InRange(y, -1024.0f, 1024.0f))
+    if (!InRange(x, -1024.0f, 1024.0f) || !InRange(y, -2048.0f, 2048.0f))
     {
         return false;
     }
@@ -369,14 +368,14 @@ void IntroLighting::DrawLight(u32 texture, const IntroCamera& camera, IntroVerte
 
     const float inverse_depth = static_cast<float>(center.m_z) / 268435456.0f;
     const s32 half_width = static_cast<s32>(radius_x * 430.0f * inverse_depth);
-    const s32 half_height = static_cast<s32>(radius_y * 201.0f * inverse_depth);
+    const s32 half_height = static_cast<s32>(radius_y * 402.0f * inverse_depth);
     const s32 x = center.m_x / GS_FIXED_ONE - half_width;
     const s32 y = center.m_y / GS_FIXED_ONE - half_height;
     const auto& display = g_renderer->Display();
     const s32 right = x + 2 * half_width;
     const s32 bottom = y + 2 * half_height;
     const bool has_size = half_width > 0 && half_height > 0;
-    const bool on_screen = x < display.width && y < OsdTop(display) + OsdHeight(display) && right > 0 && bottom > 0;
+    const bool on_screen = x < display.width && y < display.height && right > 0 && bottom > 0;
     const bool in_gs_range = x >= -1024 && y >= -1024 && right <= 1024 && bottom <= 1024;
 
     if (!has_size || !on_screen || !in_gs_range)
@@ -693,7 +692,7 @@ bool PlayIntro(const u8* data, usize size, OsdUi& ui)
                 .m_alpha = 0x80,
             };
 
-            DrawSprite(display, 0, OsdTop(display), display.width, OsdTop(display) + OsdHeight(display), background);
+            DrawSprite(display, 0, 0, display.width, display.height, background);
 
             if (glow > 0.0f)
             {

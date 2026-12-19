@@ -4,7 +4,6 @@
 #include <ee/osdsys/osd_scene.hpp>
 
 #include <ee/osdsys/renderer.hpp>
-#include <ee/shared/gif.h>
 
 struct CubeFace
 {
@@ -17,10 +16,8 @@ struct CubeFace
 
 ScreenVertex ProjectOsdPoint(const Vector3& point)
 {
-    // A long lens keeps the cube from skewing as it turns. Logical rows are
-    // osd_vertical_scale display lines tall, so rows use a shorter focal length.
+    // A long lens keeps the cube from skewing as it turns.
     constexpr float focal_length = 400.0f;
-    constexpr float vertical_focal_length = focal_length / osd_vertical_scale;
     const float inverse_depth = 1.0f / point.Z();
 
     return
@@ -28,8 +25,8 @@ ScreenVertex ProjectOsdPoint(const Vector3& point)
         .m_x = static_cast<u16>((320.0f
                               + point.X() * focal_length * inverse_depth)
                               * 16.0f),
-        .m_y = static_cast<u16>((112.0f
-                              - point.Y() * vertical_focal_length * inverse_depth)
+        .m_y = static_cast<u16>((240.0f
+                              - point.Y() * focal_length * inverse_depth)
                               * 16.0f),
         .m_depth = point.Z(),
     };
@@ -219,9 +216,9 @@ static void DrawCubeLight(const gs_display_config& display, float bob, float opa
 {
     const ScreenVertex cube_center = ProjectOsdPoint(Vector3{osd_object_x, bob, osd_object_z});
     const ScreenVertex floor_center = ProjectOsdPoint(Vector3{osd_object_x, -2.0f, osd_object_z});
-    DrawRadialLight(display, floor_center.m_x, floor_center.m_y, 120, 24, static_cast<u8>(0x30 * opacity));
+    DrawRadialLight(display, floor_center.m_x, floor_center.m_y, 120, 48, static_cast<u8>(0x30 * opacity));
     DrawRadialLight(display, cube_center.m_x, cube_center.m_y,
-                    87, 87 / osd_vertical_scale, static_cast<u8>(0x24 * opacity));
+                    87, 87, static_cast<u8>(0x24 * opacity));
 }
 
 float OsdRingVisibility(float distance)
@@ -348,7 +345,7 @@ void DrawOsdBackdrop(const gs_display_config& display, float yaw, float pitch,
         .m_alpha = 0x80,
     };
 
-    DrawSprite(display, 0, OsdTop(display), display.width, OsdTop(display) + OsdHeight(display), background);
+    DrawSprite(display, 0, 0, display.width, display.height, background);
     DrawOsdCube(display, yaw, pitch, bob, 1.0f - icon_transition, 1.0f);
 }
 
@@ -375,29 +372,15 @@ Font UploadOsdFont(float pulse_phase, float glow_opacity)
     return g_renderer->UploadFont(glyph, glow_intensity);
 }
 
-// Sprites in display pixels. OSD rows are two pixels tall.
-static void DrawPixelRect(const gs_display_config& display, u16 x0, u16 y0,
-                          u16 x1, u16 y1, Color color, bool alpha_blend)
-{
-    qword packet[GS_SPRITE_PACKET_QWORDS] ALIGN(16);
-    SpritePacket(packet,
-                 display.draw_x + GS_FIXED(x0),
-                 OsdDrawY(display, GS_FIXED(y0) / osd_vertical_scale),
-                 display.draw_x + GS_FIXED(x1),
-                 OsdDrawY(display, GS_FIXED(y1) / osd_vertical_scale),
-                 color, alpha_blend);
-    gif_path3_submit(packet, GS_SPRITE_PACKET_QWORDS);
-}
-
 // The corners step in by two pixels, then one.
 static void DrawRoundedSquare(const gs_display_config& display, u16 x, u16 y,
                               u16 size, Color color)
 {
-    DrawPixelRect(display, x + 2, y, x + size - 2, y + size, color, true);
-    DrawPixelRect(display, x + 1, y + 1, x + 2, y + size - 1, color, true);
-    DrawPixelRect(display, x + size - 2, y + 1, x + size - 1, y + size - 1, color, true);
-    DrawPixelRect(display, x, y + 2, x + 1, y + size - 2, color, true);
-    DrawPixelRect(display, x + size - 1, y + 2, x + size, y + size - 2, color, true);
+    DrawSprite(display, x + 2, y, x + size - 2, y + size, color, true);
+    DrawSprite(display, x + 1, y + 1, x + 2, y + size - 1, color, true);
+    DrawSprite(display, x + size - 2, y + 1, x + size - 1, y + size - 1, color, true);
+    DrawSprite(display, x, y + 2, x + 1, y + size - 2, color, true);
+    DrawSprite(display, x + size - 1, y + 2, x + size, y + size - 2, color, true);
 }
 
 // One sprite per corner row; a pixel is inside when its centre is within the radius.
@@ -421,24 +404,24 @@ static void DrawRoundedGlow(const gs_display_config& display, u16 x, u16 y,
             inset++;
         }
 
-        DrawPixelRect(display, x + inset, y + row, x + size - inset, y + row + 1, color, true);
-        DrawPixelRect(display, x + inset, y + size - row - 1, x + size - inset, y + size - row, color, true);
+        DrawSprite(display, x + inset, y + row, x + size - inset, y + row + 1, color, true);
+        DrawSprite(display, x + inset, y + size - row - 1, x + size - inset, y + size - row, color, true);
     }
 
-    DrawPixelRect(display, x, y + radius, x + size, y + size - radius, color, true);
+    DrawSprite(display, x, y + radius, x + size, y + size - radius, color, true);
 }
 
 static void DrawRoundedOutline(const gs_display_config& display, u16 x, u16 y,
                                u16 size, Color color)
 {
-    DrawPixelRect(display, x + 2, y, x + size - 2, y + 1, color, true);
-    DrawPixelRect(display, x + 2, y + size - 1, x + size - 2, y + size, color, true);
-    DrawPixelRect(display, x, y + 2, x + 1, y + size - 2, color, true);
-    DrawPixelRect(display, x + size - 1, y + 2, x + size, y + size - 2, color, true);
-    DrawPixelRect(display, x + 1, y + 1, x + 2, y + 2, color, true);
-    DrawPixelRect(display, x + size - 2, y + 1, x + size - 1, y + 2, color, true);
-    DrawPixelRect(display, x + 1, y + size - 2, x + 2, y + size - 1, color, true);
-    DrawPixelRect(display, x + size - 2, y + size - 2, x + size - 1, y + size - 1, color, true);
+    DrawSprite(display, x + 2, y, x + size - 2, y + 1, color, true);
+    DrawSprite(display, x + 2, y + size - 1, x + size - 2, y + size, color, true);
+    DrawSprite(display, x, y + 2, x + 1, y + size - 2, color, true);
+    DrawSprite(display, x + size - 1, y + 2, x + size, y + size - 2, color, true);
+    DrawSprite(display, x + 1, y + 1, x + 2, y + 2, color, true);
+    DrawSprite(display, x + size - 2, y + 1, x + size - 1, y + 2, color, true);
+    DrawSprite(display, x + 1, y + size - 2, x + 2, y + size - 1, color, true);
+    DrawSprite(display, x + size - 2, y + size - 2, x + size - 1, y + size - 1, color, true);
 }
 
 static void DrawPortSquare(const gs_display_config& display, u16 x, u16 y,
@@ -507,19 +490,19 @@ void DrawConnectionIndicator(const gs_display_config& display, const Font& font,
         .m_alpha = 0x50,
     };
 
-    // Glyph rows are two pixels tall and sit on texel row 24 of their cell.
+    // Sprite glyphs sit on line 24 of their font cell.
     const u16 left = display.width - 112;
     const u16 squares = left + 28;
     constexpr u16 spacing = 15;
 
-    FontDrawText(&display, &font, "1", 1, squares + 2, 7, label, 50);
-    FontDrawText(&display, &font, "2", 1, squares + spacing + 2, 7, label, 50);
-    FontDrawText(&display, &font, "\uF003", 3, left, 2, icon);
-    FontDrawText(&display, &font, "\uF004", 3, left + 4, 11, icon);
+    FontDrawText(&display, &font, "1", 1, squares + 2, 40, label, 60);
+    FontDrawText(&display, &font, "2", 1, squares + spacing + 2, 40, label, 60);
+    FontDrawText(&display, &font, "\uF003", 3, left, 44, icon);
+    FontDrawText(&display, &font, "\uF004", 3, left + 4, 62, icon);
 
     for (u32 port = 0; port < 2; port++)
     {
-        DrawPortSquare(display, squares + port * spacing, 41, pads[port]);
-        DrawPortSquare(display, squares + port * spacing, 58, cards[port]);
+        DrawPortSquare(display, squares + port * spacing, 57, pads[port]);
+        DrawPortSquare(display, squares + port * spacing, 74, cards[port]);
     }
 }

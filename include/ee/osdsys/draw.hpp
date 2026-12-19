@@ -11,24 +11,10 @@ enum
     GS_SPRITE_PACKET_QWORDS = 5
 };
 
-// The layout uses 224 logical rows. Interlaced scanout doubled those
-// rows before the switch to 480p, so scale Y when emitting GS vertices.
-inline constexpr s32 osd_vertical_scale = 2;
-
-inline constexpr s32 OsdHeight(const gs_display_config& display)
-{
-    return display.height / osd_vertical_scale;
-}
-
-inline constexpr s32 OsdTop(const gs_display_config& display)
-{
-    return (224 - OsdHeight(display)) / 2;
-}
-
+// Layout Y coordinates are display lines.
 inline constexpr u16 OsdDrawY(const gs_display_config& display, s32 fixed_y)
 {
-    const s32 inset = -OsdTop(display);
-    return static_cast<u16>(display.draw_y + (fixed_y + GS_FIXED(inset)) * osd_vertical_scale);
+    return static_cast<u16>(display.draw_y + fixed_y);
 }
 
 typedef struct Color

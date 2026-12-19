@@ -647,9 +647,9 @@ static void DrawMenu(const gs_display_config& display, const Font& font,
         const float visibility = OsdRingVisibility(distance);
 
         const u16 x = static_cast<u16>(200.0f + distance * 48.0f);
-        const u16 y = static_cast<u16>(95.0f + ring_position * 34.0f);
+        const u16 y = static_cast<u16>(220.0f + ring_position * 42.0f);
 
-        if (y >= OsdTop(display) + OsdHeight(display))
+        if (y >= display.height)
         {
             continue;
         }
@@ -726,7 +726,7 @@ static void DrawBootStatus(const gs_display_config& display, const Font& font,
         .m_alpha = 0x80,
     };
 
-    DrawCenteredText(display, font, status, 200, 95, color);
+    DrawCenteredText(display, font, status, 200, 220, color);
 }
 
 void OsdUi::DrawMemoryCardTransition() const
@@ -772,7 +772,7 @@ void OsdUi::DrawSaveDetails() const
             .m_alpha = 0x80,
         };
 
-        DrawSprite(display, 0, OsdTop(display), display.width, OsdTop(display) + OsdHeight(display), shade, false);
+        DrawSprite(display, 0, 0, display.width, display.height, shade, false);
         SaveDetailsView view = SaveDetailsView::ConfirmDelete;
 
         if (m_delete_unavailable)
@@ -803,7 +803,7 @@ void OsdUi::DrawSaveDetails() const
             .m_alpha = static_cast<u8>(0x62 * opacity),
         };
 
-        DrawSprite(display, 0, OsdTop(display), display.width, OsdTop(display) + OsdHeight(display), dim, true);
+        DrawSprite(display, 0, 0, display.width, display.height, dim, true);
         m_memory_cards.DrawDetails(m_pulse_phase, opacity, m_save_size_pending,
                                    SaveDetailsView::Details, false);
     }
@@ -827,7 +827,7 @@ void OsdUi::DrawSettings() const
         }
 
         const u16 x = static_cast<u16>(200.0f + distance * 42.0f);
-        const u16 y = static_cast<u16>(95.0f + offset * 28.0f);
+        const u16 y = static_cast<u16>(220.0f + offset * 36.0f);
 
         const Color selected =
         {
@@ -861,7 +861,7 @@ void OsdUi::DrawSettings() const
             .m_alpha = static_cast<u8>(0x68 * ring_opacity),
         };
 
-        DrawCenteredText(display, font, "Could not save settings", 190, 181, notice);
+        DrawCenteredText(display, font, "Could not save settings", 190, 392, notice);
     }
 
     if (opacity <= 0.0f)
@@ -879,7 +879,7 @@ void OsdUi::DrawSettings() const
         .m_alpha = static_cast<u8>(0x62 * opacity),
     };
 
-    DrawSprite(display, 0, OsdTop(display), display.width, OsdTop(display) + OsdHeight(display), dim, true);
+    DrawSprite(display, 0, 0, display.width, display.height, dim, true);
 
     const Color header =
     {
@@ -897,9 +897,9 @@ void OsdUi::DrawSettings() const
         .m_alpha = static_cast<u8>(0x70 * opacity),
     };
 
-    DrawCenteredText(display, font, setting_names[m_setting], 320, 62, header);
-    DrawMenuEntry(display, font, "Off", 320, 95, !m_choice, header, normal, header.m_alpha);
-    DrawMenuEntry(display, font, "On", 320, 126, m_choice, header, normal, header.m_alpha);
+    DrawCenteredText(display, font, setting_names[m_setting], 320, 164, header);
+    DrawMenuEntry(display, font, "Off", 320, 210, !m_choice, header, normal, header.m_alpha);
+    DrawMenuEntry(display, font, "On", 320, 248, m_choice, header, normal, header.m_alpha);
 }
 
 void OsdUi::Draw() const

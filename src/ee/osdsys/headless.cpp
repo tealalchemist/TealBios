@@ -77,7 +77,7 @@ static void ShowStatus(Status status)
 {
     const gs_display_config& display = GS_DISPLAY_480P_640_480;
     gs_set_draw_context(&display, 0, GS_PSMCT32);
-    DrawSprite(display, 0, OsdTop(display), display.width, OsdTop(display) + OsdHeight(display),
+    DrawSprite(display, 0, 0, display.width, display.height,
                StatusColor(status), false);
     gs_wait_finish();
     gs_set_display(&display, 0, GS_PSMCT32);
