@@ -403,7 +403,8 @@ bool MemoryCardBrowser::BeginIconLoad(MemoryCardSave& save)
     m_loader.m_bytes_read = -1;
     bool succeeded = ee_memory_card_open_async(
         &m_sif, &m_client, memory_card_directory_request,
-        memory_card_result_buffer, save.m_icon_path, 0, 0, 1, &m_loader.m_operation, 1000000);
+        memory_card_result_buffer, save.m_icon_path, static_cast<s32>(m_port), 0, 1,
+        &m_loader.m_operation, 1000000);
 
     if (!succeeded)
     {
@@ -579,7 +580,8 @@ MemoryCardBrowser::MemoryCardBrowser(FreeListMemoryResource& memory_resource,
                                      ee_sif_command_context& sif)
   : m_memory_resource{memory_resource}
   , m_sif{sif}
-  , m_saves{memory_resource}
+  , m_card_saves{ DynamicArray<MemoryCardSave>{memory_resource},
+                   DynamicArray<MemoryCardSave>{memory_resource} }
 {
 }
 
@@ -612,7 +614,7 @@ bool MemoryCardBrowser::Initialize(ee_sif_rpc_client& loadfile, u8* loadfile_buf
     {
         log_debug("memory card RPC initialized");
         m_initialized = true;
-        Scan();
+        Scan(0);
         return true;
     }
 
@@ -641,20 +643,29 @@ bool MemoryCardBrowser::Initialize(ee_sif_rpc_client& loadfile, u8* loadfile_buf
     return false;
 }
 
-void MemoryCardBrowser::Scan()
+void MemoryCardBrowser::Scan(u32 port)
 {
+    auto& saves = m_card_saves[port];
+
+    for (auto* save = saves.Begin(); save != saves.End(); ++save)
+    {
+        UnloadMemoryCardIcon(m_memory_resource, *save);
+    }
+
+    saves.Clear();
+    m_scanned[port] = true;
     bool succeeded;
     s32 card_type = 0;
     s32 free_clusters = 0;
     s32 card_result = 0;
     succeeded = ee_memory_card_get_info(
         &m_sif, &m_client, memory_card_request_buffer,
-        memory_card_result_buffer, memory_card_end_parameter, 0, 0, &card_type, &free_clusters,
-        &card_result, 1000000);
+        memory_card_result_buffer, memory_card_end_parameter, static_cast<s32>(port), 0,
+        &card_type, &free_clusters, &card_result, 1000000);
 
     if (succeeded)
     {
-        m_presence.m_present[0] = card_type == EE_MEMORY_CARD_TYPE_PS2;
+        m_presence.m_present[port] = card_type == EE_MEMORY_CARD_TYPE_PS2;
 
         if (card_type == EE_MEMORY_CARD_TYPE_PS2)
         {
@@ -683,13 +694,19 @@ void MemoryCardBrowser::Scan()
         log_warning("card info RPC failed");
     }
 
+    if (!succeeded || card_type != EE_MEMORY_CARD_TYPE_PS2)
+    {
+        return;
+    }
+
     // Finish the root search before issuing any per-save path queries.
     for (s32 mode = 0;; mode = 1)
     {
         s32 entry_count = 0;
         succeeded = ee_memory_card_get_directory(
             &m_sif, &m_client, memory_card_directory_request,
-            memory_card_result_buffer, "/*", 0, 0, mode, memory_card_directory_batch_size,
+            memory_card_result_buffer, "/*", static_cast<s32>(port), 0, mode,
+            memory_card_directory_batch_size,
             memory_card_directory_entries, &entry_count, 10000000);
 
         if (!succeeded || entry_count < 0 || entry_count > memory_card_directory_batch_size)
@@ -703,7 +720,7 @@ void MemoryCardBrowser::Scan()
         for (s32 index = 0; index < entry_count; ++index)
         {
             const volatile u8* record = entries + index * EE_MEMORY_CARD_DIRECTORY_ENTRY_SIZE;
-            auto& save = m_saves.EmplaceBack();
+            auto& save = saves.EmplaceBack();
             save.m_modified_minute = record[10];
             save.m_modified_hour = record[11];
             save.m_modified_day = record[12];
@@ -726,7 +743,7 @@ void MemoryCardBrowser::Scan()
         }
     }
 
-    for (auto* entry = m_saves.Begin(); entry != m_saves.End(); ++entry)
+    for (auto* entry = saves.Begin(); entry != saves.End(); ++entry)
     {
         auto& save = *entry;
         const auto& name = save.m_directory_name;
@@ -769,7 +786,8 @@ void MemoryCardBrowser::Scan()
         s32 descriptor = -1;
         succeeded = ee_memory_card_open(
             &m_sif, &m_client, memory_card_directory_request,
-            memory_card_result_buffer, icon_system_path, 0, 0, 1, &descriptor, 1000000);
+            memory_card_result_buffer, icon_system_path, static_cast<s32>(port), 0, 1, &descriptor,
+            1000000);
 
         if (!succeeded || descriptor < 0)
         {
@@ -850,7 +868,8 @@ void MemoryCardBrowser::Scan()
         s32 icon_entry_count = 0;
         succeeded = ee_memory_card_get_directory(
             &m_sif, &m_client, memory_card_directory_request,
-            memory_card_result_buffer, icon_path, 0, 0, 0, 1, memory_card_icon_entry,
+            memory_card_result_buffer, icon_path, static_cast<s32>(port), 0, 0, 1,
+            memory_card_icon_entry,
             &icon_entry_count, 1000000);
 
         if (!succeeded || icon_entry_count != 1)
@@ -911,7 +930,7 @@ void MemoryCardBrowser::ReadSelectedSize()
         return;
     }
 
-    auto& save = m_saves[m_selection];
+    auto& save = Saves()[m_selection];
 
     if (save.m_size_known)
     {
@@ -941,7 +960,7 @@ void MemoryCardBrowser::ReadSelectedSize()
         s32 count = 0;
         const bool listed = ee_memory_card_get_directory(
             &m_sif, &m_client, memory_card_directory_request, memory_card_result_buffer,
-            path, 0, 0, mode, memory_card_directory_batch_size,
+            path, static_cast<s32>(m_port), 0, mode, memory_card_directory_batch_size,
             memory_card_directory_entries, &count, 10000000);
         const bool count_valid = count >= 0 && count <= memory_card_directory_batch_size;
 
@@ -977,23 +996,112 @@ void MemoryCardBrowser::ReadSelectedSize()
 void MemoryCardBrowser::Open()
 {
     m_open = true;
-    m_preview = {};
-    m_icon_selection = m_selection;
-    m_icon_transition = 0.0f;
-    m_marquee_time = 0.0f;
-    m_icon_load_delay = 8;
-    m_icon_load_pending = true;
-    m_loader.m_requested_save = nullptr;
+    m_slot_slide = 0.0f;
+    // Open on slot 1 unless only slot 2 holds a card.
+    ShowSlot(!m_presence.m_present[0] && m_presence.m_present[1] ? 1 : 0);
 }
 
 void MemoryCardBrowser::Close()
 {
     m_open = false;
-    UnloadMemoryCardIcon(m_memory_resource, m_saves[m_icon_selection]);
+    UnloadSelectedIcon();
     m_icon_transition = 0.0f;
     m_icon_load_pending = false;
     m_icon_load_delay = 0;
     m_loader.m_requested_save = nullptr;
+}
+
+bool MemoryCardBrowser::SwitchSlot(int direction)
+{
+    const u32 port = direction < 0 ? 0 : 1;
+
+    if (port == m_port || m_scan_pending)
+    {
+        return false;
+    }
+
+    UnloadSelectedIcon();
+    ShowSlot(port);
+    m_slot_slide = direction < 0 ? -1.0f : 1.0f;
+    return true;
+}
+
+// Shows a slot's saves, keeping the selection when the slot stays the same.
+void MemoryCardBrowser::ShowSlot(u32 port)
+{
+    if (port != m_port)
+    {
+        m_selection = 0;
+        m_menu_position = 0.0f;
+    }
+
+    m_port = port;
+    m_preview = {};
+    m_icon_selection = m_selection;
+    m_icon_transition = 0.0f;
+    m_marquee_time = 0.0f;
+    m_loader.m_requested_save = nullptr;
+    m_icon_load_pending = false;
+
+    if (!m_scanned[port])
+    {
+        RequestScan();
+        return;
+    }
+
+    m_icon_load_delay = 8;
+    m_icon_load_pending = HasSaves();
+}
+
+void MemoryCardBrowser::RequestScan()
+{
+    UnloadSelectedIcon();
+    m_icon_transition = 0.0f;
+    m_icon_load_pending = false;
+    m_loader.m_requested_save = nullptr;
+    m_scan_pending = true;
+    // Show "Reading..." for a frame before the scan blocks the menu.
+    m_scan_delay = 2;
+}
+
+void MemoryCardBrowser::UnloadSelectedIcon()
+{
+    if (HasSaves())
+    {
+        UnloadMemoryCardIcon(m_memory_resource, Saves()[m_icon_selection]);
+    }
+}
+
+void MemoryCardBrowser::FinishScan()
+{
+    if (m_scan_delay != 0)
+    {
+        --m_scan_delay;
+        return;
+    }
+
+    if (IsLoading())
+    {
+        return;
+    }
+
+    Scan(m_port);
+    m_scan_pending = false;
+
+    if (!m_open)
+    {
+        return;
+    }
+
+    if (m_selection >= Saves().Size())
+    {
+        m_selection = 0;
+        m_menu_position = 0.0f;
+    }
+
+    m_icon_selection = m_selection;
+    m_icon_load_delay = 8;
+    m_icon_load_pending = HasSaves();
 }
 
 int MemoryCardBrowser::MoveSelection(int direction)
@@ -1002,7 +1110,7 @@ int MemoryCardBrowser::MoveSelection(int direction)
     {
         --m_selection;
     }
-    else if (direction > 0 && m_selection + 1 < m_saves.Size())
+    else if (direction > 0 && m_selection + 1 < Saves().Size())
     {
         ++m_selection;
     }
@@ -1019,6 +1127,18 @@ int MemoryCardBrowser::MoveSelection(int direction)
 
 void MemoryCardBrowser::Update()
 {
+    if (m_scan_pending)
+    {
+        FinishScan();
+    }
+
+    m_slot_slide *= 0.8f;
+
+    if (m_slot_slide > -0.01f && m_slot_slide < 0.01f)
+    {
+        m_slot_slide = 0.0f;
+    }
+
     if (m_icon_load_pending)
     {
         if (m_icon_load_delay != 0)
@@ -1028,7 +1148,7 @@ void MemoryCardBrowser::Update()
         else
         {
             m_loader.m_requested_save =
-                &m_saves[m_selection];
+                &Saves()[m_selection];
             m_icon_load_pending = false;
         }
     }
@@ -1036,7 +1156,7 @@ void MemoryCardBrowser::Update()
     UpdateIconLoader();
     UpdatePresence();
 
-    if (m_open && m_icon_selection != m_selection)
+    if (m_open && HasSaves() && m_icon_selection != m_selection)
     {
         m_icon_transition -= 0.10f;
 
@@ -1045,7 +1165,7 @@ void MemoryCardBrowser::Update()
             m_icon_transition = 0.0f;
             UnloadMemoryCardIcon(
                 m_memory_resource,
-                m_saves[m_icon_selection]);
+                Saves()[m_icon_selection]);
             m_icon_selection = m_selection;
             m_preview = {};
             m_animation_time = 0.0f;
@@ -1053,7 +1173,7 @@ void MemoryCardBrowser::Update()
             m_icon_load_pending = true;
         }
     }
-    else if (m_open && m_saves[m_icon_selection].m_model != nullptr)
+    else if (m_open && HasSaves() && Saves()[m_icon_selection].m_model != nullptr)
     {
         m_icon_transition += 0.10f;
 
@@ -1103,7 +1223,7 @@ void MemoryCardBrowser::UpdatePreview(float idle_yaw, float stick_x, float stick
         return;
     }
 
-    if (m_saves[m_icon_selection].m_model == nullptr)
+    if (Saves()[m_icon_selection].m_model == nullptr)
     {
         return;
     }
@@ -1218,7 +1338,37 @@ void MemoryCardBrowser::AdvanceAnimation()
 
 bool MemoryCardBrowser::HasSaves() const
 {
-    return m_saves.Size() != 0;
+    return Saves().Size() != 0;
+}
+
+DynamicArray<MemoryCardSave>& MemoryCardBrowser::Saves()
+{
+    return m_card_saves[m_port];
+}
+
+const DynamicArray<MemoryCardSave>& MemoryCardBrowser::Saves() const
+{
+    return m_card_saves[m_port];
+}
+
+u32 MemoryCardBrowser::Slot() const
+{
+    return m_port;
+}
+
+MemoryCardSlotState MemoryCardBrowser::SlotState() const
+{
+    if (m_scan_pending)
+    {
+        return MemoryCardSlotState::Reading;
+    }
+
+    if (!m_presence.m_present[m_port])
+    {
+        return MemoryCardSlotState::NoCard;
+    }
+
+    return HasSaves() ? MemoryCardSlotState::Saves : MemoryCardSlotState::Empty;
 }
 
 bool MemoryCardBrowser::IsOpen() const
@@ -1255,7 +1405,21 @@ void MemoryCardBrowser::UpdatePresence()
 
         if (status == EE_MEMORY_CARD_ASYNC_COMPLETE)
         {
-            m_presence.m_present[m_presence.m_port] = m_presence.m_operation.card_type == EE_MEMORY_CARD_TYPE_PS2;
+            const u32 port = m_presence.m_port;
+            const bool present = m_presence.m_operation.card_type == EE_MEMORY_CARD_TYPE_PS2;
+
+            // A card was inserted or removed: read the slot again before showing it.
+            if (present != m_presence.m_present[port])
+            {
+                m_scanned[port] = false;
+
+                if (m_open && port == m_port && !m_scan_pending)
+                {
+                    RequestScan();
+                }
+            }
+
+            m_presence.m_present[port] = present;
         }
 
         m_presence.m_port ^= 1;
@@ -1269,7 +1433,7 @@ void MemoryCardBrowser::UpdatePresence()
         return;
     }
 
-    if (m_loader.m_state != MemoryCardIconLoadState::Idle)
+    if (m_loader.m_state != MemoryCardIconLoadState::Idle || m_scan_pending)
     {
         return;
     }

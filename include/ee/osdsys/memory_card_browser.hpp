@@ -60,6 +60,14 @@ struct MemoryCardSave
 
 static_assert(sizeof(MemoryCardSave) == 1024);
 
+enum class MemoryCardSlotState
+{
+    Reading,
+    NoCard,
+    Empty,
+    Saves,
+};
+
 enum class SaveDetailsView
 {
     Details,
@@ -73,8 +81,14 @@ public:
     MemoryCardBrowser(FreeListMemoryResource& memory_resource,
                       ee_sif_command_context& sif);
     bool Initialize(ee_sif_rpc_client& loadfile, u8* loadfile_buffer);
+    // Opens on slot 1, or slot 2 when only it holds a card.
     void Open();
     void Close();
+    // L1 (direction -1) shows slot 1 and R1 (+1) slot 2. False when already there.
+    bool SwitchSlot(int direction);
+    // The slot on screen: 0 or 1.
+    u32 Slot() const;
+    MemoryCardSlotState SlotState() const;
     int MoveSelection(int direction);
     void Update();
     void AdvanceAnimation();
@@ -119,7 +133,13 @@ private:
         bool m_present[2];
     };
 
-    void Scan();
+    void Scan(u32 port);
+    void ShowSlot(u32 port);
+    void RequestScan();
+    void FinishScan();
+    void UnloadSelectedIcon();
+    DynamicArray<MemoryCardSave>& Saves();
+    const DynamicArray<MemoryCardSave>& Saves() const;
     void UpdatePresence();
     bool BeginIconLoad(MemoryCardSave& save);
     bool FinishIconLoad();
@@ -129,7 +149,14 @@ private:
     FreeListMemoryResource& m_memory_resource;
     ee_sif_command_context& m_sif;
     ee_sif_rpc_client m_client{};
-    DynamicArray<MemoryCardSave> m_saves;
+    // Each slot's saves, read when the slot is first shown.
+    DynamicArray<MemoryCardSave> m_card_saves[2];
+    bool m_scanned[2]{};
+    u32 m_port{};
+    bool m_scan_pending{};
+    u32 m_scan_delay{};
+    // The list slides in from the side after a slot switch: -1 or 1 to 0.
+    float m_slot_slide{};
     MemoryCardIconLoader m_loader{};
     PresenceCheck m_presence{};
     bool m_initialized{};

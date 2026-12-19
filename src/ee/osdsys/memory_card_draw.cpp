@@ -288,7 +288,7 @@ static void DrawMemoryCardMenu(const gs_display_config& display, const Font& fon
                         u32 selection,
                         float menu_position,
                         const MemoryCardSave *saves, u32 save_count,
-                        float marquee_time, float opacity)
+                        float marquee_time, float opacity, s16 shift)
 {
     const Color selected_color =
     {
@@ -298,14 +298,12 @@ static void DrawMemoryCardMenu(const gs_display_config& display, const Font& fon
         .m_alpha = static_cast<u8>(0x80 * opacity),
     };
 
-    DrawScreenTitle(display, font, "Memory Cards", opacity);
-
     // Long titles scroll inside a clipped area that starts where short ones do.
     constexpr u16 fade_width = 32;
-    constexpr u16 viewport_left = osd_ring_left - fade_width;
-    constexpr u16 viewport_right = viewport_left + 280;
-    constexpr u16 content_width = viewport_right - viewport_left
-                               - fade_width * 2;
+    constexpr u16 viewport_width = 280;
+    constexpr u16 content_width = viewport_width - fade_width * 2;
+    const u16 viewport_left = static_cast<u16>(osd_ring_left - fade_width + shift);
+    const u16 viewport_right = viewport_left + viewport_width;
 
     for (u32 index = 0; index < save_count; ++index)
     {
@@ -330,7 +328,7 @@ static void DrawMemoryCardMenu(const gs_display_config& display, const Font& fon
         }
 
         const float visibility = OsdRingVisibility(distance) * cutoff;
-        const u16 x = static_cast<u16>(osd_ring_left + OsdRingOffset(distance));
+        const u16 x = static_cast<u16>(osd_ring_left + shift + OsdRingOffset(distance));
         const u16 y = static_cast<u16>(220.0f + ring_position * 42.0f);
 
         const Color normal_color =
@@ -382,7 +380,7 @@ static void DrawMemoryCardMenu(const gs_display_config& display, const Font& fon
             }
         }
 
-        const s16 ring_offset = static_cast<s16>(x) - osd_ring_left;
+        const s16 ring_offset = static_cast<s16>(x) - osd_ring_left - shift;
         const s16 title_x = static_cast<s16>(viewport_left + fade_width)
                          + ring_offset
                          - static_cast<s16>(scroll_offset);
@@ -450,7 +448,7 @@ void MemoryCardBrowser::DrawScene(float yaw, float pitch, float pulse_phase, flo
 
     if (HasSaves())
     {
-        save = &m_saves[m_icon_selection];
+        save = &Saves()[m_icon_selection];
     }
 
     if (save != nullptr && save->m_model != nullptr && icon_transition > 0.001f)
@@ -474,21 +472,54 @@ void MemoryCardBrowser::DrawScene(float yaw, float pitch, float pulse_phase, flo
     }
 }
 
+// "Memory Card 1 / 2", with the slot on screen bright and the other dim.
+static void DrawSlotTitle(const gs_display_config& display, const Font& font, u32 port,
+                          float opacity)
+{
+    const Color bright =
+    {
+        .m_red = 0xff,
+        .m_green = 0xff,
+        .m_blue = 0xff,
+        .m_alpha = static_cast<u8>(0x80 * opacity),
+    };
+
+    const Color dim =
+    {
+        .m_red = 0x78,
+        .m_green = 0x78,
+        .m_blue = 0x78,
+        .m_alpha = static_cast<u8>(0x60 * opacity),
+    };
+
+    const StringView parts[] = { "Memory Card", "1", "/", "2" };
+    constexpr u16 gap = 7;
+    const Color colors[] = { bright, port == 0 ? bright : dim, dim, port == 1 ? bright : dim };
+    u16 x = osd_ring_left;
+
+    for (u32 index = 0; index < ARRAY_SIZE(parts); ++index)
+    {
+        FontDrawText(&display, &font, parts[index].Data(), parts[index].Size(), x, 100,
+                     colors[index]);
+        x += static_cast<u16>(FontMeasureText(&font, parts[index].Data(), parts[index].Size()) + gap);
+    }
+}
+
 void MemoryCardBrowser::DrawTitles(float pulse_phase, float opacity) const
 {
     const auto cache_visible_titles = [&]()
     {
-        if (HasSaves() && !g_renderer->CacheFontGlyphs(StringView{m_saves[m_selection].m_title}))
+        if (HasSaves() && !g_renderer->CacheFontGlyphs(StringView{Saves()[m_selection].m_title}))
         {
             return false;
         }
 
-        for (u32 index = 0; index < m_saves.Size(); ++index)
+        for (u32 index = 0; index < Saves().Size(); ++index)
         {
             const float y = 220.0f + (static_cast<float>(index) - m_menu_position) * 42.0f;
             const bool visible = y >= 0.0f && y < g_renderer->Display().height;
 
-            if (visible && !g_renderer->CacheFontGlyphs(StringView{m_saves[index].m_title}))
+            if (visible && !g_renderer->CacheFontGlyphs(StringView{Saves()[index].m_title}))
             {
                 return false;
             }
@@ -503,10 +534,57 @@ void MemoryCardBrowser::DrawTitles(float pulse_phase, float opacity) const
         cache_visible_titles();
     }
 
+    const auto& display = g_renderer->Display();
     const Font font = UploadOsdFont(pulse_phase, opacity);
-    DrawMemoryCardMenu(g_renderer->Display(), font, m_selection, m_menu_position,
-                       m_saves.Data(), static_cast<u32>(m_saves.Size()), m_marquee_time, opacity);
+    DrawSlotTitle(display, font, m_port, opacity);
+
+    // After a slot switch the list slides in from the side it came from.
+    const float slide = m_slot_slide < 0.0f ? -m_slot_slide : m_slot_slide;
+    const float list_opacity = opacity * (1.0f - slide);
+    const s16 shift = static_cast<s16>(m_slot_slide * 48.0f);
+    const MemoryCardSlotState state = SlotState();
+
+    if (state == MemoryCardSlotState::Saves)
+    {
+        DrawMemoryCardMenu(display, font, m_selection, m_menu_position, Saves().Data(),
+                           static_cast<u32>(Saves().Size()), m_marquee_time, list_opacity, shift);
+    }
+    else
+    {
+        const Color color =
+        {
+            .m_red = 0xa0,
+            .m_green = 0xa0,
+            .m_blue = 0xa0,
+            .m_alpha = static_cast<u8>(0x78 * list_opacity),
+        };
+
+        StringView text{"No saves"};
+
+        if (state == MemoryCardSlotState::Reading)
+        {
+            text = StringView{"Reading..."};
+        }
+        else if (state == MemoryCardSlotState::NoCard)
+        {
+            text = StringView{"No memory card"};
+        }
+
+        FontDrawText(&display, &font, text.Data(), text.Size(), osd_ring_left + shift, 220, color);
+    }
+
+    const Color hint_color =
+    {
+        .m_red = 0xa0,
+        .m_green = 0xa0,
+        .m_blue = 0xa0,
+        .m_alpha = static_cast<u8>(0x78 * opacity),
+    };
+
+    constexpr StringView hint{"\uF005 \uF006 Switch Slot"};
+    FontDrawText(&display, &font, hint.Data(), hint.Size(), osd_ring_left, 420, hint_color);
 }
+
 
 static void WriteDigits(char* text, u32 value, u32 digits)
 {
@@ -585,7 +663,7 @@ void MemoryCardBrowser::DrawDetails(float pulse_phase, float opacity, bool size_
         return;
     }
 
-    const auto& save = m_saves[m_selection];
+    const auto& save = Saves()[m_selection];
     const StringView title{save.m_title};
 
     if (!g_renderer->CacheFontGlyphs(title))

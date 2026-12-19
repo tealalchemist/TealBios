@@ -345,11 +345,6 @@ void OsdUi::UpdateMainMenu(bool navigate_up, bool navigate_down)
         m_screen = OsdScreen::ReadingDisc;
         break;
     case 1:
-        if (!m_memory_cards.HasSaves())
-        {
-            break;
-        }
-
         Confirm();
         m_memory_cards.Open();
         m_card_transition_frame = 0;
@@ -390,6 +385,15 @@ void OsdUi::UpdateMemoryCards(bool navigate_up, bool navigate_down)
         {
             m_move_sound = true;
         }
+    }
+
+    const bool previous_slot = m_gamepad.WasPressed(Button::L1);
+    const bool next_slot = m_gamepad.WasPressed(Button::R1);
+
+    if (previous_slot != next_slot && m_memory_cards.SwitchSlot(next_slot ? 1 : -1))
+    {
+        m_move_sound = true;
+        m_yaw_velocity += next_slot ? 0.10f : -0.10f;
     }
 
     if (m_gamepad.WasPressed(Button::Circle))
