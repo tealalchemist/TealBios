@@ -981,10 +981,12 @@ void OsdUi::DrawSystemInfo(const Font& font, float opacity) const
         .m_alpha = static_cast<u8>(0x78 * opacity),
     };
 
-    constexpr u16 label_x = 168;
-    constexpr u16 value_x = 304;
-    constexpr u16 first_row = 150;
+    constexpr u16 value_offset = 136;
     constexpr u16 row_spacing = 28;
+    constexpr u16 title_y = 70;
+    constexpr u16 first_row = title_y + 54;
+    constexpr u16 licence_row = title_y + 244;
+    constexpr u16 hint_y = title_y + 312;
 
     const StringView rows[][2] =
     {
@@ -996,7 +998,39 @@ void OsdUi::DrawSystemInfo(const Font& font, float opacity) const
         { "Video", "640x480 progressive" },
     };
 
-    DrawCenteredText(display, font, "System Info", display.width / 2, 96, header);
+    constexpr StringView licences[] =
+    {
+        "TealBios is released under MIT-0.",
+        "Zen Maru Gothic font: SIL Open Font License 1.1",
+    };
+
+    // The block is centred on its widest line.
+    u32 block_width = 0;
+
+    for (const auto& row : rows)
+    {
+        const u32 width = value_offset + FontMeasureText(&font, row[1].Data(), row[1].Size());
+
+        if (width > block_width)
+        {
+            block_width = width;
+        }
+    }
+
+    for (const auto& licence : licences)
+    {
+        const u32 width = FontMeasureText(&font, licence.Data(), licence.Size());
+
+        if (width > block_width)
+        {
+            block_width = width;
+        }
+    }
+
+    const u16 label_x = block_width < display.width ? (display.width - block_width) / 2 : 0;
+    const u16 value_x = label_x + value_offset;
+
+    DrawCenteredText(display, font, "System Info", display.width / 2, title_y, header);
 
     for (u32 index = 0; index < ARRAY_SIZE(rows); ++index)
     {
@@ -1007,20 +1041,14 @@ void OsdUi::DrawSystemInfo(const Font& font, float opacity) const
                      header);
     }
 
-    constexpr StringView licences[] =
-    {
-        "TealBios is released under MIT-0.",
-        "Zen Maru Gothic font: SIL Open Font License 1.1",
-    };
-
     for (u32 index = 0; index < ARRAY_SIZE(licences); ++index)
     {
         FontDrawText(&display, &font, licences[index].Data(), licences[index].Size(), label_x,
-                     340 + index * 28, normal);
+                     licence_row + index * row_spacing, normal);
     }
 
     constexpr StringView hint{"\uF001 Back"};
-    FontDrawText(&display, &font, hint.Data(), hint.Size(), label_x, 408, normal);
+    FontDrawText(&display, &font, hint.Data(), hint.Size(), label_x, hint_y, normal);
 }
 
 void OsdUi::Draw() const
