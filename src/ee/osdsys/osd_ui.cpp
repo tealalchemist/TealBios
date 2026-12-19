@@ -46,6 +46,19 @@ static constexpr StringView game_aspect_name{"Game Aspect Ratio"};
 static constexpr StringView system_info_name{"System Info"};
 static constexpr StringView aspect_names[] = { "Standard (4:3)", "Widescreen (16:9)" };
 
+// Shown under the choices, one or two lines per setting up to System Info.
+static constexpr StringView setting_descriptions[][2] =
+{
+    { "Start the disc right away at startup.", "Press a button to stay in the menu." },
+    { "Show the startup animation before the menu.", "" },
+    { "Play the background ambience in the menus.", "" },
+    { "Play sounds when moving and selecting in the menus.", "" },
+    { "Games that offer more than one language may use",
+      "this to choose one. Auto follows the BIOS region." },
+    { "Games that support widescreen may use this", "option to start in 16:9." },
+};
+static_assert(ARRAY_SIZE(setting_descriptions) == system_info_entry);
+
 static StringView SettingName(u32 index)
 {
     if (index < setting_count)
@@ -1046,6 +1059,21 @@ void OsdUi::DrawSettings() const
 
         DrawRingEntry(display, font, ChoiceName(index, auto_name, sizeof(auto_name)), x, y,
                       index == m_choice, header, normal, header.m_alpha);
+    }
+
+    const Color description =
+    {
+        .m_red = 0xa0,
+        .m_green = 0xa0,
+        .m_blue = 0xa0,
+        .m_alpha = static_cast<u8>(0x78 * opacity),
+    };
+
+    for (u32 line = 0; line < ARRAY_SIZE(setting_descriptions[m_setting]); ++line)
+    {
+        const StringView text = setting_descriptions[m_setting][line];
+        FontDrawText(&display, &font, text.Data(), text.Size(), osd_ring_left, 360 + line * 28,
+                     description);
     }
 }
 
