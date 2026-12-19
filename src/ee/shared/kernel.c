@@ -28,6 +28,16 @@ void ee_kernel_set_osd_config(u32 config)
     (void)ee_syscall1(EE_SYSCALL_SET_OSD_CONFIG, (uptr)&config);
 }
 
+void ee_kernel_get_osd_config2(void *buffer, u32 size, u32 offset)
+{
+    (void)ee_syscall3(EE_SYSCALL_GET_OSD_CONFIG2, (uptr)buffer, (uptr)size, (uptr)offset);
+}
+
+void ee_kernel_set_osd_config2(const void *buffer, u32 size, u32 offset)
+{
+    (void)ee_syscall3(EE_SYSCALL_SET_OSD_CONFIG2, (uptr)buffer, (uptr)size, (uptr)offset);
+}
+
 s32 ee_kernel_exec(void *entry, void *global_pointer, s32 argument_count, char **arguments)
 {
     return ee_syscall4(EE_SYSCALL_EXEC, (uptr)entry, (uptr)global_pointer, (uptr)argument_count, (uptr)arguments);

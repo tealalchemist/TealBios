@@ -29,5 +29,8 @@ s32 ee_kernel_load_exec(const char *path, s32 argument_count,
 // The system configuration word (SetOsdConfigParam/GetOsdConfigParam).
 u32 ee_kernel_get_osd_config();
 void ee_kernel_set_osd_config(u32 config);
+// The second configuration area: size bytes at offset, within 128 bytes.
+void ee_kernel_get_osd_config2(void *buffer, u32 size, u32 offset);
+void ee_kernel_set_osd_config2(const void *buffer, u32 size, u32 offset);
 
 EXTERN_C_END

@@ -19,10 +19,31 @@ enum class GameLanguage : u8
     Portuguese,
 };
 
+// The system configuration games read, with auto settings resolved.
+struct GameConfig
+{
+    GameLanguage m_language;
+    u8 m_aspect; // OSD_ASPECT_*
+    u8 m_time_format; // 0 for 24-hour, 1 for 12-hour.
+    u8 m_date_format; // 0 YYYY/MM/DD, 1 MM/DD/YYYY, 2 DD/MM/YYYY.
+    u8 m_time_zone; // OSD_SETTING_TIME_ZONE value: quarter hours plus the bias.
+    bool m_daylight_saving;
+};
+
 StringView GameLanguageName(GameLanguage language);
-// Turns the saved setting, a language code or auto, into the code games see.
-// Auto picks Japanese for Japanese ROMs and English otherwise.
-GameLanguage ResolveGameLanguage(u8 setting, char region_code);
-// Stores the language and screen type (OSD_ASPECT_*) in the system
-// configuration read by GetOsdConfigParam.
-void ApplyGameConfig(GameLanguage language, u8 aspect);
+StringView TimeFormatName(u32 format);
+StringView DateFormatName(u32 format);
+
+// The offered time zones, west to east, as OSD_SETTING_TIME_ZONE values.
+u32 TimeZoneCount();
+u8 TimeZoneAt(u32 index);
+// The index of a zone, or of UTC+00:00 when it is not offered.
+u32 TimeZoneIndex(u8 zone);
+// "UTC+05:45", written to buffer.
+StringView TimeZoneName(u8 zone, char* buffer, usize capacity);
+
+// Turns the saved settings word into what games see. Auto settings follow
+// the ROMVER region letter.
+GameConfig ResolveGameConfig(u32 settings, char region_code);
+// Stores the config where GetOsdConfigParam and GetOsdConfigParam2 read it.
+void ApplyGameConfig(const GameConfig& config);

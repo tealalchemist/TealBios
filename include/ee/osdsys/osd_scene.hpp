@@ -13,6 +13,9 @@ inline constexpr float osd_object_z = 11.56f;
 
 ScreenVertex ProjectOsdPoint(const Vector3& point);
 float OsdRingVisibility(float distance);
+// Rows more than about three away fade out, keeping rings clear of the title
+// above and the text below.
+float OsdRingCutoff(float distance);
 float OsdRingOffset(float distance);
 float OsdSmoothStep(float value);
 float OsdBobOffset(float phase);
@@ -33,3 +36,6 @@ void DrawRingEntry(const gs_display_config& display, const Font& font,
                    StringView text, u16 left, u16 y, bool selected,
                    Color selected_color, Color normal_color, u8 glow_alpha = 0x80);
 inline constexpr u16 osd_ring_left = 96;
+// The title of a ring screen, above the ring at its left edge.
+void DrawScreenTitle(const gs_display_config& display, const Font& font, StringView text,
+                     float opacity, u16 shift = 0);

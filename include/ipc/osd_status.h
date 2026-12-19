@@ -17,30 +17,66 @@ enum
     OSD_SETTING_PLAY_INTRO = 2,
     OSD_SETTING_MENU_EFFECTS = 4,
     OSD_SETTING_AMBIENT_SOUND = 8,
-    OSD_SETTING_FLAG_MASK = 0xff,
-    // Bits 8-15 hold the game language: a language code, or auto.
-    OSD_SETTING_LANGUAGE_SHIFT = 8,
-    OSD_SETTING_LANGUAGE_MASK = 0xff << OSD_SETTING_LANGUAGE_SHIFT,
-    OSD_LANGUAGE_AUTO = 0xff,
+    OSD_SETTING_FLAG_MASK = 0xf,
+
+    // Game settings, each a field of the settings word. A field of all ones
+    // means auto: OSDSYS picks a value from the BIOS region.
+    // Language: a language code.
+    OSD_SETTING_LANGUAGE_SHIFT = 4,
+    OSD_SETTING_LANGUAGE_MASK = 0xf << OSD_SETTING_LANGUAGE_SHIFT,
+    OSD_LANGUAGE_AUTO = 0xf,
     OSD_LANGUAGE_COUNT = 8,
-    // Bits 16-23 hold the game aspect ratio, as the system configuration's
-    // screen type: 0 for standard (4:3), 2 for widescreen (16:9).
-    OSD_SETTING_ASPECT_SHIFT = 16,
-    OSD_SETTING_ASPECT_MASK = 0xff << OSD_SETTING_ASPECT_SHIFT,
+    // Aspect ratio, as the system configuration's screen type.
+    OSD_SETTING_ASPECT_SHIFT = 8,
+    OSD_SETTING_ASPECT_MASK = 3 << OSD_SETTING_ASPECT_SHIFT,
     OSD_ASPECT_STANDARD = 0,
     OSD_ASPECT_WIDESCREEN = 2,
+    // Time format: 0 for 24-hour, 1 for 12-hour.
+    OSD_SETTING_TIME_FORMAT_SHIFT = 10,
+    OSD_SETTING_TIME_FORMAT_MASK = 3 << OSD_SETTING_TIME_FORMAT_SHIFT,
+    OSD_TIME_FORMAT_COUNT = 2,
+    OSD_TIME_FORMAT_AUTO = 3,
+    // Date format: 0 YYYY/MM/DD, 1 MM/DD/YYYY, 2 DD/MM/YYYY.
+    OSD_SETTING_DATE_FORMAT_SHIFT = 12,
+    OSD_SETTING_DATE_FORMAT_MASK = 3 << OSD_SETTING_DATE_FORMAT_SHIFT,
+    OSD_DATE_FORMAT_COUNT = 3,
+    OSD_DATE_FORMAT_AUTO = 3,
+    OSD_SETTING_DAYLIGHT_SAVING_SHIFT = 14,
+    OSD_SETTING_DAYLIGHT_SAVING = 1 << OSD_SETTING_DAYLIGHT_SAVING_SHIFT,
+    // Time zone: the UTC offset in quarter hours, plus 48 (UTC-12:00 is 0).
+    OSD_SETTING_TIME_ZONE_SHIFT = 16,
+    OSD_SETTING_TIME_ZONE_MASK = 0x7f << OSD_SETTING_TIME_ZONE_SHIFT,
+    OSD_TIME_ZONE_BIAS = 48,
+    OSD_TIME_ZONE_LIMIT = 104, // UTC+14:00
+    OSD_TIME_ZONE_AUTO = 0x7f,
+
     OSD_SETTING_DEFAULTS = OSD_SETTING_PLAY_INTRO | OSD_SETTING_MENU_EFFECTS
                          | OSD_SETTING_AMBIENT_SOUND
-                         | (OSD_LANGUAGE_AUTO << OSD_SETTING_LANGUAGE_SHIFT),
-    OSD_SETTING_MASK = OSD_SETTING_AUTO_BOOT | OSD_SETTING_PLAY_INTRO | OSD_SETTING_MENU_EFFECTS
-                     | OSD_SETTING_AMBIENT_SOUND | OSD_SETTING_LANGUAGE_MASK
-                     | OSD_SETTING_ASPECT_MASK,
+                         | (OSD_LANGUAGE_AUTO << OSD_SETTING_LANGUAGE_SHIFT)
+                         | (OSD_TIME_FORMAT_AUTO << OSD_SETTING_TIME_FORMAT_SHIFT)
+                         | (OSD_DATE_FORMAT_AUTO << OSD_SETTING_DATE_FORMAT_SHIFT)
+                         | (OSD_TIME_ZONE_AUTO << OSD_SETTING_TIME_ZONE_SHIFT),
+    OSD_SETTING_MASK = OSD_SETTING_FLAG_MASK | OSD_SETTING_LANGUAGE_MASK
+                     | OSD_SETTING_ASPECT_MASK | OSD_SETTING_TIME_FORMAT_MASK
+                     | OSD_SETTING_DATE_FORMAT_MASK | OSD_SETTING_DAYLIGHT_SAVING
+                     | OSD_SETTING_TIME_ZONE_MASK,
     OSD_SETTINGS_OK = 1u << 31,
     OSD_PAD_CONNECTED = 1u << 16,
     // A controller is in port 2. OSDSYS only shows it; port 1 drives the menu.
     OSD_PAD2_CONNECTED = 1u << 17,
     OSD_DISC_READY = 1,
 };
+
+// Reads or replaces one field of the settings word.
+static inline u32 osd_setting_get(u32 settings, u32 mask, u32 shift)
+{
+    return (settings & mask) >> shift;
+}
+
+static inline u32 osd_setting_set(u32 settings, u32 mask, u32 shift, u32 value)
+{
+    return (settings & ~mask) | ((value << shift) & mask);
+}
 
 typedef struct osd_status_packet
 {

@@ -16,15 +16,20 @@ enum
     CONFIG_BLOCK_SIZE = 16,
 };
 
-// TealBios settings block: 'TBOS' tag, version, setting flags, game language,
-// game aspect ratio, zero padding, and a checksum in the last byte.
+// TealBios settings block: 'TBOS' tag, version, setting flags, one byte per
+// game setting (0xff for auto), zero padding, and a checksum in the last byte.
 enum
 {
     SETTINGS_VERSION = 4,
     SETTINGS_FLAGS = 5,
     SETTINGS_LANGUAGE = 6,
     SETTINGS_ASPECT = 7,
-    SETTINGS_PADDING = 8,
+    SETTINGS_TIME_FORMAT = 8,
+    SETTINGS_DATE_FORMAT = 9,
+    SETTINGS_TIME_ZONE = 10,
+    SETTINGS_DAYLIGHT_SAVING = 11,
+    SETTINGS_PADDING = 12,
+    SETTINGS_AUTO = 0xff,
 
     // Each version added settings; older blocks get the new ones turned on.
     SETTINGS_VERSION_STARTUP = 1,
@@ -32,7 +37,8 @@ enum
     SETTINGS_VERSION_AMBIENT_SOUND = 3,
     SETTINGS_VERSION_GAME_LANGUAGE = 4,
     SETTINGS_VERSION_GAME_ASPECT = 5,
-    SETTINGS_VERSION_CURRENT = SETTINGS_VERSION_GAME_ASPECT,
+    SETTINGS_VERSION_GAME_CLOCK = 6,
+    SETTINGS_VERSION_CURRENT = SETTINGS_VERSION_GAME_CLOCK,
 };
 
 static const char settings_tag[4] = {'T', 'B', 'O', 'S'};
@@ -101,7 +107,7 @@ static bool has_settings_tag(const u8* block)
 
 static bool is_language(u32 language)
 {
-    return language < OSD_LANGUAGE_COUNT || language == OSD_LANGUAGE_AUTO;
+    return language < OSD_LANGUAGE_COUNT;
 }
 
 static bool is_aspect(u32 aspect)
@@ -109,11 +115,86 @@ static bool is_aspect(u32 aspect)
     return aspect == OSD_ASPECT_STANDARD || aspect == OSD_ASPECT_WIDESCREEN;
 }
 
+static bool is_time_format(u32 format)
+{
+    return format < OSD_TIME_FORMAT_COUNT;
+}
+
+static bool is_date_format(u32 format)
+{
+    return format < OSD_DATE_FORMAT_COUNT;
+}
+
+static bool is_time_zone(u32 zone)
+{
+    return zone <= OSD_TIME_ZONE_LIMIT;
+}
+
+static bool is_switch(u32 value)
+{
+    return value <= 1;
+}
+
+// A game setting's block byte and its field in the settings word. Blocks
+// older than the field's version get the default.
+typedef struct settings_field
+{
+    u8 offset;
+    u8 version;
+    u8 shift;
+    u8 auto_value; // The field value for auto, or 0 when there is no auto.
+    u32 mask;
+    bool (*valid)(u32 value);
+} settings_field;
+
+static const settings_field settings_fields[] =
+{
+    {SETTINGS_LANGUAGE, SETTINGS_VERSION_GAME_LANGUAGE, OSD_SETTING_LANGUAGE_SHIFT,
+     OSD_LANGUAGE_AUTO, OSD_SETTING_LANGUAGE_MASK, is_language},
+    {SETTINGS_ASPECT, SETTINGS_VERSION_GAME_ASPECT, OSD_SETTING_ASPECT_SHIFT,
+     0, OSD_SETTING_ASPECT_MASK, is_aspect},
+    {SETTINGS_TIME_FORMAT, SETTINGS_VERSION_GAME_CLOCK, OSD_SETTING_TIME_FORMAT_SHIFT,
+     OSD_TIME_FORMAT_AUTO, OSD_SETTING_TIME_FORMAT_MASK, is_time_format},
+    {SETTINGS_DATE_FORMAT, SETTINGS_VERSION_GAME_CLOCK, OSD_SETTING_DATE_FORMAT_SHIFT,
+     OSD_DATE_FORMAT_AUTO, OSD_SETTING_DATE_FORMAT_MASK, is_date_format},
+    {SETTINGS_TIME_ZONE, SETTINGS_VERSION_GAME_CLOCK, OSD_SETTING_TIME_ZONE_SHIFT,
+     OSD_TIME_ZONE_AUTO, OSD_SETTING_TIME_ZONE_MASK, is_time_zone},
+    {SETTINGS_DAYLIGHT_SAVING, SETTINGS_VERSION_GAME_CLOCK, OSD_SETTING_DAYLIGHT_SAVING_SHIFT,
+     0, OSD_SETTING_DAYLIGHT_SAVING, is_switch},
+};
+
+static bool field_accepts(const settings_field* field, u32 value)
+{
+    return field->valid(value) || (field->auto_value != 0 && value == field->auto_value);
+}
+
+static u8 field_to_byte(const settings_field* field, u32 settings)
+{
+    const u32 value = osd_setting_get(settings, field->mask, field->shift);
+
+    if (field->auto_value != 0 && value == field->auto_value)
+    {
+        return SETTINGS_AUTO;
+    }
+
+    return (u8)value;
+}
+
+static u32 byte_to_field(const settings_field* field, u8 value)
+{
+    if (field->auto_value != 0 && value == SETTINGS_AUTO)
+    {
+        return field->auto_value;
+    }
+
+    return value;
+}
+
 static bool has_settings(const u8* block)
 {
     const u32 startup_flags = OSD_SETTING_AUTO_BOOT | OSD_SETTING_PLAY_INTRO;
     const u32 version = block[SETTINGS_VERSION];
-    u32 allowed = OSD_SETTING_MASK & OSD_SETTING_FLAG_MASK;
+    u32 allowed = OSD_SETTING_FLAG_MASK;
 
     if (version == SETTINGS_VERSION_STARTUP)
     {
@@ -124,30 +205,101 @@ static bool has_settings(const u8* block)
         allowed = startup_flags | OSD_SETTING_MENU_EFFECTS;
     }
 
-    return has_settings_tag(block) && version >= SETTINGS_VERSION_STARTUP && version <= SETTINGS_VERSION_CURRENT
-        && (block[SETTINGS_FLAGS] & ~allowed) == 0
-        && (version < SETTINGS_VERSION_GAME_LANGUAGE || is_language(block[SETTINGS_LANGUAGE]))
-        && (version < SETTINGS_VERSION_GAME_ASPECT || is_aspect(block[SETTINGS_ASPECT]))
-        && checksum(block) == block[CONFIG_BLOCK_SIZE - 1];
+    if (!has_settings_tag(block) || version < SETTINGS_VERSION_STARTUP
+        || version > SETTINGS_VERSION_CURRENT || (block[SETTINGS_FLAGS] & ~allowed) != 0
+        || checksum(block) != block[CONFIG_BLOCK_SIZE - 1])
+    {
+        return false;
+    }
+
+    for (u32 index = 0; index < ARRAY_SIZE(settings_fields); ++index)
+    {
+        const settings_field* field = &settings_fields[index];
+
+        if (version >= field->version
+            && !field_accepts(field, byte_to_field(field, block[field->offset])))
+        {
+            return false;
+        }
+    }
+
+    return true;
 }
 
-static u32 settings_language(u32 settings)
+static bool accepts_settings(u32 settings)
 {
-    return (settings & OSD_SETTING_LANGUAGE_MASK) >> OSD_SETTING_LANGUAGE_SHIFT;
+    if ((settings & ~OSD_SETTING_MASK) != 0)
+    {
+        return false;
+    }
+
+    for (u32 index = 0; index < ARRAY_SIZE(settings_fields); ++index)
+    {
+        const settings_field* field = &settings_fields[index];
+
+        if (!field_accepts(field, osd_setting_get(settings, field->mask, field->shift)))
+        {
+            return false;
+        }
+    }
+
+    return true;
 }
 
-static u32 settings_aspect(u32 settings)
+static u32 block_settings(const u8* block)
 {
-    return (settings & OSD_SETTING_ASPECT_MASK) >> OSD_SETTING_ASPECT_SHIFT;
+    const u32 version = block[SETTINGS_VERSION];
+    u32 settings = block[SETTINGS_FLAGS];
+
+    if (version == SETTINGS_VERSION_STARTUP)
+    {
+        settings |= OSD_SETTING_MENU_EFFECTS | OSD_SETTING_AMBIENT_SOUND;
+    }
+    else if (version == SETTINGS_VERSION_MENU_EFFECTS && (settings & OSD_SETTING_MENU_EFFECTS))
+    {
+        settings |= OSD_SETTING_AMBIENT_SOUND;
+    }
+
+    for (u32 index = 0; index < ARRAY_SIZE(settings_fields); ++index)
+    {
+        const settings_field* field = &settings_fields[index];
+        u32 value = osd_setting_get(OSD_SETTING_DEFAULTS, field->mask, field->shift);
+
+        if (version >= field->version)
+        {
+            value = byte_to_field(field, block[field->offset]);
+        }
+
+        settings = osd_setting_set(settings, field->mask, field->shift, value);
+    }
+
+    return settings;
+}
+
+static void store_settings(u8* block, u32 settings)
+{
+    memcpy(block, settings_tag, sizeof(settings_tag));
+    block[SETTINGS_VERSION] = SETTINGS_VERSION_CURRENT;
+    block[SETTINGS_FLAGS] = settings & OSD_SETTING_FLAG_MASK;
+
+    for (u32 index = 0; index < ARRAY_SIZE(settings_fields); ++index)
+    {
+        block[settings_fields[index].offset] = field_to_byte(&settings_fields[index], settings);
+    }
+
+    for (u32 index = SETTINGS_PADDING; index < CONFIG_BLOCK_SIZE - 1; ++index)
+    {
+        block[index] = 0;
+    }
+
+    block[CONFIG_BLOCK_SIZE - 1] = checksum(block);
 }
 
 // A current-version block that already holds exactly these settings.
 static bool holds_settings(const u8* block, u32 settings)
 {
     return has_settings(block) && block[SETTINGS_VERSION] == SETTINGS_VERSION_CURRENT
-        && block[SETTINGS_FLAGS] == (settings & OSD_SETTING_FLAG_MASK)
-        && block[SETTINGS_LANGUAGE] == settings_language(settings)
-        && block[SETTINGS_ASPECT] == settings_aspect(settings);
+        && block_settings(block) == settings;
 }
 
 u32 osd_disc_settings_rpc(int function, u32 input)
@@ -167,31 +319,7 @@ u32 osd_disc_settings_rpc(int function, u32 input)
     {
         if (has_settings(block))
         {
-            u32 options = block[SETTINGS_FLAGS];
-            u32 language = OSD_LANGUAGE_AUTO;
-
-            if (block[SETTINGS_VERSION] >= SETTINGS_VERSION_GAME_LANGUAGE)
-            {
-                language = block[SETTINGS_LANGUAGE];
-            }
-
-            options |= language << OSD_SETTING_LANGUAGE_SHIFT;
-
-            if (block[SETTINGS_VERSION] >= SETTINGS_VERSION_GAME_ASPECT)
-            {
-                options |= (u32)block[SETTINGS_ASPECT] << OSD_SETTING_ASPECT_SHIFT;
-            }
-
-            if (block[SETTINGS_VERSION] == SETTINGS_VERSION_STARTUP)
-            {
-                options |= OSD_SETTING_MENU_EFFECTS | OSD_SETTING_AMBIENT_SOUND;
-            }
-            else if (block[SETTINGS_VERSION] == SETTINGS_VERSION_MENU_EFFECTS && (options & OSD_SETTING_MENU_EFFECTS))
-            {
-                options |= OSD_SETTING_AMBIENT_SOUND;
-            }
-
-            return OSD_SETTINGS_OK | options;
+            return OSD_SETTINGS_OK | block_settings(block);
         }
 
         if (is_blank(block))
@@ -204,9 +332,7 @@ u32 osd_disc_settings_rpc(int function, u32 input)
 
     const bool block_writable = is_blank(block) || has_settings(block);
 
-    if (function != OSD_DISC_WRITE_SETTINGS || (input & ~OSD_SETTING_MASK) != 0
-        || !is_language(settings_language(input)) || !is_aspect(settings_aspect(input))
-        || !block_writable)
+    if (function != OSD_DISC_WRITE_SETTINGS || !accepts_settings(input) || !block_writable)
     {
         return 0;
     }
@@ -216,19 +342,7 @@ u32 osd_disc_settings_rpc(int function, u32 input)
         return OSD_SETTINGS_OK | input;
     }
 
-    memcpy(block, settings_tag, sizeof(settings_tag));
-
-    block[SETTINGS_VERSION] = SETTINGS_VERSION_CURRENT;
-    block[SETTINGS_FLAGS] = input & OSD_SETTING_FLAG_MASK;
-    block[SETTINGS_LANGUAGE] = settings_language(input);
-    block[SETTINGS_ASPECT] = settings_aspect(input);
-
-    for (u32 index = SETTINGS_PADDING; index < CONFIG_BLOCK_SIZE - 1; ++index)
-    {
-        block[index] = 0;
-    }
-
-    block[CONFIG_BLOCK_SIZE - 1] = checksum(block);
+    store_settings(block, input);
 
     const u8 request[] = {1, CONFIG_AREA, CONFIG_BLOCK_COUNT};
 

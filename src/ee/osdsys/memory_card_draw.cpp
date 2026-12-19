@@ -298,6 +298,8 @@ static void DrawMemoryCardMenu(const gs_display_config& display, const Font& fon
         .m_alpha = static_cast<u8>(0x80 * opacity),
     };
 
+    DrawScreenTitle(display, font, "Memory Cards", opacity);
+
     // Long titles scroll inside a clipped area that starts where short ones do.
     constexpr u16 fade_width = 32;
     constexpr u16 viewport_left = osd_ring_left - fade_width;
@@ -320,15 +322,16 @@ static void DrawMemoryCardMenu(const gs_display_config& display, const Font& fon
             distance = ring_position;
         }
 
-        const float visibility = OsdRingVisibility(distance);
+        const float cutoff = OsdRingCutoff(distance);
 
-        const u16 x = static_cast<u16>(osd_ring_left + OsdRingOffset(distance));
-        const u16 y = static_cast<u16>(220.0f + ring_position * 42.0f);
-
-        if (y >= display.height)
+        if (cutoff <= 0.0f)
         {
             continue;
         }
+
+        const float visibility = OsdRingVisibility(distance) * cutoff;
+        const u16 x = static_cast<u16>(osd_ring_left + OsdRingOffset(distance));
+        const u16 y = static_cast<u16>(220.0f + ring_position * 42.0f);
 
         const Color normal_color =
         {

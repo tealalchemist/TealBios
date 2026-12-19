@@ -231,6 +231,18 @@ float OsdRingVisibility(float distance)
     return 0.1f;
 }
 
+float OsdRingCutoff(float distance)
+{
+    const float fade = 3.0f - distance;
+
+    if (fade < 0.0f)
+    {
+        return 0.0f;
+    }
+
+    return fade > 1.0f ? 1.0f : fade;
+}
+
 // Rows sit on an arc: flat beside the selection, bending away further out,
 // then continuing straight once the arc turns vertical.
 float OsdRingOffset(float distance)
@@ -552,4 +564,18 @@ void DrawConnectionIndicator(const gs_display_config& display, const Font& font,
         DrawPortSquare(display, squares + port * spacing, 57, pads[port]);
         DrawPortSquare(display, squares + port * spacing, 74, cards[port]);
     }
+}
+
+void DrawScreenTitle(const gs_display_config& display, const Font& font, StringView text,
+                     float opacity, u16 shift)
+{
+    const Color color =
+    {
+        .m_red = 0xff,
+        .m_green = 0xff,
+        .m_blue = 0xff,
+        .m_alpha = static_cast<u8>(0x80 * opacity),
+    };
+
+    FontDrawText(&display, &font, text.Data(), text.Size(), osd_ring_left + shift, 100, color);
 }

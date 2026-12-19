@@ -13,6 +13,7 @@
 
 class Cdvd;
 struct Font;
+enum class SettingId : u8;
 class Gamepad;
 class IntroAudio;
 
@@ -59,9 +60,15 @@ private:
     void DrawSaveDetails() const;
     void DrawSettings() const;
     void DrawSystemInfo(const Font& font, float opacity) const;
+    // The setting selected in the ring on screen, or under the choices.
+    SettingId ActiveSetting() const;
     u32 ChoiceCount() const;
-    // Text for one choice; Auto is built in buffer.
+    // Text for one choice; built text goes in buffer.
     StringView ChoiceName(u32 index, char* buffer, usize capacity) const;
+    // The choice that matches the active setting's saved value.
+    u32 CurrentChoice() const;
+    // The settings word with the selected choice applied.
+    u32 OptionsWithChoice() const;
     void BootProgram();
     void DrawMemoryCardTransition() const;
     void DrawConnections(const Font& font) const;
@@ -86,6 +93,10 @@ private:
     u32 m_no_disc_frames{};
     u32 m_setting{};
     float m_settings_position{};
+    bool m_in_game_settings{};
+    u32 m_submenu_frame{};
+    u32 m_game_setting{};
+    float m_game_settings_position{};
     u32 m_choice{};
     float m_choice_position{};
     bool m_overlay_closing{};

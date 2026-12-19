@@ -27,66 +27,95 @@ static constexpr u32 no_disc_frames_limit = 30;
 // each threshold lands on an exact raw value.
 static constexpr f32 stick_release_offset = 16.0f;
 static constexpr f32 stick_press_offset = 48.0f;
+enum class SettingId : u8
+{
+    AutoBoot,
+    PlayIntro,
+    AmbientSound,
+    MenuEffects,
+    GameSettings,
+    SystemInfo,
+    Language,
+    Aspect,
+    TimeFormat,
+    DateFormat,
+    TimeZone,
+    DaylightSaving,
+};
+
 static constexpr StringView setting_names[] =
 {
-    "Auto Boot", "Play Startup Animation", "Ambient Sound", "Menu Sound Effects",
+    "Auto Boot",
+    "Play Startup Animation",
+    "Ambient Sound",
+    "Menu Sound Effects",
+    "Game Settings",
+    "System Info",
+    "Language",
+    "Aspect Ratio",
+    "Time Format",
+    "Date Format",
+    "Time Zone",
+    "Daylight Saving",
 };
-static constexpr u32 setting_flags[] =
-{
-    OSD_SETTING_AUTO_BOOT, OSD_SETTING_PLAY_INTRO, OSD_SETTING_AMBIENT_SOUND, OSD_SETTING_MENU_EFFECTS,
-};
-static constexpr u32 setting_count = ARRAY_SIZE(setting_flags);
-static_assert(setting_count == ARRAY_SIZE(setting_names));
-// The game settings and System Info follow the toggles in the settings ring.
-static constexpr u32 game_language_entry = setting_count;
-static constexpr u32 game_aspect_entry = setting_count + 1;
-static constexpr u32 system_info_entry = setting_count + 2;
-static constexpr StringView game_language_name{"Game Language"};
-static constexpr StringView game_aspect_name{"Game Aspect Ratio"};
-static constexpr StringView system_info_name{"System Info"};
-static constexpr StringView aspect_names[] = { "Standard (4:3)", "Widescreen (16:9)" };
+static_assert(ARRAY_SIZE(setting_names) == static_cast<u32>(SettingId::DaylightSaving) + 1);
 
-// Shown under the choices, one or two lines per setting up to System Info.
+// Shown under the ring and the choices: one or two lines per setting.
 static constexpr StringView setting_descriptions[][2] =
 {
-    { "Start the disc right away at startup.", "Press a button to stay in the menu." },
+    { "Start the disc right away at startup.",
+      "Press a button to stay in the menu." },
     { "Show the startup animation before the menu.", "" },
     { "Play the background ambience in the menus.", "" },
     { "Play sounds when moving and selecting in the menus.", "" },
+    { "Language, display and clock settings that games", "may read." },
+    { "Version, build and licence details.", "" },
     { "Games that offer more than one language may use",
       "this to choose one. Auto follows the BIOS region." },
     { "Games that support widescreen may use this", "option to start in 16:9." },
+    { "Games that show the time may use this format.", "" },
+    { "Games that show dates, such as on saves, may use", "this format." },
+    { "Games that show the time may use this to show", "your local time." },
+    { "Turn on while daylight saving time is in effect.",
+      "Games may use this to show your local time." },
 };
-static_assert(ARRAY_SIZE(setting_descriptions) == system_info_entry);
+static_assert(ARRAY_SIZE(setting_descriptions) == ARRAY_SIZE(setting_names));
 
-static StringView SettingName(u32 index)
+static constexpr SettingId main_settings[] =
 {
-    if (index < setting_count)
-    {
-        return setting_names[index];
-    }
+    SettingId::AutoBoot, SettingId::PlayIntro, SettingId::AmbientSound, SettingId::MenuEffects,
+    SettingId::GameSettings, SettingId::SystemInfo,
+};
+static constexpr SettingId game_settings[] =
+{
+    SettingId::Language, SettingId::Aspect, SettingId::TimeFormat, SettingId::DateFormat,
+    SettingId::TimeZone, SettingId::DaylightSaving,
+};
+static constexpr StringView aspect_names[] = { "Standard (4:3)", "Widescreen (16:9)" };
 
-    if (index == game_language_entry)
-    {
-        return game_language_name;
-    }
-
-    if (index == game_aspect_entry)
-    {
-        return game_aspect_name;
-    }
-
-    return system_info_name;
+static StringView SettingName(SettingId id)
+{
+    return setting_names[static_cast<u32>(id)];
 }
 
-static u8 LanguageSetting(u32 options)
+// The settings word flag a switch setting turns on, or 0 for other settings.
+static u32 SettingFlag(SettingId id)
 {
-    return static_cast<u8>((options & OSD_SETTING_LANGUAGE_MASK) >> OSD_SETTING_LANGUAGE_SHIFT);
-}
-
-static u8 AspectSetting(u32 options)
-{
-    return static_cast<u8>((options & OSD_SETTING_ASPECT_MASK) >> OSD_SETTING_ASPECT_SHIFT);
+    switch (id)
+    {
+    case SettingId::AutoBoot:
+        return OSD_SETTING_AUTO_BOOT;
+    case SettingId::PlayIntro:
+        return OSD_SETTING_PLAY_INTRO;
+    case SettingId::AmbientSound:
+        return OSD_SETTING_AMBIENT_SOUND;
+    case SettingId::MenuEffects:
+        return OSD_SETTING_MENU_EFFECTS;
+    case SettingId::DaylightSaving:
+        return OSD_SETTING_DAYLIGHT_SAVING;
+    default:
+        return 0;
+    }
 }
 
 OsdUi::OsdUi(Gamepad& gamepad, Cdvd& cdvd, MemoryCardBrowser& memory_cards,
@@ -331,6 +360,8 @@ void OsdUi::UpdateMainMenu(bool navigate_up, bool navigate_down)
         m_screen = OsdScreen::Settings;
         m_setting = 0;
         m_settings_position = 0.0f;
+        m_in_game_settings = false;
+        m_submenu_frame = 0;
         break;
     default:
         break;
@@ -445,9 +476,30 @@ void OsdUi::UpdateSaveDelete(bool navigate_up, bool navigate_down)
     }
 }
 
+SettingId OsdUi::ActiveSetting() const
+{
+    if (m_in_game_settings)
+    {
+        return game_settings[m_game_setting];
+    }
+
+    return main_settings[m_setting];
+}
+
 void OsdUi::UpdateSettings(bool navigate_up, bool navigate_down)
 {
     m_settings_position += (static_cast<float>(m_setting) - m_settings_position) * 0.2f;
+    m_game_settings_position +=
+        (static_cast<float>(m_game_setting) - m_game_settings_position) * 0.2f;
+
+    if (m_in_game_settings && m_submenu_frame < overlay_frames)
+    {
+        ++m_submenu_frame;
+    }
+    else if (!m_in_game_settings && m_submenu_frame > 0)
+    {
+        --m_submenu_frame;
+    }
 
     if (m_notice_frames > 0)
     {
@@ -456,23 +508,35 @@ void OsdUi::UpdateSettings(bool navigate_up, bool navigate_down)
 
     if (m_screen == OsdScreen::Settings)
     {
+        u32& selection = m_in_game_settings ? m_game_setting : m_setting;
+        const u32 count = m_in_game_settings ? ARRAY_SIZE(game_settings) : ARRAY_SIZE(main_settings);
+
         if (m_gamepad.WasPressed(Button::Circle))
         {
             Back();
-            m_screen = OsdScreen::MainMenu;
+
+            if (m_in_game_settings)
+            {
+                m_in_game_settings = false;
+            }
+            else
+            {
+                m_screen = OsdScreen::MainMenu;
+            }
+
             return;
         }
 
-        if (navigate_up && m_setting > 0)
+        if (navigate_up && selection > 0)
         {
-            --m_setting;
+            --selection;
             m_move_sound = true;
             m_yaw_velocity -= 0.10f;
         }
 
-        if (navigate_down && m_setting < system_info_entry)
+        if (navigate_down && selection + 1 < count)
         {
-            ++m_setting;
+            ++selection;
             m_move_sound = true;
             m_yaw_velocity += 0.10f;
         }
@@ -480,32 +544,28 @@ void OsdUi::UpdateSettings(bool navigate_up, bool navigate_down)
         if (m_gamepad.WasPressed(Button::Cross))
         {
             Confirm();
+            const SettingId setting = ActiveSetting();
+
+            if (setting == SettingId::GameSettings)
+            {
+                m_in_game_settings = true;
+                m_game_setting = 0;
+                m_game_settings_position = 0.0f;
+                return;
+            }
+
             m_overlay_closing = false;
             m_overlay_frame = 0;
 
-            if (m_setting == system_info_entry)
+            if (setting == SettingId::SystemInfo)
             {
                 m_screen = OsdScreen::SystemInfo;
+                return;
             }
-            else
-            {
-                if (m_setting == game_language_entry)
-                {
-                    const u8 language = LanguageSetting(m_options);
-                    m_choice = language < OSD_LANGUAGE_COUNT ? language + 1u : 0u;
-                }
-                else if (m_setting == game_aspect_entry)
-                {
-                    m_choice = AspectSetting(m_options) == OSD_ASPECT_WIDESCREEN;
-                }
-                else
-                {
-                    m_choice = (m_options & setting_flags[m_setting]) != 0;
-                }
 
-                m_choice_position = static_cast<float>(m_choice);
-                m_screen = OsdScreen::SettingChoice;
-            }
+            m_choice = CurrentChoice();
+            m_choice_position = static_cast<float>(m_choice);
+            m_screen = OsdScreen::SettingChoice;
         }
 
         return;
@@ -553,30 +613,7 @@ void OsdUi::UpdateSettings(bool navigate_up, bool navigate_down)
     }
     else if (m_gamepad.WasPressed(Button::Cross) && !m_memory_cards.IsLoading())
     {
-        u32 options;
-
-        if (m_setting == game_language_entry)
-        {
-            const u32 language = m_choice == 0 ? OSD_LANGUAGE_AUTO : m_choice - 1;
-            options = (m_options & ~OSD_SETTING_LANGUAGE_MASK)
-                    | (language << OSD_SETTING_LANGUAGE_SHIFT);
-        }
-        else if (m_setting == game_aspect_entry)
-        {
-            const u32 aspect = m_choice == 0 ? OSD_ASPECT_STANDARD : OSD_ASPECT_WIDESCREEN;
-            options = (m_options & ~OSD_SETTING_ASPECT_MASK)
-                    | (aspect << OSD_SETTING_ASPECT_SHIFT);
-        }
-        else
-        {
-            const u32 flag = setting_flags[m_setting];
-            options = m_options & ~flag;
-
-            if (m_choice != 0)
-            {
-                options = m_options | flag;
-            }
-        }
+        const u32 options = OptionsWithChoice();
 
         if (options != m_options)
         {
@@ -593,6 +630,58 @@ void OsdUi::UpdateSettings(bool navigate_up, bool navigate_down)
 
         Confirm();
         m_overlay_closing = true;
+    }
+}
+
+u32 OsdUi::CurrentChoice() const
+{
+    const GameConfig game = ResolveGameConfig(m_options, m_system_info.m_region_code);
+
+    switch (ActiveSetting())
+    {
+    case SettingId::Language:
+    {
+        const u32 language = osd_setting_get(m_options, OSD_SETTING_LANGUAGE_MASK,
+                                             OSD_SETTING_LANGUAGE_SHIFT);
+        return language < OSD_LANGUAGE_COUNT ? language + 1 : 0;
+    }
+    case SettingId::Aspect:
+        return game.m_aspect == OSD_ASPECT_WIDESCREEN;
+    case SettingId::TimeFormat:
+        return game.m_time_format;
+    case SettingId::DateFormat:
+        return game.m_date_format;
+    case SettingId::TimeZone:
+        return TimeZoneIndex(game.m_time_zone);
+    default:
+        return (m_options & SettingFlag(ActiveSetting())) != 0;
+    }
+}
+
+u32 OsdUi::OptionsWithChoice() const
+{
+    switch (ActiveSetting())
+    {
+    case SettingId::Language:
+        return osd_setting_set(m_options, OSD_SETTING_LANGUAGE_MASK, OSD_SETTING_LANGUAGE_SHIFT,
+                               m_choice == 0 ? OSD_LANGUAGE_AUTO : m_choice - 1);
+    case SettingId::Aspect:
+        return osd_setting_set(m_options, OSD_SETTING_ASPECT_MASK, OSD_SETTING_ASPECT_SHIFT,
+                               m_choice == 0 ? OSD_ASPECT_STANDARD : OSD_ASPECT_WIDESCREEN);
+    case SettingId::TimeFormat:
+        return osd_setting_set(m_options, OSD_SETTING_TIME_FORMAT_MASK,
+                               OSD_SETTING_TIME_FORMAT_SHIFT, m_choice);
+    case SettingId::DateFormat:
+        return osd_setting_set(m_options, OSD_SETTING_DATE_FORMAT_MASK,
+                               OSD_SETTING_DATE_FORMAT_SHIFT, m_choice);
+    case SettingId::TimeZone:
+        return osd_setting_set(m_options, OSD_SETTING_TIME_ZONE_MASK, OSD_SETTING_TIME_ZONE_SHIFT,
+                               TimeZoneAt(m_choice));
+    default:
+    {
+        const u32 flag = SettingFlag(ActiveSetting());
+        return m_choice != 0 ? m_options | flag : m_options & ~flag;
+    }
     }
 }
 
@@ -937,24 +1026,33 @@ void OsdUi::DrawSaveDetails() const
     }
 }
 
-void OsdUi::DrawSettings() const
+static float Saturate(float value)
 {
-    const auto& display = g_renderer->Display();
-    const float opacity = OsdSmoothStep(static_cast<float>(m_overlay_frame) / overlay_frames);
-    const Font font = UploadOsdFont(m_pulse_phase);
-    const float ring_opacity = 1.0f - opacity;
-
-    for (u32 index = 0; index <= system_info_entry && ring_opacity > 0.0f; ++index)
+    if (value < 0.0f)
     {
-        const float offset = static_cast<float>(index) - m_settings_position;
-        float distance = offset;
+        return 0.0f;
+    }
 
-        if (offset < 0)
+    return value > 1.0f ? 1.0f : value;
+}
+
+// Draws one settings ring.
+static void DrawSettingsRing(const gs_display_config& display, const Font& font,
+                             const SettingId* settings, u32 count, u32 selection,
+                             float position, u16 shift, float opacity)
+{
+    for (u32 index = 0; index < count; ++index)
+    {
+        const float offset = static_cast<float>(index) - position;
+        const float distance = offset < 0 ? -offset : offset;
+        const float fade = OsdRingCutoff(distance);
+
+        if (fade <= 0.0f)
         {
-            distance = -offset;
+            continue;
         }
 
-        const u16 x = static_cast<u16>(osd_ring_left + OsdRingOffset(distance));
+        const u16 x = static_cast<u16>(osd_ring_left + shift + OsdRingOffset(distance));
         const u16 y = static_cast<u16>(220.0f + offset * 36.0f);
 
         const Color selected =
@@ -962,34 +1060,100 @@ void OsdUi::DrawSettings() const
             .m_red = 0xff,
             .m_green = 0xff,
             .m_blue = 0xff,
-            .m_alpha = static_cast<u8>(0x80 * ring_opacity),
+            .m_alpha = static_cast<u8>(0x80 * opacity),
         };
-
-        const float visibility = OsdRingVisibility(distance);
 
         const Color normal =
         {
             .m_red = 0x78,
             .m_green = 0x78,
             .m_blue = 0x78,
-            .m_alpha = static_cast<u8>(0x60 * visibility * ring_opacity),
+            .m_alpha = static_cast<u8>(0x60 * OsdRingVisibility(distance) * fade * opacity),
         };
 
-        DrawRingEntry(display, font, SettingName(index), x, y,
-                      index == m_setting, selected, normal, selected.m_alpha);
+        DrawRingEntry(display, font, SettingName(settings[index]), x, y,
+                      index == selection, selected, normal, selected.m_alpha);
+    }
+}
+
+static void DrawDescription(const gs_display_config& display, const Font& font, SettingId setting,
+                            float opacity)
+{
+    const Color description =
+    {
+        .m_red = 0xa0,
+        .m_green = 0xa0,
+        .m_blue = 0xa0,
+        .m_alpha = static_cast<u8>(0x78 * opacity),
+    };
+
+    const auto& lines = setting_descriptions[static_cast<u32>(setting)];
+
+    for (u32 line = 0; line < ARRAY_SIZE(lines); ++line)
+    {
+        FontDrawText(&display, &font, lines[line].Data(), lines[line].Size(), osd_ring_left,
+                     360 + line * 28, description);
+    }
+}
+
+void OsdUi::DrawSettings() const
+{
+    const auto& display = g_renderer->Display();
+    const float opacity = OsdSmoothStep(static_cast<float>(m_overlay_frame) / overlay_frames);
+    const Font font = UploadOsdFont(m_pulse_phase);
+    const float ring_opacity = 1.0f - opacity;
+    // The main ring fades out, then the Game Settings ring slides in from the
+    // right, so their text never overlaps.
+    const float submenu = static_cast<float>(m_submenu_frame) / overlay_frames;
+    const float main_fade = OsdSmoothStep(Saturate(1.0f - submenu * 2.0f));
+    const float game_fade = OsdSmoothStep(Saturate(submenu * 2.0f - 1.0f));
+    constexpr float submenu_slide = 32.0f;
+
+    if (ring_opacity > 0.0f && main_fade > 0.0f)
+    {
+        DrawScreenTitle(display, font, "Settings", ring_opacity * main_fade);
+        DrawSettingsRing(display, font, main_settings, ARRAY_SIZE(main_settings), m_setting,
+                         m_settings_position, 0, ring_opacity * main_fade);
     }
 
-    if (m_notice_frames > 0 && ring_opacity > 0.0f)
+    if (ring_opacity > 0.0f && game_fade > 0.0f)
     {
-        const Color notice =
-        {
-            .m_red = 0xff,
-            .m_green = 0xff,
-            .m_blue = 0xff,
-            .m_alpha = static_cast<u8>(0x68 * ring_opacity),
-        };
+        const float game_opacity = ring_opacity * game_fade;
+        const u16 shift = static_cast<u16>(submenu_slide * (1.0f - game_fade));
+        DrawScreenTitle(display, font, SettingName(SettingId::GameSettings), game_opacity, shift);
+        DrawSettingsRing(display, font, game_settings, ARRAY_SIZE(game_settings), m_game_setting,
+                         m_game_settings_position, shift, game_opacity);
+    }
 
-        DrawCenteredText(display, font, "Could not save settings", 190, 392, notice);
+    if (ring_opacity > 0.0f)
+    {
+        if (m_notice_frames > 0)
+        {
+            const Color notice =
+            {
+                .m_red = 0xff,
+                .m_green = 0xff,
+                .m_blue = 0xff,
+                .m_alpha = static_cast<u8>(0x68 * ring_opacity),
+            };
+
+            constexpr StringView text{"Could not save settings"};
+            FontDrawText(&display, &font, text.Data(), text.Size(), osd_ring_left, 360, notice);
+        }
+        else
+        {
+            // Each ring's description fades with it.
+            if (main_fade > 0.0f)
+            {
+                DrawDescription(display, font, main_settings[m_setting], ring_opacity * main_fade);
+            }
+
+            if (game_fade > 0.0f)
+            {
+                DrawDescription(display, font, game_settings[m_game_setting],
+                                ring_opacity * game_fade);
+            }
+        }
     }
 
     if (opacity <= 0.0f)
@@ -1023,27 +1187,20 @@ void OsdUi::DrawSettings() const
         .m_alpha = static_cast<u8>(0x80 * opacity),
     };
 
-    const StringView title = SettingName(m_setting);
-    FontDrawText(&display, &font, title.Data(), title.Size(), osd_ring_left, 100, header);
+    const SettingId setting = ActiveSetting();
+    DrawScreenTitle(display, font, SettingName(setting), opacity);
 
-    // Choices beyond the nearest few fade out so they stay clear of the title.
-    constexpr float visible_distance = 2.5f;
-    char auto_name[32];
+    char name_buffer[32];
 
     for (u32 index = 0; index < ChoiceCount(); ++index)
     {
         const float offset = static_cast<float>(index) - m_choice_position;
         const float distance = offset < 0 ? -offset : offset;
-        float fade = visible_distance + 0.5f - distance;
+        const float fade = OsdRingCutoff(distance);
 
         if (fade <= 0.0f)
         {
             continue;
-        }
-
-        if (fade > 1.0f)
-        {
-            fade = 1.0f;
         }
 
         const u16 x = static_cast<u16>(osd_ring_left + OsdRingOffset(distance));
@@ -1057,45 +1214,43 @@ void OsdUi::DrawSettings() const
             .m_alpha = static_cast<u8>(0x70 * OsdRingVisibility(distance) * fade * opacity),
         };
 
-        DrawRingEntry(display, font, ChoiceName(index, auto_name, sizeof(auto_name)), x, y,
+        DrawRingEntry(display, font, ChoiceName(index, name_buffer, sizeof(name_buffer)), x, y,
                       index == m_choice, header, normal, header.m_alpha);
     }
 
-    const Color description =
-    {
-        .m_red = 0xa0,
-        .m_green = 0xa0,
-        .m_blue = 0xa0,
-        .m_alpha = static_cast<u8>(0x78 * opacity),
-    };
-
-    for (u32 line = 0; line < ARRAY_SIZE(setting_descriptions[m_setting]); ++line)
-    {
-        const StringView text = setting_descriptions[m_setting][line];
-        FontDrawText(&display, &font, text.Data(), text.Size(), osd_ring_left, 360 + line * 28,
-                     description);
-    }
+    DrawDescription(display, font, setting, opacity);
 }
 
 u32 OsdUi::ChoiceCount() const
 {
-    if (m_setting == game_language_entry)
+    switch (ActiveSetting())
     {
+    case SettingId::Language:
         return 1 + OSD_LANGUAGE_COUNT;
+    case SettingId::DateFormat:
+        return OSD_DATE_FORMAT_COUNT;
+    case SettingId::TimeZone:
+        return TimeZoneCount();
+    default:
+        return 2;
     }
-
-    return 2;
 }
 
 StringView OsdUi::ChoiceName(u32 index, char* buffer, usize capacity) const
 {
-    if (m_setting == game_aspect_entry)
+    switch (ActiveSetting())
     {
+    case SettingId::Aspect:
         return aspect_names[index];
-    }
-
-    if (m_setting != game_language_entry)
-    {
+    case SettingId::TimeFormat:
+        return TimeFormatName(index);
+    case SettingId::DateFormat:
+        return DateFormatName(index);
+    case SettingId::TimeZone:
+        return TimeZoneName(TimeZoneAt(index), buffer, capacity);
+    case SettingId::Language:
+        break;
+    default:
         return index == 0 ? StringView{"Off"} : StringView{"On"};
     }
 
@@ -1105,10 +1260,12 @@ StringView OsdUi::ChoiceName(u32 index, char* buffer, usize capacity) const
     }
 
     // Auto shows the language it resolves to.
+    const u32 auto_settings = osd_setting_set(m_options, OSD_SETTING_LANGUAGE_MASK,
+                                              OSD_SETTING_LANGUAGE_SHIFT, OSD_LANGUAGE_AUTO);
     const StringView parts[] =
     {
         "Auto (",
-        GameLanguageName(ResolveGameLanguage(OSD_LANGUAGE_AUTO, m_system_info.m_region_code)),
+        GameLanguageName(ResolveGameConfig(auto_settings, m_system_info.m_region_code).m_language),
         ")",
     };
 
@@ -1286,9 +1443,7 @@ void OsdUi::BootProgram()
 
     if (pad_stopped && disc_stopped)
     {
-        ApplyGameConfig(ResolveGameLanguage(LanguageSetting(m_options),
-                                            m_system_info.m_region_code),
-                        AspectSetting(m_options));
+        ApplyGameConfig(ResolveGameConfig(m_options, m_system_info.m_region_code));
         m_disc_boot.Execute();
     }
     else
