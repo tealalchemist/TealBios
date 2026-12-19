@@ -12,6 +12,8 @@ struct SystemInfo
     char m_region[16];
     char m_type[12];
     char m_date[11];
+    // The ROMVER region letter, or 0 when ROMVER is unreadable.
+    char m_region_code;
 };
 
 // Fills every field with "Unknown" when the data is not a ROMVER record.

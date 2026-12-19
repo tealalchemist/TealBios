@@ -40,6 +40,7 @@ tealbios_add_osdsys(osdsys_elf OSDSYS
     disc_boot.cpp
     draw.cpp
     font.cpp
+    game_language.cpp
     gamepad.cpp
     intro.cpp
     intro_audio.cpp

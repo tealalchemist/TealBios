@@ -12,6 +12,7 @@
 #include <ee/osdsys/intro_audio.hpp>
 #include <ee/osdsys/build_revision.h>
 #include <ee/osdsys/draw.hpp>
+#include <ee/osdsys/game_language.hpp>
 #include <ee/osdsys/osd_scene.hpp>
 #include <ee/osdsys/renderer.hpp>
 
@@ -36,9 +37,31 @@ static constexpr u32 setting_flags[] =
 };
 static constexpr u32 setting_count = ARRAY_SIZE(setting_flags);
 static_assert(setting_count == ARRAY_SIZE(setting_names));
-// System Info follows the toggles in the settings ring.
-static constexpr u32 system_info_entry = setting_count;
+// Game Language and System Info follow the toggles in the settings ring.
+static constexpr u32 game_language_entry = setting_count;
+static constexpr u32 system_info_entry = setting_count + 1;
+static constexpr StringView game_language_name{"Game Language"};
 static constexpr StringView system_info_name{"System Info"};
+
+static StringView SettingName(u32 index)
+{
+    if (index < setting_count)
+    {
+        return setting_names[index];
+    }
+
+    if (index == game_language_entry)
+    {
+        return game_language_name;
+    }
+
+    return system_info_name;
+}
+
+static u8 LanguageSetting(u32 options)
+{
+    return static_cast<u8>((options & OSD_SETTING_LANGUAGE_MASK) >> OSD_SETTING_LANGUAGE_SHIFT);
+}
 
 OsdUi::OsdUi(Gamepad& gamepad, Cdvd& cdvd, MemoryCardBrowser& memory_cards,
              IntroAudio& intro_audio, ee_sif_command_context& sif, ee_sif_rpc_client& fileio,
@@ -440,7 +463,17 @@ void OsdUi::UpdateSettings(bool navigate_up, bool navigate_down)
             }
             else
             {
-                m_choice = (m_options & setting_flags[m_setting]) != 0;
+                if (m_setting == game_language_entry)
+                {
+                    const u8 language = LanguageSetting(m_options);
+                    m_choice = language < OSD_LANGUAGE_COUNT ? language + 1u : 0u;
+                }
+                else
+                {
+                    m_choice = (m_options & setting_flags[m_setting]) != 0;
+                }
+
+                m_choice_position = static_cast<float>(m_choice);
                 m_screen = OsdScreen::SettingChoice;
             }
         }
@@ -469,15 +502,17 @@ void OsdUi::UpdateSettings(bool navigate_up, bool navigate_down)
         ++m_overlay_frame;
     }
 
-    if (navigate_up && m_choice)
+    m_choice_position += (static_cast<float>(m_choice) - m_choice_position) * 0.2f;
+
+    if (navigate_up && m_choice > 0)
     {
-        m_choice = false;
+        --m_choice;
         m_move_sound = true;
     }
 
-    if (navigate_down && !m_choice)
+    if (navigate_down && m_choice + 1 < ChoiceCount())
     {
-        m_choice = true;
+        ++m_choice;
         m_move_sound = true;
     }
 
@@ -488,12 +523,23 @@ void OsdUi::UpdateSettings(bool navigate_up, bool navigate_down)
     }
     else if (m_gamepad.WasPressed(Button::Cross) && !m_memory_cards.IsLoading())
     {
-        const u32 flag = setting_flags[m_setting];
-        u32 options = m_options & ~flag;
+        u32 options;
 
-        if (m_choice)
+        if (m_setting == game_language_entry)
         {
-            options = m_options | flag;
+            const u32 language = m_choice == 0 ? OSD_LANGUAGE_AUTO : m_choice - 1;
+            options = (m_options & ~OSD_SETTING_LANGUAGE_MASK)
+                    | (language << OSD_SETTING_LANGUAGE_SHIFT);
+        }
+        else
+        {
+            const u32 flag = setting_flags[m_setting];
+            options = m_options & ~flag;
+
+            if (m_choice != 0)
+            {
+                options = m_options | flag;
+            }
         }
 
         if (options != m_options)
@@ -893,14 +939,7 @@ void OsdUi::DrawSettings() const
             .m_alpha = static_cast<u8>(0x60 * visibility * ring_opacity),
         };
 
-        StringView name = system_info_name;
-
-        if (index < setting_count)
-        {
-            name = setting_names[index];
-        }
-
-        DrawRingEntry(display, font, name, x, y,
+        DrawRingEntry(display, font, SettingName(index), x, y,
                       index == m_setting, selected, normal, selected.m_alpha);
     }
 
@@ -948,17 +987,87 @@ void OsdUi::DrawSettings() const
         .m_alpha = static_cast<u8>(0x80 * opacity),
     };
 
-    const Color normal =
+    const StringView title = SettingName(m_setting);
+    FontDrawText(&display, &font, title.Data(), title.Size(), osd_ring_left, 100, header);
+
+    // Choices beyond the nearest few fade out so they stay clear of the title.
+    constexpr float visible_distance = 2.5f;
+    char auto_name[32];
+
+    for (u32 index = 0; index < ChoiceCount(); ++index)
     {
-        .m_red = 0xa0,
-        .m_green = 0xa0,
-        .m_blue = 0xa0,
-        .m_alpha = static_cast<u8>(0x70 * opacity),
+        const float offset = static_cast<float>(index) - m_choice_position;
+        const float distance = offset < 0 ? -offset : offset;
+        float fade = visible_distance + 0.5f - distance;
+
+        if (fade <= 0.0f)
+        {
+            continue;
+        }
+
+        if (fade > 1.0f)
+        {
+            fade = 1.0f;
+        }
+
+        const u16 x = static_cast<u16>(osd_ring_left + OsdRingOffset(distance));
+        const u16 y = static_cast<u16>(220.0f + offset * 36.0f);
+
+        const Color normal =
+        {
+            .m_red = 0xa0,
+            .m_green = 0xa0,
+            .m_blue = 0xa0,
+            .m_alpha = static_cast<u8>(0x70 * OsdRingVisibility(distance) * fade * opacity),
+        };
+
+        DrawRingEntry(display, font, ChoiceName(index, auto_name, sizeof(auto_name)), x, y,
+                      index == m_choice, header, normal, header.m_alpha);
+    }
+}
+
+u32 OsdUi::ChoiceCount() const
+{
+    if (m_setting == game_language_entry)
+    {
+        return 1 + OSD_LANGUAGE_COUNT;
+    }
+
+    return 2;
+}
+
+StringView OsdUi::ChoiceName(u32 index, char* buffer, usize capacity) const
+{
+    if (m_setting != game_language_entry)
+    {
+        return index == 0 ? StringView{"Off"} : StringView{"On"};
+    }
+
+    if (index > 0)
+    {
+        return GameLanguageName(static_cast<GameLanguage>(index - 1));
+    }
+
+    // Auto shows the language it resolves to.
+    const StringView parts[] =
+    {
+        "Auto (",
+        GameLanguageName(ResolveGameLanguage(OSD_LANGUAGE_AUTO, m_system_info.m_region_code)),
+        ")",
     };
 
-    DrawCenteredText(display, font, setting_names[m_setting], 320, 164, header);
-    DrawMenuEntry(display, font, "Off", 320, 210, !m_choice, header, normal, header.m_alpha);
-    DrawMenuEntry(display, font, "On", 320, 248, m_choice, header, normal, header.m_alpha);
+    usize size = 0;
+
+    for (const auto& part : parts)
+    {
+        for (usize offset = 0; offset < part.Size() && size + 1 < capacity; ++offset)
+        {
+            buffer[size++] = part.Data()[offset];
+        }
+    }
+
+    buffer[size] = '\0';
+    return StringView{ buffer, size };
 }
 
 void OsdUi::DrawSystemInfo(const Font& font, float opacity) const
@@ -1121,6 +1230,8 @@ void OsdUi::BootProgram()
 
     if (pad_stopped && disc_stopped)
     {
+        ApplyGameLanguage(ResolveGameLanguage(LanguageSetting(m_options),
+                                              m_system_info.m_region_code));
         m_disc_boot.Execute();
     }
     else

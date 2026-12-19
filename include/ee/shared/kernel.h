@@ -26,5 +26,8 @@ s32 ee_kernel_exec(void *entry, void *global_pointer,
                    s32 argument_count, char **arguments);
 s32 ee_kernel_load_exec(const char *path, s32 argument_count,
                         char **arguments);
+// The system configuration word (SetOsdConfigParam/GetOsdConfigParam).
+u32 ee_kernel_get_osd_config();
+void ee_kernel_set_osd_config(u32 config);
 
 EXTERN_C_END

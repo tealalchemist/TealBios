@@ -333,9 +333,6 @@ enum
 {
     OSD_CONFIG_BIT0 = 1u << 0,
     OSD_CONFIG_BIT1 = 1u << 1,
-    OSD_CONFIG_BITS_3_5_SHIFT = 3,
-    OSD_CONFIG_BITS_3_5_MASK = 7,
-    OSD_CONFIG_BITS_3_5_PAL = 2,
 };
 
 // Firmware configuration defaults for the emulator's absent OSD device.
@@ -542,18 +539,7 @@ void kernel_set_gs_crt(s16 interlace, u16 mode, s16 frame)
     const bool timing_only = mode == GS_CRT_MODE_NTSC_TIMING_ONLY
                           || mode == GS_CRT_MODE_PAL_TIMING_ONLY;
 
-    if (mode == GS_CRT_MODE_AUTO)
-    {
-        if (((config >> OSD_CONFIG_BITS_3_5_SHIFT) & OSD_CONFIG_BITS_3_5_MASK) == OSD_CONFIG_BITS_3_5_PAL)
-        {
-            mode = GS_CRT_MODE_PAL;
-        }
-        else
-        {
-            mode = GS_CRT_MODE_NTSC;
-        }
-    }
-    else if (mode == GS_CRT_MODE_REGION_DEFAULT)
+    if (mode == GS_CRT_MODE_AUTO || mode == GS_CRT_MODE_REGION_DEFAULT)
     {
         mode = GS_CRT_MODE_NTSC; // SCPH-39001 default region.
     }

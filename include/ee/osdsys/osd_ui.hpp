@@ -8,6 +8,7 @@
 
 #include <ee/osdsys/disc_boot.hpp>
 #include <ee/osdsys/memory_card_browser.hpp>
+#include <ee/osdsys/string_view.hpp>
 #include <ee/osdsys/system_info.hpp>
 
 class Cdvd;
@@ -58,6 +59,9 @@ private:
     void DrawSaveDetails() const;
     void DrawSettings() const;
     void DrawSystemInfo(const Font& font, float opacity) const;
+    u32 ChoiceCount() const;
+    // Text for one choice; Auto is built in buffer.
+    StringView ChoiceName(u32 index, char* buffer, usize capacity) const;
     void BootProgram();
     void DrawMemoryCardTransition() const;
     void DrawConnections(const Font& font) const;
@@ -82,7 +86,8 @@ private:
     u32 m_no_disc_frames{};
     u32 m_setting{};
     float m_settings_position{};
-    bool m_choice{};
+    u32 m_choice{};
+    float m_choice_position{};
     bool m_overlay_closing{};
     u32 m_overlay_frame{};
     u32 m_notice_frames{};

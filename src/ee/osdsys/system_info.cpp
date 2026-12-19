@@ -77,6 +77,7 @@ SystemInfo ParseRomVersion(const volatile u8* data, s32 size)
                              static_cast<char>(text[2]), static_cast<char>(text[3]), '\0' };
     CopyText(info.m_version, sizeof(info.m_version), version);
 
+    info.m_region_code = static_cast<char>(text[4]);
     const char* region = RegionName(text[4]);
 
     if (region != nullptr)
