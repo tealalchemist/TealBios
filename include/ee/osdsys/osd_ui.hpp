@@ -10,6 +10,7 @@
 #include <ee/osdsys/memory_card_browser.hpp>
 
 class Cdvd;
+struct Font;
 class Gamepad;
 class IntroAudio;
 
@@ -54,6 +55,7 @@ private:
     void DrawSettings() const;
     void BootProgram();
     void DrawMemoryCardTransition() const;
+    void DrawConnections(const Font& font) const;
 
     bool m_save_size_pending{};
     bool m_delete_selected{};

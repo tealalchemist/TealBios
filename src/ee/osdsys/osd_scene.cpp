@@ -4,6 +4,7 @@
 #include <ee/osdsys/osd_scene.hpp>
 
 #include <ee/osdsys/renderer.hpp>
+#include <ee/shared/gif.h>
 
 struct CubeFace
 {
@@ -372,4 +373,153 @@ Font UploadOsdFont(float pulse_phase, float glow_opacity)
     };
 
     return g_renderer->UploadFont(glyph, glow_intensity);
+}
+
+// Sprites in display pixels. OSD rows are two pixels tall.
+static void DrawPixelRect(const gs_display_config& display, u16 x0, u16 y0,
+                          u16 x1, u16 y1, Color color, bool alpha_blend)
+{
+    qword packet[GS_SPRITE_PACKET_QWORDS] ALIGN(16);
+    SpritePacket(packet,
+                 display.draw_x + GS_FIXED(x0),
+                 OsdDrawY(display, GS_FIXED(y0) / osd_vertical_scale),
+                 display.draw_x + GS_FIXED(x1),
+                 OsdDrawY(display, GS_FIXED(y1) / osd_vertical_scale),
+                 color, alpha_blend);
+    gif_path3_submit(packet, GS_SPRITE_PACKET_QWORDS);
+}
+
+// The corners step in by two pixels, then one.
+static void DrawRoundedSquare(const gs_display_config& display, u16 x, u16 y,
+                              u16 size, Color color)
+{
+    DrawPixelRect(display, x + 2, y, x + size - 2, y + size, color, true);
+    DrawPixelRect(display, x + 1, y + 1, x + 2, y + size - 1, color, true);
+    DrawPixelRect(display, x + size - 2, y + 1, x + size - 1, y + size - 1, color, true);
+    DrawPixelRect(display, x, y + 2, x + 1, y + size - 2, color, true);
+    DrawPixelRect(display, x + size - 1, y + 2, x + size, y + size - 2, color, true);
+}
+
+// One sprite per corner row; a pixel is inside when its centre is within the radius.
+static void DrawRoundedGlow(const gs_display_config& display, u16 x, u16 y,
+                            u16 size, u16 radius, Color color)
+{
+    for (u16 row = 0; row < radius; row++)
+    {
+        const s32 dy = 2 * (radius - row) - 1;
+        u16 inset = 0;
+
+        while (inset < radius)
+        {
+            const s32 dx = 2 * (radius - inset) - 1;
+
+            if (dx * dx + dy * dy <= 4 * radius * radius)
+            {
+                break;
+            }
+
+            inset++;
+        }
+
+        DrawPixelRect(display, x + inset, y + row, x + size - inset, y + row + 1, color, true);
+        DrawPixelRect(display, x + inset, y + size - row - 1, x + size - inset, y + size - row, color, true);
+    }
+
+    DrawPixelRect(display, x, y + radius, x + size, y + size - radius, color, true);
+}
+
+static void DrawRoundedOutline(const gs_display_config& display, u16 x, u16 y,
+                               u16 size, Color color)
+{
+    DrawPixelRect(display, x + 2, y, x + size - 2, y + 1, color, true);
+    DrawPixelRect(display, x + 2, y + size - 1, x + size - 2, y + size, color, true);
+    DrawPixelRect(display, x, y + 2, x + 1, y + size - 2, color, true);
+    DrawPixelRect(display, x + size - 1, y + 2, x + size, y + size - 2, color, true);
+    DrawPixelRect(display, x + 1, y + 1, x + 2, y + 2, color, true);
+    DrawPixelRect(display, x + size - 2, y + 1, x + size - 1, y + 2, color, true);
+    DrawPixelRect(display, x + 1, y + size - 2, x + 2, y + size - 1, color, true);
+    DrawPixelRect(display, x + size - 2, y + size - 2, x + size - 1, y + size - 1, color, true);
+}
+
+static void DrawPortSquare(const gs_display_config& display, u16 x, u16 y,
+                           bool present)
+{
+    constexpr u16 size = 10;
+
+    if (!present)
+    {
+        constexpr Color empty =
+        {
+            .m_red = 0x78,
+            .m_green = 0x96,
+            .m_blue = 0xa0,
+            .m_alpha = 0x3c,
+        };
+
+        DrawRoundedOutline(display, x, y, size, empty);
+        return;
+    }
+
+    SetAdditiveBlending();
+
+    for (u16 spread = 4; spread > 0; spread--)
+    {
+        const Color glow =
+        {
+            .m_red = 0,
+            .m_green = 0xe8,
+            .m_blue = 0xe8,
+            .m_alpha = static_cast<u8>(0x06 * (5 - spread)),
+        };
+
+        DrawRoundedGlow(display, x - spread, y - spread, size + spread * 2, 3 + spread, glow);
+    }
+
+    SetAlphaBlending();
+
+    constexpr Color fill =
+    {
+        .m_red = 0,
+        .m_green = 0xe8,
+        .m_blue = 0xe8,
+        .m_alpha = 0x7a,
+    };
+
+    DrawRoundedSquare(display, x, y, size, fill);
+}
+
+void DrawConnectionIndicator(const gs_display_config& display, const Font& font,
+                             const bool pads[2], const bool cards[2])
+{
+    constexpr Color icon =
+    {
+        .m_red = 0x60,
+        .m_green = 0x70,
+        .m_blue = 0x70,
+        .m_alpha = 0x60,
+    };
+
+    constexpr Color label =
+    {
+        .m_red = 0x50,
+        .m_green = 0x60,
+        .m_blue = 0x60,
+        .m_alpha = 0x50,
+    };
+
+    // Glyph rows are two pixels tall and sit on texel row 24 of their cell.
+    const u16 left = display.width - 112;
+    const u16 squares = left + 28;
+    constexpr u16 spacing = 15;
+
+    FontDrawText(&display, &font, "1", 1, squares + 2, 7, label, 50);
+    FontDrawText(&display, &font, "2", 1, squares + spacing + 2, 7, label, 50);
+    FontDrawText(&display, &font, "\uF003", 3, left, 2, icon);
+    FontDrawText(&display, &font, "\uF004", 3, left + 4, 11, icon);
+
+    for (u32 port = 0; port < 2; port++)
+    {
+        DrawPortSquare(display, squares + port * spacing, 41, pads[port]);
+        DrawPortSquare(display, squares + port * spacing, 58, cards[port]);
+    }
 }

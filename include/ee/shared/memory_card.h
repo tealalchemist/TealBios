@@ -57,6 +57,7 @@ enum ee_memory_card_async_command
     EE_MEMORY_CARD_ASYNC_OPEN = 1,
     EE_MEMORY_CARD_ASYNC_READ = 2,
     EE_MEMORY_CARD_ASYNC_CLOSE = 3,
+    EE_MEMORY_CARD_ASYNC_GET_INFO = 4,
 };
 
 typedef struct ee_memory_card_async_operation
@@ -67,6 +68,8 @@ typedef struct ee_memory_card_async_operation
     u8 *end_parameter;
     void *destination;
     s32 result;
+    // Set when a GET_INFO operation completes.
+    s32 card_type;
     bool active;
 } ee_memory_card_async_operation;
 
@@ -118,6 +121,10 @@ bool ee_memory_card_close_async(
     ee_sif_command_context *command, ee_sif_rpc_client *client,
     u8 *request_buffer, u8 *result_buffer, s32 descriptor,
     ee_memory_card_async_operation *operation, u32 attempts);
+bool ee_memory_card_get_info_async(
+    ee_sif_command_context *command, ee_sif_rpc_client *client,
+    u8 *request_buffer, u8 *result_buffer, u8 *end_parameter,
+    s32 port, s32 slot, ee_memory_card_async_operation *operation, u32 attempts);
 enum ee_memory_card_async_status ee_memory_card_poll(
     ee_sif_command_context *command,
     ee_memory_card_async_operation *operation,

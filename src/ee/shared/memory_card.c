@@ -155,6 +155,20 @@ static void build_close_request(u8 *request_buffer, u8 *result_buffer, s32 descr
     *(s32 *)request_buffer = descriptor;
 }
 
+static void build_get_info_request(u8 *request_buffer, u8 *result_buffer, u8 *end_parameter,
+                                   s32 port, s32 slot)
+{
+    memset(request_buffer, 0, EE_MEMORY_CARD_REQUEST_SIZE);
+    memset(result_buffer, 0, EE_MEMORY_CARD_RESULT_SIZE);
+    memset(end_parameter, 0, EE_MEMORY_CARD_END_PARAMETER_SIZE);
+    u32 *request = (u32 *)request_buffer;
+    request[1] = (u32)port;
+    request[2] = (u32)slot;
+    request[3] = 1;
+    request[4] = 1;
+    request[7] = (u32)(uptr)end_parameter;
+}
+
 bool ee_memory_card_get_info(ee_sif_command_context *command,
                              ee_sif_rpc_client *client,
                              u8 *request_buffer, u8 *result_buffer,
@@ -187,15 +201,7 @@ bool ee_memory_card_get_info(ee_sif_command_context *command,
         return false;
     }
 
-    memset(request_buffer, 0, EE_MEMORY_CARD_REQUEST_SIZE);
-    memset(result_buffer, 0, EE_MEMORY_CARD_RESULT_SIZE);
-    memset(end_parameter, 0, EE_MEMORY_CARD_END_PARAMETER_SIZE);
-    u32 *request = (u32 *)request_buffer;
-    request[1] = (u32)port;
-    request[2] = (u32)slot;
-    request[3] = 1;
-    request[4] = 1;
-    request[7] = (u32)(uptr)end_parameter;
+    build_get_info_request(request_buffer, result_buffer, end_parameter, port, slot);
 
     bool succeeded = ee_sif_rpc_call(
         command, client, MCSERV_COMMAND_GET_INFO, request_buffer, EE_MEMORY_CARD_REQUEST_SIZE, result_buffer, 4,
@@ -526,6 +532,49 @@ bool ee_memory_card_close_async(
     return true;
 }
 
+bool ee_memory_card_get_info_async(
+    ee_sif_command_context *command, ee_sif_rpc_client *client,
+    u8 *request_buffer, u8 *result_buffer, u8 *end_parameter,
+    s32 port, s32 slot, ee_memory_card_async_operation *operation, u32 attempts)
+{
+    if (command == nullptr || client == nullptr || request_buffer == nullptr)
+    {
+        return false;
+    }
+
+    if (result_buffer == nullptr || end_parameter == nullptr || operation == nullptr || operation->active)
+    {
+        return false;
+    }
+
+    if (((uptr)request_buffer & 15) != 0 || ((uptr)result_buffer & 15) != 0)
+    {
+        return false;
+    }
+
+    if (((uptr)end_parameter & 63) != 0 || ((uptr)operation & 15) != 0)
+    {
+        return false;
+    }
+
+    build_get_info_request(request_buffer, result_buffer, end_parameter, port, slot);
+    memset(operation, 0, sizeof(*operation));
+    operation->command = EE_MEMORY_CARD_ASYNC_GET_INFO;
+    operation->result_buffer = result_buffer;
+    operation->end_parameter = end_parameter;
+    bool succeeded = ee_sif_rpc_call_begin(
+        command, client, MCSERV_COMMAND_GET_INFO, request_buffer, EE_MEMORY_CARD_REQUEST_SIZE, result_buffer, 4,
+        &operation->rpc, attempts);
+
+    if (!succeeded)
+    {
+        return false;
+    }
+
+    operation->active = true;
+    return true;
+}
+
 enum ee_memory_card_async_status ee_memory_card_poll(
     ee_sif_command_context *command,
     ee_memory_card_async_operation *operation,
@@ -557,6 +606,11 @@ enum ee_memory_card_async_status ee_memory_card_poll(
             operation->active = false;
             return EE_MEMORY_CARD_ASYNC_ERROR;
         }
+    }
+
+    if (operation->command == EE_MEMORY_CARD_ASYNC_GET_INFO)
+    {
+        operation->card_type = ((const volatile s32 *)ee_uncached(operation->end_parameter))[0];
     }
 
     operation->result = uncached_result(operation->result_buffer)[0];

@@ -20,6 +20,8 @@ void DrawOsdCube(const gs_display_config& display, float yaw, float pitch,
 void DrawOsdBackdrop(const gs_display_config& display, float yaw, float pitch,
                      float bob, float icon_transition = 0.0f);
 Font UploadOsdFont(float pulse_phase, float glow_opacity = 1.0f);
+void DrawConnectionIndicator(const gs_display_config& display, const Font& font,
+                             const bool pads[2], const bool cards[2]);
 void DrawCenteredText(const gs_display_config& display, const Font& font,
                       StringView text, u16 center_x, u16 y, Color color);
 void DrawMenuEntry(const gs_display_config& display, const Font& font,

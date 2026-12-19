@@ -22,6 +22,8 @@ enum
     OSD_SETTING_MASK = OSD_SETTING_AUTO_BOOT | OSD_SETTING_DEFAULTS,
     OSD_SETTINGS_OK = 1u << 31,
     OSD_PAD_CONNECTED = 1u << 16,
+    // A controller is in port 2. OSDSYS only shows it; port 1 drives the menu.
+    OSD_PAD2_CONNECTED = 1u << 17,
     OSD_DISC_READY = 1,
 };
 

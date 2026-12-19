@@ -33,6 +33,8 @@ public:
     bool WasPressed(Button button) const;
     bool WasReleased(Button button) const;
     u8 GetPressure(Button button) const;
+    // Whether a controller is in port 0 or 1.
+    bool IsConnected(u32 port) const;
 
 private:
     StatusFeed m_feed;
@@ -40,6 +42,7 @@ private:
     u16 m_buttons{};
     u16 m_previous_buttons{};
     bool m_connected{};
+    bool m_port2_connected{};
     bool m_module_loaded{};
 };
 

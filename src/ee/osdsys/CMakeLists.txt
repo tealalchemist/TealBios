@@ -11,7 +11,9 @@ tealbios_add_font_atlas(osd_font "${OSDSYS_FONT_CONFIG}" "${OSDSYS_FONT_FILE}"
     EXTERNAL_PIXELS INCLUDE_PREFIX ee/osdsys SPRITES
     "${TEALBIOS_SOURCE_ROOT}/res/fonts/controller/square.png"
     "${TEALBIOS_SOURCE_ROOT}/res/fonts/controller/circle.png"
-    "${TEALBIOS_SOURCE_ROOT}/res/fonts/controller/cross.png")
+    "${TEALBIOS_SOURCE_ROOT}/res/fonts/controller/cross.png"
+    "${TEALBIOS_SOURCE_ROOT}/res/fonts/controller/pad.png"
+    "${TEALBIOS_SOURCE_ROOT}/res/fonts/controller/card.png")
 
 # Both OSDSYS executables share the startup code, flags and linker script.
 function(tealbios_add_osdsys target output_name)

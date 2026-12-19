@@ -39,6 +39,7 @@ void Gamepad::Update()
     if (m_feed.Read(buttons, m_axes))
     {
         m_connected = (buttons & OSD_PAD_CONNECTED) != 0;
+        m_port2_connected = (buttons & OSD_PAD2_CONNECTED) != 0;
         m_buttons = static_cast<u16>(buttons);
     }
 }
@@ -107,6 +108,16 @@ bool Gamepad::WasPressed(Button button) const
 bool Gamepad::WasReleased(Button button) const
 {
     return !IsDown(button) && (m_previous_buttons & ButtonMask(button)) != 0;
+}
+
+bool Gamepad::IsConnected(u32 port) const
+{
+    if (port == 0)
+    {
+        return m_connected;
+    }
+
+    return port == 1 && m_port2_connected;
 }
 
 u8 Gamepad::GetPressure(Button button) const

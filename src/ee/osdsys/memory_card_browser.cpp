@@ -21,6 +21,13 @@ alignas(64) static u8 memory_card_directory_entries[
 alignas(64) static u8 memory_card_icon_entry[
     EE_MEMORY_CARD_DIRECTORY_ENTRY_SIZE];
 alignas(64) static u8 memory_card_icon_system[1024];
+// Presence checks keep their own buffers, so they never touch a request the
+// browser has in flight.
+alignas(64) static u8 presence_request_buffer[EE_MEMORY_CARD_REQUEST_SIZE];
+alignas(64) static u8 presence_result_buffer[EE_MEMORY_CARD_RESULT_SIZE];
+alignas(64) static u8 presence_end_parameter[EE_MEMORY_CARD_END_PARAMETER_SIZE];
+// Frames between checks. Ports alternate, so each is checked every two intervals.
+constexpr u32 presence_interval_frames = 30;
 
 static float ReadFloat(const volatile u8 *data)
 {
@@ -451,6 +458,12 @@ void MemoryCardBrowser::UpdateIconLoader()
 {
     if (m_loader.m_state == MemoryCardIconLoadState::Idle)
     {
+        // The presence check shares the RPC client; start once it is done.
+        if (m_presence.m_operation.active)
+        {
+            return;
+        }
+
         if (m_loader.m_requested_save != nullptr && m_loader.m_requested_save->m_model == nullptr)
         {
             if (!BeginIconLoad(*m_loader.m_requested_save))
@@ -598,6 +611,7 @@ bool MemoryCardBrowser::Initialize(ee_sif_rpc_client& loadfile, u8* loadfile_buf
     if (memory_card_initialized)
     {
         log_debug("memory card RPC initialized");
+        m_initialized = true;
         Scan();
         return true;
     }
@@ -640,6 +654,8 @@ void MemoryCardBrowser::Scan()
 
     if (succeeded)
     {
+        m_presence.m_present[0] = card_type == EE_MEMORY_CARD_TYPE_PS2;
+
         if (card_type == EE_MEMORY_CARD_TYPE_PS2)
         {
             log_debug("PS2 card detected");
@@ -1018,6 +1034,7 @@ void MemoryCardBrowser::Update()
     }
 
     UpdateIconLoader();
+    UpdatePresence();
 
     if (m_open && m_icon_selection != m_selection)
     {
@@ -1211,5 +1228,58 @@ bool MemoryCardBrowser::IsOpen() const
 
 bool MemoryCardBrowser::IsLoading() const
 {
-    return m_loader.m_state != MemoryCardIconLoadState::Idle;
+    return m_loader.m_state != MemoryCardIconLoadState::Idle || m_presence.m_operation.active;
+}
+
+bool MemoryCardBrowser::IsCardPresent(u32 port) const
+{
+    return port < 2 && m_presence.m_present[port];
+}
+
+void MemoryCardBrowser::UpdatePresence()
+{
+    if (!m_initialized)
+    {
+        return;
+    }
+
+    if (m_presence.m_operation.active)
+    {
+        s32 result;
+        const ee_memory_card_async_status status = ee_memory_card_poll(&m_sif, &m_presence.m_operation, &result);
+
+        if (status == EE_MEMORY_CARD_ASYNC_PENDING)
+        {
+            return;
+        }
+
+        if (status == EE_MEMORY_CARD_ASYNC_COMPLETE)
+        {
+            m_presence.m_present[m_presence.m_port] = m_presence.m_operation.card_type == EE_MEMORY_CARD_TYPE_PS2;
+        }
+
+        m_presence.m_port ^= 1;
+        m_presence.m_delay = presence_interval_frames;
+        return;
+    }
+
+    if (m_presence.m_delay != 0)
+    {
+        --m_presence.m_delay;
+        return;
+    }
+
+    if (m_loader.m_state != MemoryCardIconLoadState::Idle)
+    {
+        return;
+    }
+
+    const bool started = ee_memory_card_get_info_async(
+        &m_sif, &m_client, presence_request_buffer, presence_result_buffer, presence_end_parameter,
+        static_cast<s32>(m_presence.m_port), 0, &m_presence.m_operation, 1000000);
+
+    if (!started)
+    {
+        m_presence.m_delay = presence_interval_frames;
+    }
 }

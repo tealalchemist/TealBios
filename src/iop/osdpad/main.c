@@ -2,8 +2,9 @@
 // SPDX-License-Identifier: MIT-0
 
 // OSDPAD is part of the TealBios menu, not the original BIOS. It polls the
-// controller through SIO2MAN, switching it to analog mode, and reports its
-// state to OSDSYS through the OSD status service. Games use PADMAN instead.
+// port 1 controller through SIO2MAN, switching it to analog mode, checks
+// whether a controller is in port 2, and reports both to OSDSYS through the
+// OSD status service. Games use PADMAN instead.
 
 #include <common/compiler.h>
 #include <ipc/osd_status.h>
@@ -23,20 +24,20 @@ struct iop_module_identity _irx_id =
 static bool analog_mode;
 static bool was_connected;
 
-static bool exchange(u8 *input, u8 *output, u32 size, bool configuring)
+static bool exchange_port(u32 port, u8 *input, u8 *output, u32 size, bool configuring)
 {
     struct iop_sio2_transfer transfer;
     memset(&transfer, 0, sizeof(transfer));
 
-    transfer.port_control0[IOP_SIO2_PORT_PAD] = iop_sio2_port_control0(0xff, 0xc0, 5, 5);
-    transfer.port_control1[IOP_SIO2_PORT_PAD] = iop_sio2_port_control1(2, 10);
+    transfer.port_control0[port] = iop_sio2_port_control0(0xff, 0xc0, 5, 5);
+    transfer.port_control1[port] = iop_sio2_port_control1(2, 10);
 
     if (configuring)
     {
-        transfer.port_control1[IOP_SIO2_PORT_PAD] = iop_sio2_port_control1(2, 20);
+        transfer.port_control1[port] = iop_sio2_port_control1(2, 20);
     }
 
-    transfer.commands[0] = iop_sio2_command(IOP_SIO2_PORT_PAD, size, size, IOP_SIO2_COMMAND_BIT6);
+    transfer.commands[0] = iop_sio2_command(port, size, size, IOP_SIO2_COMMAND_BIT6);
     transfer.input_size = size;
     transfer.output_size = size;
     transfer.input = input;
@@ -45,6 +46,19 @@ static bool exchange(u8 *input, u8 *output, u32 size, bool configuring)
     iop_sio2_pad_transfer_initialize();
     iop_sio2_transfer(&transfer);
     return (transfer.status_6c & IOP_SIO2_STATUS_PAD_ERROR) == 0 && output[2] == IOP_SIO2_ACKNOWLEDGE;
+}
+
+static bool exchange(u8 *input, u8 *output, u32 size, bool configuring)
+{
+    return exchange_port(IOP_SIO2_PORT_PAD, input, output, size, configuring);
+}
+
+// Only presence matters for port 2, so a short digital read is enough.
+static bool port2_connected()
+{
+    u8 input[PAD_ANALOG_TRANSFER_SIZE] ALIGN(16) = {PAD_ADDRESS, PAD_READ};
+    u8 output[PAD_ANALOG_TRANSFER_SIZE] ALIGN(16);
+    return exchange_port(IOP_SIO2_PORT_PAD + 1, input, output, PAD_DIGITAL_TRANSFER_SIZE, false);
 }
 
 static bool enable_analog(u8 *output)
@@ -100,6 +114,12 @@ static bool sample_pad(u32 *first, u32 *second)
     }
 
     was_connected = connected;
+
+    if (port2_connected())
+    {
+        *first |= OSD_PAD2_CONNECTED;
+    }
+
     return true;
 }
 

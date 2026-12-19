@@ -82,6 +82,8 @@ public:
     bool HasSaves() const;
     bool IsOpen() const;
     bool IsLoading() const;
+    // Whether a PS2 memory card is in port 0 or 1, refreshed about once a second.
+    bool IsCardPresent(u32 port) const;
     void Draw(float yaw, float pitch, float pulse_phase) const;
     void DrawScene(float yaw, float pitch, float pulse_phase, float icon_visibility) const;
     void ReadSelectedSize();
@@ -109,7 +111,16 @@ private:
         s32 m_bytes_read;
     };
 
+    struct PresenceCheck
+    {
+        ee_memory_card_async_operation m_operation ALIGN(64);
+        u32 m_port;
+        u32 m_delay;
+        bool m_present[2];
+    };
+
     void Scan();
+    void UpdatePresence();
     bool BeginIconLoad(MemoryCardSave& save);
     bool FinishIconLoad();
     void ResetIconLoader();
@@ -120,6 +131,8 @@ private:
     ee_sif_rpc_client m_client{};
     DynamicArray<MemoryCardSave> m_saves;
     MemoryCardIconLoader m_loader{};
+    PresenceCheck m_presence{};
+    bool m_initialized{};
     u32 m_selection{};
     u32 m_icon_selection{};
     u32 m_icon_load_delay{};

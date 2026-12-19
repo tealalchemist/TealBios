@@ -750,6 +750,13 @@ void OsdUi::DrawMemoryCardTransition() const
     }
 }
 
+void OsdUi::DrawConnections(const Font& font) const
+{
+    const bool pads[2] = { m_gamepad.IsConnected(0), m_gamepad.IsConnected(1) };
+    const bool cards[2] = { m_memory_cards.IsCardPresent(0), m_memory_cards.IsCardPresent(1) };
+    DrawConnectionIndicator(g_renderer->Display(), font, pads, cards);
+}
+
 void OsdUi::DrawSaveDetails() const
 {
     const auto& display = g_renderer->Display();
@@ -902,9 +909,11 @@ void OsdUi::Draw() const
     case OsdScreen::OpeningMemoryCards:
     case OsdScreen::ClosingMemoryCards:
         DrawMemoryCardTransition();
+        DrawConnections(UploadOsdFont(m_pulse_phase));
         return;
     case OsdScreen::MemoryCards:
         m_memory_cards.Draw(m_yaw, m_pitch, m_pulse_phase);
+        DrawConnections(UploadOsdFont(m_pulse_phase));
         return;
     case OsdScreen::SaveDetails:
     case OsdScreen::ConfirmSaveDelete:
@@ -928,6 +937,7 @@ void OsdUi::Draw() const
     if (m_screen == OsdScreen::MainMenu)
     {
         DrawMenu(display, font, m_selection, m_menu_position, m_cdvd.GetMediaState());
+        DrawConnections(font);
     }
     else
     {

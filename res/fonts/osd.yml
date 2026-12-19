@@ -15,3 +15,5 @@ sprite_glyphs:
   "\uF000": controller/square.png
   "\uF001": controller/circle.png
   "\uF002": controller/cross.png
+  "\uF003": controller/pad.png
+  "\uF004": controller/card.png
