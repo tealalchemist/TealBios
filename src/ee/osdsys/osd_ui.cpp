@@ -12,7 +12,7 @@
 #include <ee/osdsys/intro_audio.hpp>
 #include <ee/osdsys/build_revision.h>
 #include <ee/osdsys/draw.hpp>
-#include <ee/osdsys/game_language.hpp>
+#include <ee/osdsys/game_config.hpp>
 #include <ee/osdsys/osd_scene.hpp>
 #include <ee/osdsys/renderer.hpp>
 
@@ -37,11 +37,14 @@ static constexpr u32 setting_flags[] =
 };
 static constexpr u32 setting_count = ARRAY_SIZE(setting_flags);
 static_assert(setting_count == ARRAY_SIZE(setting_names));
-// Game Language and System Info follow the toggles in the settings ring.
+// The game settings and System Info follow the toggles in the settings ring.
 static constexpr u32 game_language_entry = setting_count;
-static constexpr u32 system_info_entry = setting_count + 1;
+static constexpr u32 game_aspect_entry = setting_count + 1;
+static constexpr u32 system_info_entry = setting_count + 2;
 static constexpr StringView game_language_name{"Game Language"};
+static constexpr StringView game_aspect_name{"Game Aspect Ratio"};
 static constexpr StringView system_info_name{"System Info"};
+static constexpr StringView aspect_names[] = { "Standard (4:3)", "Widescreen (16:9)" };
 
 static StringView SettingName(u32 index)
 {
@@ -55,12 +58,22 @@ static StringView SettingName(u32 index)
         return game_language_name;
     }
 
+    if (index == game_aspect_entry)
+    {
+        return game_aspect_name;
+    }
+
     return system_info_name;
 }
 
 static u8 LanguageSetting(u32 options)
 {
     return static_cast<u8>((options & OSD_SETTING_LANGUAGE_MASK) >> OSD_SETTING_LANGUAGE_SHIFT);
+}
+
+static u8 AspectSetting(u32 options)
+{
+    return static_cast<u8>((options & OSD_SETTING_ASPECT_MASK) >> OSD_SETTING_ASPECT_SHIFT);
 }
 
 OsdUi::OsdUi(Gamepad& gamepad, Cdvd& cdvd, MemoryCardBrowser& memory_cards,
@@ -468,6 +481,10 @@ void OsdUi::UpdateSettings(bool navigate_up, bool navigate_down)
                     const u8 language = LanguageSetting(m_options);
                     m_choice = language < OSD_LANGUAGE_COUNT ? language + 1u : 0u;
                 }
+                else if (m_setting == game_aspect_entry)
+                {
+                    m_choice = AspectSetting(m_options) == OSD_ASPECT_WIDESCREEN;
+                }
                 else
                 {
                     m_choice = (m_options & setting_flags[m_setting]) != 0;
@@ -530,6 +547,12 @@ void OsdUi::UpdateSettings(bool navigate_up, bool navigate_down)
             const u32 language = m_choice == 0 ? OSD_LANGUAGE_AUTO : m_choice - 1;
             options = (m_options & ~OSD_SETTING_LANGUAGE_MASK)
                     | (language << OSD_SETTING_LANGUAGE_SHIFT);
+        }
+        else if (m_setting == game_aspect_entry)
+        {
+            const u32 aspect = m_choice == 0 ? OSD_ASPECT_STANDARD : OSD_ASPECT_WIDESCREEN;
+            options = (m_options & ~OSD_SETTING_ASPECT_MASK)
+                    | (aspect << OSD_SETTING_ASPECT_SHIFT);
         }
         else
         {
@@ -1038,6 +1061,11 @@ u32 OsdUi::ChoiceCount() const
 
 StringView OsdUi::ChoiceName(u32 index, char* buffer, usize capacity) const
 {
+    if (m_setting == game_aspect_entry)
+    {
+        return aspect_names[index];
+    }
+
     if (m_setting != game_language_entry)
     {
         return index == 0 ? StringView{"Off"} : StringView{"On"};
@@ -1230,8 +1258,9 @@ void OsdUi::BootProgram()
 
     if (pad_stopped && disc_stopped)
     {
-        ApplyGameLanguage(ResolveGameLanguage(LanguageSetting(m_options),
-                                              m_system_info.m_region_code));
+        ApplyGameConfig(ResolveGameLanguage(LanguageSetting(m_options),
+                                            m_system_info.m_region_code),
+                        AspectSetting(m_options));
         m_disc_boot.Execute();
     }
     else

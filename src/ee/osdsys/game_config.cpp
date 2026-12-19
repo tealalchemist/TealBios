@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Teal Alchemist
 // SPDX-License-Identifier: MIT-0
 
-#include <ee/osdsys/game_language.hpp>
+#include <ee/osdsys/game_config.hpp>
 
 #include <common/log.h>
 #include <ipc/osd_status.h>
@@ -10,6 +10,8 @@
 // System configuration word fields, from the documented OSD config layout.
 enum : u32
 {
+    OSD_CONFIG_SCREEN_SHIFT = 1,
+    OSD_CONFIG_SCREEN_MASK = 3u << OSD_CONFIG_SCREEN_SHIFT,
     OSD_CONFIG_NON_JAPANESE = 1u << 4,
     OSD_CONFIG_VERSION_SHIFT = 13,
     OSD_CONFIG_VERSION_MASK = 7u << OSD_CONFIG_VERSION_SHIFT,
@@ -45,10 +47,12 @@ GameLanguage ResolveGameLanguage(u8 setting, char region_code)
     return GameLanguage::English;
 }
 
-void ApplyGameLanguage(GameLanguage language)
+void ApplyGameConfig(GameLanguage language, u8 aspect)
 {
     u32 config = ee_kernel_get_osd_config();
-    config &= ~(OSD_CONFIG_NON_JAPANESE | OSD_CONFIG_VERSION_MASK | OSD_CONFIG_LANGUAGE_MASK);
+    config &= ~(OSD_CONFIG_SCREEN_MASK | OSD_CONFIG_NON_JAPANESE | OSD_CONFIG_VERSION_MASK
+                | OSD_CONFIG_LANGUAGE_MASK);
+    config |= (static_cast<u32>(aspect) << OSD_CONFIG_SCREEN_SHIFT) & OSD_CONFIG_SCREEN_MASK;
     config |= OSD_CONFIG_VERSION << OSD_CONFIG_VERSION_SHIFT;
     config |= static_cast<u32>(language) << OSD_CONFIG_LANGUAGE_SHIFT;
 
@@ -58,5 +62,6 @@ void ApplyGameLanguage(GameLanguage language)
     }
 
     ee_kernel_set_osd_config(config);
-    log_info("Game language %s, OSD config %08x", GameLanguageName(language).Data(), config);
+    log_info("Game language %s, screen type %u, OSD config %08x",
+             GameLanguageName(language).Data(), static_cast<u32>(aspect), config);
 }

@@ -23,5 +23,6 @@ StringView GameLanguageName(GameLanguage language);
 // Turns the saved setting, a language code or auto, into the code games see.
 // Auto picks Japanese for Japanese ROMs and English otherwise.
 GameLanguage ResolveGameLanguage(u8 setting, char region_code);
-// Stores the language in the system configuration read by GetOsdConfigParam.
-void ApplyGameLanguage(GameLanguage language);
+// Stores the language and screen type (OSD_ASPECT_*) in the system
+// configuration read by GetOsdConfigParam.
+void ApplyGameConfig(GameLanguage language, u8 aspect);

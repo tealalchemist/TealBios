@@ -17,20 +17,22 @@ enum
 };
 
 // TealBios settings block: 'TBOS' tag, version, setting flags, game language,
-// zero padding, and a checksum in the last byte.
+// game aspect ratio, zero padding, and a checksum in the last byte.
 enum
 {
     SETTINGS_VERSION = 4,
     SETTINGS_FLAGS = 5,
     SETTINGS_LANGUAGE = 6,
-    SETTINGS_PADDING = 7,
+    SETTINGS_ASPECT = 7,
+    SETTINGS_PADDING = 8,
 
     // Each version added settings; older blocks get the new ones turned on.
     SETTINGS_VERSION_STARTUP = 1,
     SETTINGS_VERSION_MENU_EFFECTS = 2,
     SETTINGS_VERSION_AMBIENT_SOUND = 3,
     SETTINGS_VERSION_GAME_LANGUAGE = 4,
-    SETTINGS_VERSION_CURRENT = SETTINGS_VERSION_GAME_LANGUAGE,
+    SETTINGS_VERSION_GAME_ASPECT = 5,
+    SETTINGS_VERSION_CURRENT = SETTINGS_VERSION_GAME_ASPECT,
 };
 
 static const char settings_tag[4] = {'T', 'B', 'O', 'S'};
@@ -102,6 +104,11 @@ static bool is_language(u32 language)
     return language < OSD_LANGUAGE_COUNT || language == OSD_LANGUAGE_AUTO;
 }
 
+static bool is_aspect(u32 aspect)
+{
+    return aspect == OSD_ASPECT_STANDARD || aspect == OSD_ASPECT_WIDESCREEN;
+}
+
 static bool has_settings(const u8* block)
 {
     const u32 startup_flags = OSD_SETTING_AUTO_BOOT | OSD_SETTING_PLAY_INTRO;
@@ -120,6 +127,7 @@ static bool has_settings(const u8* block)
     return has_settings_tag(block) && version >= SETTINGS_VERSION_STARTUP && version <= SETTINGS_VERSION_CURRENT
         && (block[SETTINGS_FLAGS] & ~allowed) == 0
         && (version < SETTINGS_VERSION_GAME_LANGUAGE || is_language(block[SETTINGS_LANGUAGE]))
+        && (version < SETTINGS_VERSION_GAME_ASPECT || is_aspect(block[SETTINGS_ASPECT]))
         && checksum(block) == block[CONFIG_BLOCK_SIZE - 1];
 }
 
@@ -128,12 +136,18 @@ static u32 settings_language(u32 settings)
     return (settings & OSD_SETTING_LANGUAGE_MASK) >> OSD_SETTING_LANGUAGE_SHIFT;
 }
 
+static u32 settings_aspect(u32 settings)
+{
+    return (settings & OSD_SETTING_ASPECT_MASK) >> OSD_SETTING_ASPECT_SHIFT;
+}
+
 // A current-version block that already holds exactly these settings.
 static bool holds_settings(const u8* block, u32 settings)
 {
     return has_settings(block) && block[SETTINGS_VERSION] == SETTINGS_VERSION_CURRENT
         && block[SETTINGS_FLAGS] == (settings & OSD_SETTING_FLAG_MASK)
-        && block[SETTINGS_LANGUAGE] == settings_language(settings);
+        && block[SETTINGS_LANGUAGE] == settings_language(settings)
+        && block[SETTINGS_ASPECT] == settings_aspect(settings);
 }
 
 u32 osd_disc_settings_rpc(int function, u32 input)
@@ -163,6 +177,11 @@ u32 osd_disc_settings_rpc(int function, u32 input)
 
             options |= language << OSD_SETTING_LANGUAGE_SHIFT;
 
+            if (block[SETTINGS_VERSION] >= SETTINGS_VERSION_GAME_ASPECT)
+            {
+                options |= (u32)block[SETTINGS_ASPECT] << OSD_SETTING_ASPECT_SHIFT;
+            }
+
             if (block[SETTINGS_VERSION] == SETTINGS_VERSION_STARTUP)
             {
                 options |= OSD_SETTING_MENU_EFFECTS | OSD_SETTING_AMBIENT_SOUND;
@@ -186,7 +205,8 @@ u32 osd_disc_settings_rpc(int function, u32 input)
     const bool block_writable = is_blank(block) || has_settings(block);
 
     if (function != OSD_DISC_WRITE_SETTINGS || (input & ~OSD_SETTING_MASK) != 0
-        || !is_language(settings_language(input)) || !block_writable)
+        || !is_language(settings_language(input)) || !is_aspect(settings_aspect(input))
+        || !block_writable)
     {
         return 0;
     }
@@ -201,6 +221,7 @@ u32 osd_disc_settings_rpc(int function, u32 input)
     block[SETTINGS_VERSION] = SETTINGS_VERSION_CURRENT;
     block[SETTINGS_FLAGS] = input & OSD_SETTING_FLAG_MASK;
     block[SETTINGS_LANGUAGE] = settings_language(input);
+    block[SETTINGS_ASPECT] = settings_aspect(input);
 
     for (u32 index = SETTINGS_PADDING; index < CONFIG_BLOCK_SIZE - 1; ++index)
     {
