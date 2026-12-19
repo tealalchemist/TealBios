@@ -54,12 +54,26 @@ tealbios_add_osdsys(osdsys_elf OSDSYS
     renderer.cpp
     strings.cpp
     status_feed.cpp
+    system_info.cpp
     texture.cpp
     thread.cpp
     vram_layout.cpp
     "${osd_font_FONT_SOURCE}")
 add_dependencies(osdsys_elf osd_font_font)
 target_include_directories(osdsys_elf PRIVATE "${osd_font_FONT_INCLUDE_DIR}")
+
+# System Info shows the git revision, so check it on every build.
+set(OSDSYS_REVISION_DIR "${CMAKE_CURRENT_BINARY_DIR}/revision")
+set(OSDSYS_REVISION_HEADER "${OSDSYS_REVISION_DIR}/ee/osdsys/build_revision.h")
+add_custom_target(osd_build_revision ALL
+    COMMAND "${CMAKE_COMMAND}" "-DSOURCE_DIR=${TEALBIOS_SOURCE_ROOT}"
+        "-DOUTPUT=${OSDSYS_REVISION_HEADER}"
+        -P "${TEALBIOS_SOURCE_ROOT}/cmake/BuildRevision.cmake"
+    BYPRODUCTS "${OSDSYS_REVISION_HEADER}"
+    COMMENT "Checking OSDSYS build revision"
+    VERBATIM)
+add_dependencies(osdsys_elf osd_build_revision)
+target_include_directories(osdsys_elf PRIVATE "${OSDSYS_REVISION_DIR}")
 
 # Headless OSDSYS boots the disc with no user interface, for emulator
 # development and automated tests. See README.md.

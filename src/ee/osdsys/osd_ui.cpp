@@ -10,6 +10,7 @@
 #include <ee/osdsys/cdvd.hpp>
 #include <ee/osdsys/gamepad.hpp>
 #include <ee/osdsys/intro_audio.hpp>
+#include <ee/osdsys/build_revision.h>
 #include <ee/osdsys/draw.hpp>
 #include <ee/osdsys/osd_scene.hpp>
 #include <ee/osdsys/renderer.hpp>
@@ -35,10 +36,14 @@ static constexpr u32 setting_flags[] =
 };
 static constexpr u32 setting_count = ARRAY_SIZE(setting_flags);
 static_assert(setting_count == ARRAY_SIZE(setting_names));
+// System Info follows the toggles in the settings ring.
+static constexpr u32 system_info_entry = setting_count;
+static constexpr StringView system_info_name{"System Info"};
 
 OsdUi::OsdUi(Gamepad& gamepad, Cdvd& cdvd, MemoryCardBrowser& memory_cards,
              IntroAudio& intro_audio, ee_sif_command_context& sif, ee_sif_rpc_client& fileio,
-             ee_sif_rpc_client& loadfile, u8* loadfile_buffer, u32 options)
+             ee_sif_rpc_client& loadfile, u8* loadfile_buffer, u32 options,
+             const SystemInfo& system_info)
     : m_gamepad{ gamepad }
     , m_cdvd{ cdvd }
     , m_memory_cards{ memory_cards }
@@ -47,6 +52,7 @@ OsdUi::OsdUi(Gamepad& gamepad, Cdvd& cdvd, MemoryCardBrowser& memory_cards,
     , m_loadfile{ loadfile }
     , m_loadfile_buffer{ loadfile_buffer }
     , m_disc_boot{ sif, fileio }
+    , m_system_info{ system_info }
     , m_options{ options }
     , m_auto_boot_pending{ (options & OSD_SETTING_AUTO_BOOT) != 0 }
 {
@@ -125,6 +131,7 @@ void OsdUi::Update()
         break;
     case OsdScreen::Settings:
     case OsdScreen::SettingChoice:
+    case OsdScreen::SystemInfo:
         UpdateSettings(navigate_up, navigate_down);
         break;
     case OsdScreen::ReadingDisc:
@@ -414,7 +421,7 @@ void OsdUi::UpdateSettings(bool navigate_up, bool navigate_down)
             m_yaw_velocity -= 0.10f;
         }
 
-        if (navigate_down && m_setting + 1 < setting_count)
+        if (navigate_down && m_setting < system_info_entry)
         {
             ++m_setting;
             m_move_sound = true;
@@ -424,12 +431,26 @@ void OsdUi::UpdateSettings(bool navigate_up, bool navigate_down)
         if (m_gamepad.WasPressed(Button::Cross))
         {
             Confirm();
-            m_choice = (m_options & setting_flags[m_setting]) != 0;
             m_overlay_closing = false;
             m_overlay_frame = 0;
-            m_screen = OsdScreen::SettingChoice;
+
+            if (m_setting == system_info_entry)
+            {
+                m_screen = OsdScreen::SystemInfo;
+            }
+            else
+            {
+                m_choice = (m_options & setting_flags[m_setting]) != 0;
+                m_screen = OsdScreen::SettingChoice;
+            }
         }
 
+        return;
+    }
+
+    if (m_screen == OsdScreen::SystemInfo)
+    {
+        UpdateSystemInfo();
         return;
     }
 
@@ -493,6 +514,30 @@ void OsdUi::UpdateSettings(bool navigate_up, bool navigate_down)
     }
 }
 
+void OsdUi::UpdateSystemInfo()
+{
+    if (m_overlay_closing)
+    {
+        if (m_overlay_frame == 0 || --m_overlay_frame == 0)
+        {
+            m_screen = OsdScreen::Settings;
+        }
+
+        return;
+    }
+
+    if (m_overlay_frame < overlay_frames)
+    {
+        ++m_overlay_frame;
+    }
+
+    if (m_gamepad.WasPressed(Button::Circle))
+    {
+        Back();
+        m_overlay_closing = true;
+    }
+}
+
 void OsdUi::AdvanceIntroAudio(u32 fade_frames)
 {
     m_intro_audio.Advance(m_sif, !m_memory_cards.IsLoading(), fade_frames);
@@ -536,6 +581,7 @@ void OsdUi::AfterPresent(bool menu_audio)
     case OsdScreen::ConfirmSaveDelete:
     case OsdScreen::Settings:
     case OsdScreen::SettingChoice:
+    case OsdScreen::SystemInfo:
         if (menu_audio)
         {
             m_intro_audio.UpdateAmbience(m_sif, (m_options & OSD_SETTING_AMBIENT_SOUND) != 0);
@@ -816,7 +862,7 @@ void OsdUi::DrawSettings() const
     const Font font = UploadOsdFont(m_pulse_phase);
     const float ring_opacity = 1.0f - opacity;
 
-    for (u32 index = 0; index < setting_count && ring_opacity > 0.0f; ++index)
+    for (u32 index = 0; index <= system_info_entry && ring_opacity > 0.0f; ++index)
     {
         const float offset = static_cast<float>(index) - m_settings_position;
         float distance = offset;
@@ -847,7 +893,14 @@ void OsdUi::DrawSettings() const
             .m_alpha = static_cast<u8>(0x60 * visibility * ring_opacity),
         };
 
-        DrawMenuEntry(display, font, setting_names[index], x, y,
+        StringView name = system_info_name;
+
+        if (index < setting_count)
+        {
+            name = setting_names[index];
+        }
+
+        DrawMenuEntry(display, font, name, x, y,
                       index == m_setting, selected, normal, selected.m_alpha);
     }
 
@@ -881,6 +934,12 @@ void OsdUi::DrawSettings() const
 
     DrawSprite(display, 0, 0, display.width, display.height, dim, true);
 
+    if (m_screen == OsdScreen::SystemInfo)
+    {
+        DrawSystemInfo(font, opacity);
+        return;
+    }
+
     const Color header =
     {
         .m_red = 0xff,
@@ -900,6 +959,68 @@ void OsdUi::DrawSettings() const
     DrawCenteredText(display, font, setting_names[m_setting], 320, 164, header);
     DrawMenuEntry(display, font, "Off", 320, 210, !m_choice, header, normal, header.m_alpha);
     DrawMenuEntry(display, font, "On", 320, 248, m_choice, header, normal, header.m_alpha);
+}
+
+void OsdUi::DrawSystemInfo(const Font& font, float opacity) const
+{
+    const auto& display = g_renderer->Display();
+
+    const Color header =
+    {
+        .m_red = 0xff,
+        .m_green = 0xff,
+        .m_blue = 0xff,
+        .m_alpha = static_cast<u8>(0x80 * opacity),
+    };
+
+    const Color normal =
+    {
+        .m_red = 0xa0,
+        .m_green = 0xa0,
+        .m_blue = 0xa0,
+        .m_alpha = static_cast<u8>(0x78 * opacity),
+    };
+
+    constexpr u16 label_x = 168;
+    constexpr u16 value_x = 304;
+    constexpr u16 first_row = 150;
+    constexpr u16 row_spacing = 28;
+
+    const StringView rows[][2] =
+    {
+        { "Version", StringView{ m_system_info.m_version } },
+        { "Region", StringView{ m_system_info.m_region } },
+        { "Type", StringView{ m_system_info.m_type } },
+        { "Build Date", StringView{ m_system_info.m_date } },
+        { "Revision", TEALBIOS_BUILD_REVISION },
+        { "Video", "640x480 progressive" },
+    };
+
+    DrawCenteredText(display, font, "System Info", display.width / 2, 96, header);
+
+    for (u32 index = 0; index < ARRAY_SIZE(rows); ++index)
+    {
+        const u16 y = first_row + index * row_spacing;
+        FontDrawText(&display, &font, rows[index][0].Data(), rows[index][0].Size(), label_x, y,
+                     normal);
+        FontDrawText(&display, &font, rows[index][1].Data(), rows[index][1].Size(), value_x, y,
+                     header);
+    }
+
+    constexpr StringView licences[] =
+    {
+        "TealBios is released under MIT-0.",
+        "Zen Maru Gothic font: SIL Open Font License 1.1",
+    };
+
+    for (u32 index = 0; index < ARRAY_SIZE(licences); ++index)
+    {
+        FontDrawText(&display, &font, licences[index].Data(), licences[index].Size(), label_x,
+                     340 + index * 28, normal);
+    }
+
+    constexpr StringView hint{"\uF001 Back"};
+    FontDrawText(&display, &font, hint.Data(), hint.Size(), label_x, 408, normal);
 }
 
 void OsdUi::Draw() const
@@ -926,7 +1047,8 @@ void OsdUi::Draw() const
     const auto& display = g_renderer->Display();
     DrawOsdBackdrop(display, m_yaw, m_pitch, OsdBobOffset(m_pulse_phase));
 
-    if (m_screen == OsdScreen::Settings || m_screen == OsdScreen::SettingChoice)
+    if (m_screen == OsdScreen::Settings || m_screen == OsdScreen::SettingChoice
+        || m_screen == OsdScreen::SystemInfo)
     {
         DrawSettings();
         return;

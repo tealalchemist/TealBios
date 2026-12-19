@@ -20,6 +20,7 @@
 #include <ee/osdsys/memory_resource.hpp>
 #include <ee/osdsys/osd_ui.hpp>
 #include <ee/osdsys/renderer.hpp>
+#include <ee/osdsys/system_info.hpp>
 #include <ee/osdsys/utility.hpp>
 
 constexpr usize osdsys_memory_size = 512 * 1024;
@@ -151,6 +152,10 @@ extern "C" void osdsys_main()
 
     g_renderer->LoadFont(font_asset);
     log_debug("font atlas loaded");
+    alignas(64) static u8 romver_data[64];
+    const s32 romver_bytes = ReadStartupAsset("rom0:ROMVER", romver_data, sizeof(romver_data));
+    const SystemInfo system_info = ParseRomVersion(
+        static_cast<const volatile u8*>(ee_uncached(romver_data)), romver_bytes);
     memory_cards.Initialize(loadfile_client, loadfile_buffer);
     PolymorphicAllocator<Gamepad> gamepad_allocator{ memory_resource };
     g_gamepad = ConstructAt(gamepad_allocator.Allocate(1));
@@ -161,7 +166,7 @@ extern "C" void osdsys_main()
     const bool play_intro = (options & OSD_SETTING_PLAY_INTRO) != 0;
     IntroAudio intro_audio;
     OsdUi ui{ *g_gamepad, cdvd, memory_cards, intro_audio, sif_command_context,
-              fileio_client, loadfile_client, loadfile_buffer, options };
+              fileio_client, loadfile_client, loadfile_buffer, options, system_info };
     alignas(64) static u8 intro_data[intro_capacity];
     s32 intro_size = 0;
 

@@ -8,6 +8,7 @@
 
 #include <ee/osdsys/disc_boot.hpp>
 #include <ee/osdsys/memory_card_browser.hpp>
+#include <ee/osdsys/system_info.hpp>
 
 class Cdvd;
 struct Font;
@@ -24,6 +25,7 @@ enum class OsdScreen : u8
     ConfirmSaveDelete,
     Settings,
     SettingChoice,
+    SystemInfo,
     ReadingDisc,
     LoadingProgram,
     InvalidConfiguration,
@@ -35,7 +37,8 @@ class OsdUi
 public:
     OsdUi(Gamepad& gamepad, Cdvd& cdvd, MemoryCardBrowser& memory_cards,
           IntroAudio& intro_audio, ee_sif_command_context& sif, ee_sif_rpc_client& fileio,
-          ee_sif_rpc_client& loadfile, u8* loadfile_buffer, u32 options);
+          ee_sif_rpc_client& loadfile, u8* loadfile_buffer, u32 options,
+          const SystemInfo& system_info);
     void Update();
     void AdvanceIntroAudio(u32 fade_frames = 0);
     void AfterPresent(bool menu_audio = true);
@@ -51,8 +54,10 @@ private:
     void UpdateSaveDetails();
     void UpdateSaveDelete(bool navigate_up, bool navigate_down);
     void UpdateSettings(bool navigate_up, bool navigate_down);
+    void UpdateSystemInfo();
     void DrawSaveDetails() const;
     void DrawSettings() const;
+    void DrawSystemInfo(const Font& font, float opacity) const;
     void BootProgram();
     void DrawMemoryCardTransition() const;
     void DrawConnections(const Font& font) const;
@@ -68,6 +73,7 @@ private:
     ee_sif_rpc_client& m_loadfile;
     u8* m_loadfile_buffer;
     DiscBoot m_disc_boot;
+    SystemInfo m_system_info;
     OsdScreen m_screen{ OsdScreen::MainMenu };
     u32 m_selection{ 1 };
     u32 m_options;
