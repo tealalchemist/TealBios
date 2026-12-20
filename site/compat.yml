@@ -722,7 +722,7 @@ games:
     region: PAL
     status: Boot
     version: "00.29"
-    notes: "Hangs on the loading screen."
+    notes: "Hangs on the loading screen with both TealBios and the stock BIOS."
 
   - game: "Spider-Man 2"
     region: US
