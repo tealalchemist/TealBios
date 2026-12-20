@@ -7,7 +7,6 @@
 #include <ee/hw/addresses.h>
 #include <ee/shared/memory.h>
 
-static constexpr u32 rpc_attempts = 1000000;
 static constexpr u32 bind_retries = 3;
 
 bool StatusFeed::Bind(ee_sif_command_context& sif, u32 service)
@@ -54,13 +53,13 @@ bool StatusFeed::SetDestination(ee_sif_command_context& sif, u32 address)
     return Call(sif, OSD_STATUS_SET_DESTINATION, address, reply) && reply == 1;
 }
 
-bool StatusFeed::Call(ee_sif_command_context& sif, s32 function, u32 request, u32& result)
+bool StatusFeed::Call(ee_sif_command_context& sif, s32 function, u32 request, u32& result, u32 attempts)
 {
-    return Call(sif, function, &request, sizeof(request), result);
+    return Call(sif, function, &request, sizeof(request), result, attempts);
 }
 
 bool StatusFeed::Call(ee_sif_command_context& sif, s32 function, const void* request, u32 size,
-                      u32& result)
+                      u32& result, u32 attempts)
 {
     const bool whole_words = ALIGN_DOWN(size, sizeof(u32)) == size;
     if (size == 0 || size > sizeof(m_request) || !whole_words)
@@ -70,7 +69,7 @@ bool StatusFeed::Call(ee_sif_command_context& sif, s32 function, const void* req
 
     memcpy(m_request, request, size);
     const bool called = ee_sif_rpc_call(&sif, &m_client, function, m_request, size, m_reply,
-                                        sizeof(u32), rpc_attempts);
+                                        sizeof(u32), attempts);
 
     if (!called)
     {

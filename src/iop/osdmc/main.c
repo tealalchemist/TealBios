@@ -12,6 +12,7 @@
 #include <ipc/memory_card.h>
 #include <ipc/osd_memory_card.h>
 #include <ipc/osd_status.h>
+#include <iop/intrman/intrman.h>
 #include <iop/irx/module.h>
 #include <iop/mcman/mcman.h>
 #include <iop/sysclib/sysclib.h>
@@ -198,6 +199,11 @@ static void read_save_size(u32 port, const char *name)
 
     for (int mode = DIRECTORY_FIRST;; mode = DIRECTORY_NEXT)
     {
+        if (stopping)
+        {
+            return;
+        }
+
         const int count = iop_mc_get_directory((int)port, 0, path, mode, 1, &entry);
 
         if (count < 0)
@@ -249,6 +255,11 @@ static bool scan(const osd_card_scan_request *request, u32 *result)
     // listing position.
     for (int mode = DIRECTORY_FIRST; count < capacity; mode = DIRECTORY_NEXT)
     {
+        if (stopping)
+        {
+            return false;
+        }
+
         const int listed = iop_mc_get_directory((int)request->port, 0, "/*", mode, 1, &root_entries[count]);
 
         if (listed < 0)
@@ -266,6 +277,11 @@ static bool scan(const osd_card_scan_request *request, u32 *result)
 
     for (u32 index = 0; index < count; ++index)
     {
+        if (stopping)
+        {
+            return false;
+        }
+
         const card_entry *root = &root_entries[index];
         char name[sizeof(root->name) + 1];
         memcpy(name, root->name, sizeof(root->name));
@@ -319,6 +335,12 @@ static bool read_file(const osd_card_read_request *request, u32 *result)
 
     while (total < request->capacity)
     {
+        if (stopping)
+        {
+            succeeded = false;
+            break;
+        }
+
         u32 amount = request->capacity - total;
 
         if (amount > READ_CHUNK)
@@ -406,10 +428,21 @@ static void worker_thread(MAYBE_UNUSED void *argument)
 
     for (;;)
     {
-        if (job_pending)
+        // Publish ownership before the RPC thread can cancel a queued job.
+        int interrupt_state;
+        iop_cpu_suspend_interrupts(&interrupt_state);
+        const bool have_job = job_pending && !stopping;
+
+        if (have_job)
         {
             job_running = true;
             job_pending = false;
+        }
+
+        iop_cpu_resume_interrupts(interrupt_state);
+
+        if (have_job)
+        {
             run_job();
             job_running = false;
             continue;

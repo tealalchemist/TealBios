@@ -1581,7 +1581,8 @@ void OsdUi::BootProgram()
     }
     else
     {
-        log_error("Unable to stop OSD status DMA before boot");
+        log_error("Unable to stop OSD status DMA before boot (pad=%d disc=%d cards=%d)",
+                  (int)pad_stopped, (int)disc_stopped, (int)cards_stopped);
     }
 
     m_gamepad.Initialize(m_sif, m_loadfile, m_loadfile_buffer);

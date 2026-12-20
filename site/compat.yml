@@ -356,21 +356,18 @@ games:
 
   - game: "Jak 2"
     region: US
-    status: Boot
-    version: "00.29"
-    notes: "Crashes after booting."
+    status: In-Game
+    version: "00.38"
 
   - game: "Jak 3"
     region: US
-    status: Boot
-    version: "00.29"
-    notes: "Crashes after booting."
+    status: In-Game
+    version: "00.38"
 
   - game: "Jak X"
     region: US
-    status: Boot
-    version: "00.29"
-    notes: "Crashes after booting."
+    status: In-Game
+    version: "00.38"
 
   - game: "JoJo"
     region: JP

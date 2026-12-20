@@ -241,15 +241,23 @@ kernel_thread_exit:
 
 .globl kernel_call_interrupt
 kernel_call_interrupt:
+    // Jak X's INTC handler returns with $fp pointing at its own code.
+    // SCPH-39001's dispatcher does not depend on $fp across that call.
+    // Preserve the kernel's nonvolatile registers across foreign callbacks;
+    // the interrupted thread's registers are restored by the IRQ epilogue.
     // Callbacks may use SQ/LQ on their stack frame.
     or $t1, $t0, $zero
     or $t0, $sp, $zero
-    addiu $sp, $sp, -64
+    addiu $sp, $sp, -208
     srl $sp, $sp, 4
     sll $sp, $sp, 4
     sd $t0, 16($sp)
     sq $ra, 32($sp)
     sq $gp, 48($sp)
+    .irp reg,0,1,2,3,4,5,6,7
+    sq $s\reg, 64 + \reg * 16($sp)
+    .endr
+    sq $fp, 192($sp)
     or $t9, $a0, $zero
     or $a0, $a1, $zero
     or $gp, $a2, $zero
@@ -262,6 +270,10 @@ kernel_call_interrupt:
     jalr $t9
     sll $zero, $zero, 0
 .Lcallback_restore:
+    .irp reg,0,1,2,3,4,5,6,7
+    lq $s\reg, 64 + \reg * 16($sp)
+    .endr
+    lq $fp, 192($sp)
     lq $gp, 48($sp)
     lq $ra, 32($sp)
     ld $sp, 16($sp)

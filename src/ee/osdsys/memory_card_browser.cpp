@@ -494,15 +494,21 @@ bool MemoryCardBrowser::Stop()
         return true;
     }
 
+    // PCSX2 first-launch failures occurred while OSDMC still had a card
+    // scan in progress. Stop can wait up to three seconds on the IOP,
+    // whereas an ordinary status RPC is expected to return immediately.
+    constexpr u32 stop_attempts = 64000000;
     u32 stopped = 0;
 
-    if (!m_feed.Call(m_sif, OSD_CARD_STOP, 1u, stopped))
+    if (!m_feed.Call(m_sif, OSD_CARD_STOP, 1u, stopped, stop_attempts))
     {
+        log_error("OSDMC stop RPC timed out");
         return false;
     }
 
     if (stopped != 1)
     {
+        log_error("OSDMC worker did not stop");
         return false;
     }
 

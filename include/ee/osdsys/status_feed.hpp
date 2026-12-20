@@ -13,12 +13,15 @@ public:
     bool Start(ee_sif_command_context& sif, u32 service);
     bool Stop(ee_sif_command_context& sif);
     bool Read(u32& first, u32& second) const;
-    bool Call(ee_sif_command_context& sif, s32 function, u32 request, u32& result);
+    bool Call(ee_sif_command_context& sif, s32 function, u32 request, u32& result,
+              u32 attempts = rpc_attempts);
     // Sends size bytes of request words, at most 128.
     bool Call(ee_sif_command_context& sif, s32 function, const void* request, u32 size,
-              u32& result);
+              u32& result, u32 attempts = rpc_attempts);
 
 private:
+    static constexpr u32 rpc_attempts = 1000000;
+
     bool SetDestination(ee_sif_command_context& sif, u32 address);
 
     ee_sif_rpc_client m_client{};
