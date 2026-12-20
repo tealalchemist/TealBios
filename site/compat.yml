@@ -578,9 +578,8 @@ games:
 
   - game: "Rayman 3"
     region: US
-    status: Boot
-    version: "00.29"
-    notes: "Hangs after language selection."
+    status: In-Game
+    version: "00.37"
 
   - game: "Red Faction"
     region: US

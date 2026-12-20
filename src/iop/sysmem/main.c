@@ -39,6 +39,7 @@ struct iop_module_identity _irx_id =
 };
 
 static struct sysmem_state state;
+extern u8 __iop_module_end[];
 
 int _start(u32 memory_size)
 {
@@ -53,9 +54,10 @@ int _start(u32 memory_size)
         capped_size = memory_size;
     }
 
-    u32 reserved_end = ALIGN_UP((u32)(uptr)(&state + 1), 256);
+    u32 map_address = ALIGN_UP((u32)(uptr)__iop_module_end, 4);
+    u32 reserved_end = ALIGN_UP(map_address + sysmem_allocator_storage_size(capped_size), 256);
     int first_free = sysmem_allocator_initialize(&state.allocator,
-                                                 capped_size, reserved_end);
+                                                 capped_size, reserved_end, (u32 *)(uptr)map_address);
 
     if (first_free < 0)
     {

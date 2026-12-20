@@ -8,11 +8,12 @@
 int main()
 {
     struct sysmem_allocator allocator;
+    u32 page_map[512];
     u32 first;
     u32 last;
     u32 fixed;
 
-    if (sysmem_allocator_initialize(&allocator, 0x200000, 0x1800) != 0x1800)
+    if (sysmem_allocator_initialize(&allocator, 0x200000, 0x1800, page_map) != 0x1800)
     {
         return 1;
     }
@@ -20,6 +21,7 @@ int main()
     first = sysmem_allocator_allocate(&allocator, IOP_ALLOCATE_LOW, 1, 0);
     last = sysmem_allocator_allocate(&allocator, IOP_ALLOCATE_HIGH, 0x180, 0);
     fixed = sysmem_allocator_allocate(&allocator, IOP_ALLOCATE_AT_ADDRESS, 0x300, 0x10000);
+
     if (first != 0x1800 || last != 0x1ffe00 || fixed != 0x10000)
     {
         return 2;
@@ -68,6 +70,36 @@ int main()
     if (sysmem_allocator_allocate(&allocator, 3, 0x100, 0) != 0)
     {
         return 8;
+    }
+
+    // Rayman 3 requests a streaming buffer after hundreds of small allocations.
+
+    for (u32 i = 0; i < 512; ++i)
+    {
+        if (sysmem_allocator_allocate(&allocator, IOP_ALLOCATE_LOW, 1, 0) != 0x1800 + i * 256)
+        {
+            return 9;
+        }
+    }
+
+    u32 stream = sysmem_allocator_allocate(&allocator, IOP_ALLOCATE_LOW, 0x28010, 0);
+
+    if (stream != 0x21800 || sysmem_allocator_free(&allocator, stream) != 0)
+    {
+        return 10;
+    }
+
+    for (u32 i = 0; i < 512; ++i)
+    {
+        if (sysmem_allocator_free(&allocator, 0x1800 + i * 256) != 0)
+        {
+            return 11;
+        }
+    }
+
+    if (allocator.block_count != 2 || sysmem_allocator_max_free(&allocator) != 0x200000 - 0x1800)
+    {
+        return 12;
     }
 
     puts("SYSMEM allocator: first/last/fixed/free/query validated");
