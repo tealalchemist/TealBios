@@ -295,13 +295,14 @@ void OsdUi::UpdateMainMenu(bool navigate_up, bool navigate_down)
         const bool pressed = m_gamepad.IsDown(Button::Circle) || m_gamepad.WasPressed(Button::Cross);
         const bool timed_out = m_startup_frames >= startup_timeout_frames;
         const bool unbootable = m_no_disc_frames >= no_disc_frames_limit
-            || m_cdvd.GetMediaState() == EE_CDVD_MEDIA_UNSUPPORTED;
+            || m_cdvd.GetMediaState() == EE_CDVD_MEDIA_UNSUPPORTED
+            || m_disc_check == DiscCheck::Invalid;
 
         if (navigated || pressed || timed_out || unbootable)
         {
             m_auto_boot_pending = false;
         }
-        else if (m_cdvd.IsReady())
+        else if (DiscBootable())
         {
             m_auto_boot_pending = false;
             m_selection = 0;
@@ -310,7 +311,7 @@ void OsdUi::UpdateMainMenu(bool navigate_up, bool navigate_down)
         }
     }
 
-    if (navigate_up && m_selection > 0 && (m_selection != 1 || m_cdvd.IsReady()))
+    if (navigate_up && m_selection > 0)
     {
         --m_selection;
         m_move_sound = true;
@@ -332,8 +333,9 @@ void OsdUi::UpdateMainMenu(bool navigate_up, bool navigate_down)
     switch (m_selection)
     {
     case 0:
-        if (!m_cdvd.IsReady())
+        if (!DiscBootable())
         {
+            Back();
             break;
         }
 
@@ -769,7 +771,12 @@ void OsdUi::AfterPresent(bool menu_audio)
             break;
         }
 
-        if (!m_memory_cards.IsLoading())
+        if (m_disc_check == DiscCheck::Bootable)
+        {
+            m_screen = OsdScreen::LoadingProgram;
+            log_info("BOOT2 path: %s", m_disc_boot.BootPath());
+        }
+        else if (!m_memory_cards.IsLoading())
         {
             if (m_disc_boot.ReadBootPath())
             {
@@ -802,11 +809,7 @@ void OsdUi::AfterPresent(bool menu_audio)
         }
 
         m_cdvd.Update(m_sif, !m_memory_cards.IsLoading());
-
-        if (!m_cdvd.IsReady() && m_selection == 0)
-        {
-            m_selection = 1;
-        }
+        CheckDisc();
 
         break;
     case OsdScreen::InvalidConfiguration:
@@ -850,31 +853,14 @@ void OsdUi::AfterPresent(bool menu_audio)
 
 static void DrawMenu(const gs_display_config& display, const Font& font,
               u32 selection, float menu_position,
-              ee_cdvd_media_state media_state, float opacity = 1.0f)
+              const DiscEntry& disc, float opacity = 1.0f)
 {
-    constexpr StringView no_disc{"No Disc"};
-    constexpr StringView reading{"Reading..."};
-    constexpr StringView boot_disc{"Boot Disc"};
     constexpr StringView memory_cards{"Memory Cards"};
     constexpr StringView settings{"Settings"};
-    StringView disc_entry;
-
-    switch (media_state)
-    {
-    case EE_CDVD_MEDIA_READY:
-        disc_entry = boot_disc;
-        break;
-    case EE_CDVD_MEDIA_DETECTING:
-        disc_entry = reading;
-        break;
-    default:
-        disc_entry = no_disc;
-        break;
-    }
 
     const StringView entries[] =
     {
-        disc_entry,
+        disc.m_label,
         memory_cards,
         settings,
     };
@@ -930,8 +916,7 @@ static void DrawMenu(const gs_display_config& display, const Font& font,
             .m_alpha = static_cast<u8>(0x40 * visibility * opacity),
         };
 
-        const bool enabled = index != 0
-                          || media_state == EE_CDVD_MEDIA_READY;
+        const bool enabled = index != 0 || disc.m_enabled;
         Color entry_color;
 
         if (enabled)
@@ -943,9 +928,32 @@ static void DrawMenu(const gs_display_config& display, const Font& font,
             entry_color = disabled;
         }
 
-        DrawRingEntry(display, font, entries[index], x, y,
-                      enabled && index == selection,
-                      selected, entry_color);
+        // A disc that cannot boot can still be selected to read why.
+        const Color unavailable =
+        {
+            .m_red = 0x90,
+            .m_green = 0x90,
+            .m_blue = 0x90,
+            .m_alpha = static_cast<u8>(0x70 * opacity),
+        };
+
+        DrawRingEntry(display, font, entries[index], x, y, index == selection,
+                      enabled ? selected : unavailable, entry_color,
+                      enabled ? 0x80 : 0x30);
+    }
+
+    if (selection == 0 && !disc.m_detail.IsEmpty())
+    {
+        const Color detail =
+        {
+            .m_red = 0xa0,
+            .m_green = 0xa0,
+            .m_blue = 0xa0,
+            .m_alpha = static_cast<u8>(0x78 * opacity),
+        };
+
+        FontDrawText(&display, &font, disc.m_detail.Data(), disc.m_detail.Size(), osd_ring_left,
+                     340, detail);
     }
 
     DrawHintBar(display, font, OSD_HINT_CROSS " Select", opacity);
@@ -1007,7 +1015,7 @@ void OsdUi::DrawMemoryCardTransition() const
     {
         const Font font = UploadOsdFont(m_pulse_phase, fade.m_outer);
         DrawMenu(g_renderer->Display(), font, m_selection, m_menu_position,
-                 m_cdvd.GetMediaState(), fade.m_outer);
+                 MenuDiscEntry(), fade.m_outer);
     }
 
     if (fade.m_inner > 0.0f)
@@ -1152,7 +1160,7 @@ void OsdUi::DrawSettings() const
     if (entry.m_outer > 0.0f)
     {
         const Font menu_font = UploadOsdFont(m_pulse_phase, entry.m_outer);
-        DrawMenu(display, menu_font, m_selection, m_menu_position, m_cdvd.GetMediaState(),
+        DrawMenu(display, menu_font, m_selection, m_menu_position, MenuDiscEntry(),
                  entry.m_outer);
     }
 
@@ -1442,7 +1450,7 @@ void OsdUi::Draw() const
 
     if (m_screen == OsdScreen::MainMenu)
     {
-        DrawMenu(display, font, m_selection, m_menu_position, m_cdvd.GetMediaState());
+        DrawMenu(display, font, m_selection, m_menu_position, MenuDiscEntry());
         DrawConnections(font);
     }
     else
@@ -1459,7 +1467,112 @@ void OsdUi::DrawEntrance(float cube_opacity, float text_opacity) const
     if (text_opacity > 0.0f)
     {
         const Font font = UploadOsdFont(m_pulse_phase, text_opacity);
-        DrawMenu(display, font, m_selection, m_menu_position, m_cdvd.GetMediaState(), text_opacity);
+        DrawMenu(display, font, m_selection, m_menu_position, MenuDiscEntry(), text_opacity);
+    }
+}
+
+void OsdUi::CheckDisc()
+{
+    if (!m_cdvd.IsReady())
+    {
+        m_disc_check = DiscCheck::Unread;
+        return;
+    }
+
+    if (m_disc_check != DiscCheck::Unread || m_memory_cards.IsLoading())
+    {
+        return;
+    }
+
+    if (!m_disc_boot.ReadBootPath())
+    {
+        m_disc_check = DiscCheck::Invalid;
+        log_warning("Disc has no BOOT2 program");
+        return;
+    }
+
+    m_disc_check = DiscCheck::Bootable;
+    const char* type = m_cdvd.GetMediaType() == 0x14 ? "PS2 DVD" : "PS2 CD";
+    char id[11];
+    const char* parts[4] = { type };
+    u32 part_count = 1;
+
+    if (m_disc_boot.GameId(id))
+    {
+        parts[0] = id;
+        parts[1] = " (";
+        parts[2] = type;
+        parts[3] = ")";
+        part_count = 4;
+    }
+
+    usize size = 0;
+
+    for (u32 part = 0; part < part_count; ++part)
+    {
+        for (const char* text = parts[part]; *text != '\0'; ++text)
+        {
+            if (size + 1 < sizeof(m_disc_detail))
+            {
+                m_disc_detail[size++] = *text;
+            }
+        }
+    }
+
+    m_disc_detail[size] = '\0';
+    log_info("Disc: %s (%s)", m_disc_detail, m_disc_boot.BootPath());
+}
+
+bool OsdUi::DiscBootable() const
+{
+    return m_cdvd.IsReady() && m_disc_check == DiscCheck::Bootable;
+}
+
+DiscEntry OsdUi::MenuDiscEntry() const
+{
+    switch (m_cdvd.GetMediaState())
+    {
+    case EE_CDVD_MEDIA_READY:
+        break;
+    case EE_CDVD_MEDIA_DETECTING:
+        return { "Reading...", {}, false };
+    case EE_CDVD_MEDIA_UNSUPPORTED:
+        break;
+    default:
+        return { "No Disc", "No disc is inserted.", false };
+    }
+
+    if (m_cdvd.GetMediaState() == EE_CDVD_MEDIA_UNSUPPORTED)
+    {
+        StringView reason{"This disc type is not supported."};
+
+        switch (m_cdvd.GetMediaType())
+        {
+        case 0x10:
+        case 0x11:
+            reason = "PS1 discs are not supported.";
+            break;
+        case 0xfd:
+            reason = "Audio CDs are not supported.";
+            break;
+        case 0xfe:
+            reason = "Video DVDs are not supported.";
+            break;
+        default:
+            break;
+        }
+
+        return { "Unsupported Disc", reason, false };
+    }
+
+    switch (m_disc_check)
+    {
+    case DiscCheck::Bootable:
+        return { "Boot Disc", StringView{ m_disc_detail }, true };
+    case DiscCheck::Invalid:
+        return { "Boot Disc", "This disc has no valid boot program.", false };
+    default:
+        return { "Reading...", {}, false };
     }
 }
 

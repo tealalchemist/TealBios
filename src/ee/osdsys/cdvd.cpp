@@ -115,6 +115,11 @@ ee_cdvd_media_state Cdvd::GetMediaState() const
     return m_media_state;
 }
 
+u32 Cdvd::GetMediaType() const
+{
+    return m_media_type;
+}
+
 bool Cdvd::HasMediaStatus() const
 {
     return m_media_type != unknown_media_type;

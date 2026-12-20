@@ -18,6 +18,80 @@ const char* DiscBoot::BootPath() const
     return m_boot_path;
 }
 
+static bool IsUpper(char character)
+{
+    return character >= 'A' && character <= 'Z';
+}
+
+static bool IsDigit(char character)
+{
+    return character >= '0' && character <= '9';
+}
+
+bool DiscBoot::GameId(char (&id)[11]) const
+{
+    const char* name = m_boot_path;
+
+    for (const char* cursor = m_boot_path; *cursor != '\0'; ++cursor)
+    {
+        if (*cursor == '\\' || *cursor == '/' || *cursor == ':')
+        {
+            name = cursor + 1;
+        }
+    }
+
+    // The form is AAAA_DDD.DD, then an optional ";1".
+    for (u32 index = 0; index < 11; ++index)
+    {
+        const char character = name[index];
+        bool valid;
+
+        if (index < 4)
+        {
+            valid = IsUpper(character);
+        }
+        else if (index == 4)
+        {
+            valid = character == '_';
+        }
+        else if (index == 8)
+        {
+            valid = character == '.';
+        }
+        else
+        {
+            valid = IsDigit(character);
+        }
+
+        if (!valid)
+        {
+            return false;
+        }
+    }
+
+    if (name[11] != '\0' && name[11] != ';')
+    {
+        return false;
+    }
+
+    u32 length = 0;
+
+    for (u32 index = 0; index < 11; ++index)
+    {
+        if (index == 4)
+        {
+            id[length++] = '-';
+        }
+        else if (index != 8)
+        {
+            id[length++] = name[index];
+        }
+    }
+
+    id[length] = '\0';
+    return true;
+}
+
 void DiscBoot::Execute()
 {
     // EELOAD supplies argv[0]. A stock boot trace of Prince Caspian

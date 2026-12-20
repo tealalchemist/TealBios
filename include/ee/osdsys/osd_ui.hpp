@@ -34,6 +34,22 @@ enum class OsdScreen : u8
     LoadFailed,
 };
 
+// What the main menu shows for the disc.
+struct DiscEntry
+{
+    StringView m_label;
+    StringView m_detail;
+    bool m_enabled;
+};
+
+// Whether the inserted disc's SYSTEM.CNF names a boot program.
+enum class DiscCheck : u8
+{
+    Unread,
+    Bootable,
+    Invalid,
+};
+
 class OsdUi
 {
 public:
@@ -70,6 +86,10 @@ private:
     // The settings word with the selected choice applied.
     u32 OptionsWithChoice() const;
     void BootProgram();
+    // Reads SYSTEM.CNF once for each newly ready disc.
+    void CheckDisc();
+    bool DiscBootable() const;
+    DiscEntry MenuDiscEntry() const;
     void DrawMemoryCardTransition() const;
     void DrawConnections(const Font& font) const;
 
@@ -84,6 +104,8 @@ private:
     ee_sif_rpc_client& m_loadfile;
     u8* m_loadfile_buffer;
     DiscBoot m_disc_boot;
+    DiscCheck m_disc_check{ DiscCheck::Unread };
+    char m_disc_detail[32]{};
     SystemInfo m_system_info;
     OsdScreen m_screen{ OsdScreen::MainMenu };
     u32 m_selection{ 1 };

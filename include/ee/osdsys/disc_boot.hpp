@@ -13,6 +13,9 @@ public:
     DiscBoot(ee_sif_command_context& sif, ee_sif_rpc_client& fileio);
     bool ReadBootPath();
     const char* BootPath() const;
+    // Writes the program's game ID, such as "SLUS-20184", when its file
+    // name has that form.
+    bool GameId(char (&id)[11]) const;
 
     // Returns only if the kernel could not start the program.
     void Execute();

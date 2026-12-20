@@ -19,6 +19,8 @@ public:
     bool ReadSettings(ee_sif_command_context& sif, u32& options);
     bool WriteSettings(ee_sif_command_context& sif, u32 options);
     ee_cdvd_media_state GetMediaState() const;
+    // The drive's disc type code, or 0xffffffff before the first report.
+    u32 GetMediaType() const;
 
 private:
     void SetMedia(u32 type, ee_cdvd_media_state state);
