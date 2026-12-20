@@ -18,6 +18,25 @@
 #include <ee/osdsys/renderer.hpp>
 
 static constexpr u32 overlay_frames = 12;
+// Before a disc boots, the cube glides to the centre and brightens, lingers,
+// then the screen fades to black. Black stays on screen while OSDSYS shuts
+// down and the game loads, matching the display reset that follows.
+static constexpr u32 launch_glide_frames = 54;
+static constexpr u32 launch_fade_frames = 30;
+// OSDMC stops while the launch plays. The linger lasts at least
+// launch_linger_frames and holds until OSDMC is idle, for up to
+// launch_stop_frames more; after that the boot goes ahead and fails.
+static constexpr u32 launch_linger_frames = 36;
+static constexpr u32 launch_stop_frames = 180;
+static constexpr u32 launch_linger_limit = launch_glide_frames + launch_linger_frames + launch_stop_frames;
+// A failed launch fades up on the centred cube, its glow sinking below
+// normal. Back glides the cube home and brings the menu back.
+static constexpr u32 failure_fade_frames = 30;
+static constexpr u32 failure_glow_frames = 45;
+static constexpr u32 failure_message_delay = 15;
+static constexpr float failure_glow = 0.6f;
+static constexpr u32 return_frames = 54;
+static constexpr float launch_glow = 2.2f;
 // Frames at 60 Hz: 7 s before the startup screen boots on its own, and 0.5 s
 // of no disc before it gives up waiting.
 static constexpr u32 startup_timeout_frames = 420;
@@ -215,13 +234,37 @@ void OsdUi::Update()
         UpdateSettings(navigate_up, navigate_down);
         break;
     case OsdScreen::ReadingDisc:
+        if (m_launch_frame < launch_linger_limit)
+        {
+            ++m_launch_frame;
+        }
+
+        if (m_launch_fade_frame != 0 && m_launch_fade_frame < launch_fade_frames)
+        {
+            ++m_launch_fade_frame;
+        }
+
+        break;
     case OsdScreen::LoadingProgram:
         break;
     case OsdScreen::InvalidConfiguration:
     case OsdScreen::LoadFailed:
+        if (m_failure_frame < failure_glow_frames)
+        {
+            ++m_failure_frame;
+        }
+
         if (m_gamepad.WasPressed(Button::Circle))
         {
             Back();
+            m_return_frame = 0;
+            m_screen = OsdScreen::ReturningToMenu;
+        }
+
+        break;
+    case OsdScreen::ReturningToMenu:
+        if (++m_return_frame >= return_frames)
+        {
             m_screen = OsdScreen::MainMenu;
         }
 
@@ -306,7 +349,7 @@ void OsdUi::UpdateMainMenu(bool navigate_up, bool navigate_down)
         {
             m_auto_boot_pending = false;
             m_selection = 0;
-            m_screen = OsdScreen::ReadingDisc;
+            StartLaunch();
             return;
         }
     }
@@ -339,14 +382,8 @@ void OsdUi::UpdateMainMenu(bool navigate_up, bool navigate_down)
             break;
         }
 
-        m_boot_sound_frames = 0;
-
-        if (Confirm())
-        {
-            m_boot_sound_frames = 7;
-        }
-
-        m_screen = OsdScreen::ReadingDisc;
+        Confirm();
+        StartLaunch();
         break;
     case 1:
         Confirm();
@@ -760,7 +797,7 @@ void OsdUi::AfterPresent(bool menu_audio)
     case OsdScreen::ReadingDisc:
         m_intro_audio.UpdateAmbience(m_sif, false);
 
-        if (m_boot_sound_frames != 0 && --m_boot_sound_frames != 0)
+        if (!LaunchFinished())
         {
             break;
         }
@@ -772,7 +809,7 @@ void OsdUi::AfterPresent(bool menu_audio)
         }
         else
         {
-            m_screen = OsdScreen::InvalidConfiguration;
+            FailLaunch(OsdScreen::InvalidConfiguration);
             log_error("unable to read BOOT2 path");
         }
 
@@ -800,6 +837,7 @@ void OsdUi::AfterPresent(bool menu_audio)
         break;
     case OsdScreen::InvalidConfiguration:
     case OsdScreen::LoadFailed:
+    case OsdScreen::ReturningToMenu:
         break;
     }
 
@@ -945,51 +983,6 @@ static void DrawMenu(const gs_display_config& display, const Font& font,
     DrawHintBar(display, font, OSD_HINT_CROSS " Select", opacity);
 }
 
-static void DrawBootStatus(const gs_display_config& display, const Font& font,
-                    OsdScreen state)
-{
-    constexpr StringView reading{"Reading disc..."};
-    constexpr StringView loading{"Loading program..."};
-    constexpr StringView read_failed{"Unable to read disc"};
-    constexpr StringView invalid{"Invalid SYSTEM.CNF"};
-    constexpr StringView load_failed{"Unable to load program"};
-    StringView status;
-
-    switch (state)
-    {
-    case OsdScreen::ReadingDisc:
-        status = reading;
-        break;
-    case OsdScreen::LoadingProgram:
-        status = loading;
-        break;
-    case OsdScreen::InvalidConfiguration:
-        status = invalid;
-        break;
-    case OsdScreen::LoadFailed:
-        status = load_failed;
-        break;
-    default:
-        status = read_failed;
-        break;
-    }
-
-    const Color color =
-    {
-        .m_red = 0xff,
-        .m_green = 0xff,
-        .m_blue = 0xff,
-        .m_alpha = 0x80,
-    };
-
-    DrawCenteredText(display, font, status, 200, 220, color);
-
-    if (state == OsdScreen::InvalidConfiguration || state == OsdScreen::LoadFailed)
-    {
-        DrawHintBar(display, font, OSD_HINT_BACK, 1.0f);
-    }
-}
-
 void OsdUi::DrawMemoryCardTransition() const
 {
     const u32 frame = m_card_transition_frame;
@@ -1010,11 +1003,142 @@ void OsdUi::DrawMemoryCardTransition() const
     }
 }
 
-void OsdUi::DrawConnections(const Font& font) const
+void OsdUi::DrawConnections(const Font& font, float opacity) const
 {
     const bool pads[2] = { m_gamepad.IsConnected(0), m_gamepad.IsConnected(1) };
     const bool cards[2] = { m_memory_cards.IsCardPresent(0), m_memory_cards.IsCardPresent(1) };
-    DrawConnectionIndicator(g_renderer->Display(), font, pads, cards);
+    DrawConnectionIndicator(g_renderer->Display(), font, pads, cards, opacity);
+}
+
+// How far frame is through a step of length frames that starts at start,
+// from 0 to 1.
+static float StepProgress(u32 frame, u32 start, u32 length)
+{
+    if (frame <= start)
+    {
+        return 0.0f;
+    }
+
+    const float progress = static_cast<float>(frame - start) / static_cast<float>(length);
+
+    if (progress > 1.0f)
+    {
+        return 1.0f;
+    }
+
+    return progress;
+}
+
+static void DrawDarkness(const gs_display_config& display, float darkness)
+{
+    if (darkness <= 0.0f)
+    {
+        return;
+    }
+
+    const Color black =
+    {
+        .m_red = 0,
+        .m_green = 0,
+        .m_blue = 0,
+        .m_alpha = static_cast<u8>(0x80 * darkness),
+    };
+
+    SetAlphaBlending();
+    DrawSprite(display, 0, 0, display.width, display.height, black, true);
+}
+
+static StringView LaunchFailureMessage(OsdScreen screen)
+{
+    if (screen == OsdScreen::InvalidConfiguration)
+    {
+        return StringView{"This disc has no valid boot program."};
+    }
+
+    return StringView{"Unable to load program."};
+}
+
+// The message sits under the centred cube, with the Back hint.
+static void DrawLaunchMessage(const gs_display_config& display, const Font& font, StringView message,
+                              float opacity)
+{
+    const Color color =
+    {
+        .m_red = 0xff,
+        .m_green = 0xff,
+        .m_blue = 0xff,
+        .m_alpha = static_cast<u8>(0x80 * opacity),
+    };
+
+    DrawCenteredText(display, font, message, display.width / 2, 340, color);
+    DrawHintBar(display, font, OSD_HINT_BACK, opacity);
+}
+
+// glide runs from 0 with the cube in its menu spot to 1 at the centre.
+void OsdUi::DrawLaunchCube(float glide, float glow) const
+{
+    const float x = osd_object_x * (1.0f - glide);
+    DrawOsdBackdrop(g_renderer->Display(), m_yaw, m_pitch, OsdBobOffset(m_pulse_phase), 0.0f, x, glow);
+}
+
+void OsdUi::DrawLaunch() const
+{
+    const auto& display = g_renderer->Display();
+    const float progress = StepProgress(m_launch_frame, 0, launch_glide_frames);
+    const float glide = OsdSmoothStep(progress);
+    // The menu is gone by the time the cube is halfway across.
+    const float text_opacity = 1.0f - OsdSmoothStep(StepProgress(m_launch_frame, 0, launch_glide_frames * 2 / 5));
+    DrawLaunchCube(glide, 1.0f + (launch_glow - 1.0f) * glide);
+
+    if (text_opacity > 0.0f)
+    {
+        const Font font = UploadOsdFont(m_pulse_phase, text_opacity);
+        DrawMenu(display, font, m_selection, m_menu_position, MenuDiscEntry(), text_opacity);
+        DrawConnections(font, text_opacity);
+    }
+
+    DrawDarkness(display, OsdSmoothStep(StepProgress(m_launch_fade_frame, 0, launch_fade_frames)));
+}
+
+// The launch fades back up on the centred cube, its glow sinking.
+void OsdUi::DrawLaunchFailure() const
+{
+    const auto& display = g_renderer->Display();
+    const float dim = OsdSmoothStep(StepProgress(m_failure_frame, 0, failure_glow_frames));
+    const float darkness = 1.0f - OsdSmoothStep(StepProgress(m_failure_frame, 0, failure_fade_frames));
+    const float message = OsdSmoothStep(StepProgress(m_failure_frame, failure_message_delay, failure_fade_frames));
+    DrawLaunchCube(1.0f, launch_glow + (failure_glow - launch_glow) * dim);
+    DrawDarkness(display, darkness);
+
+    if (message > 0.0f)
+    {
+        const Font font = UploadOsdFont(m_pulse_phase, message);
+        DrawLaunchMessage(display, font, LaunchFailureMessage(m_screen), message);
+    }
+}
+
+// The launch in reverse: the message goes, the cube glides home and the menu
+// fades back in.
+void OsdUi::DrawLaunchReturn() const
+{
+    const auto& display = g_renderer->Display();
+    const float progress = OsdSmoothStep(StepProgress(m_return_frame, 0, return_frames));
+    const float message = 1.0f - OsdSmoothStep(StepProgress(m_return_frame, 0, return_frames / 4));
+    const float menu = OsdSmoothStep(StepProgress(m_return_frame, return_frames / 2, return_frames / 2));
+    DrawLaunchCube(1.0f - progress, failure_glow + (1.0f - failure_glow) * progress);
+
+    if (message > 0.0f)
+    {
+        const Font font = UploadOsdFont(m_pulse_phase, message);
+        DrawLaunchMessage(display, font, LaunchFailureMessage(m_failed_screen), message);
+    }
+
+    if (menu > 0.0f)
+    {
+        const Font font = UploadOsdFont(m_pulse_phase, menu);
+        DrawMenu(display, font, m_selection, m_menu_position, MenuDiscEntry(), menu);
+        DrawConnections(font, menu);
+    }
 }
 
 void OsdUi::DrawSaveDetails() const
@@ -1417,6 +1541,17 @@ void OsdUi::Draw() const
     case OsdScreen::ConfirmSaveDelete:
         DrawSaveDetails();
         return;
+    case OsdScreen::ReadingDisc:
+    case OsdScreen::LoadingProgram:
+        DrawLaunch();
+        return;
+    case OsdScreen::InvalidConfiguration:
+    case OsdScreen::LoadFailed:
+        DrawLaunchFailure();
+        return;
+    case OsdScreen::ReturningToMenu:
+        DrawLaunchReturn();
+        return;
     default:
         break;
     }
@@ -1432,16 +1567,8 @@ void OsdUi::Draw() const
     }
 
     const Font font = UploadOsdFont(m_pulse_phase);
-
-    if (m_screen == OsdScreen::MainMenu)
-    {
-        DrawMenu(display, font, m_selection, m_menu_position, MenuDiscEntry());
-        DrawConnections(font);
-    }
-    else
-    {
-        DrawBootStatus(display, font, m_screen);
-    }
+    DrawMenu(display, font, m_selection, m_menu_position, MenuDiscEntry());
+    DrawConnections(font);
 }
 
 void OsdUi::DrawEntrance(float cube_opacity, float text_opacity) const
@@ -1561,12 +1688,53 @@ DiscEntry OsdUi::MenuDiscEntry() const
     }
 }
 
+void OsdUi::StartLaunch()
+{
+    m_launch_frame = 0;
+    m_launch_fade_frame = 0;
+    m_memory_cards.BeginStop();
+    m_screen = OsdScreen::ReadingDisc;
+}
+
+// Asks OSDMC to stop every frame. The linger ends, and the fade to black
+// starts, once OSDMC is idle; the launch is finished when the fade is.
+bool OsdUi::LaunchFinished()
+{
+    const bool cards_stopped = m_memory_cards.PollStop();
+
+    if (m_launch_fade_frame != 0)
+    {
+        return m_launch_fade_frame >= launch_fade_frames;
+    }
+
+    const bool lingered = m_launch_frame >= launch_glide_frames + launch_linger_frames;
+    const bool gave_up = m_launch_frame >= launch_linger_limit;
+
+    if (!lingered)
+    {
+        return false;
+    }
+
+    if (!cards_stopped && gave_up)
+    {
+        log_error("OSDMC did not stop within %u frames of the launch linger; the boot will fail",
+                  launch_stop_frames);
+    }
+
+    if (cards_stopped || gave_up)
+    {
+        m_launch_fade_frame = 1;
+    }
+
+    return false;
+}
+
 void OsdUi::BootProgram()
 {
     if (!m_intro_audio.Stop(m_sif))
     {
         log_error("Unable to stop startup audio before boot");
-        m_screen = OsdScreen::LoadFailed;
+        FailLaunch(OsdScreen::LoadFailed);
         return;
     }
 
@@ -1587,6 +1755,14 @@ void OsdUi::BootProgram()
 
     m_gamepad.Initialize(m_sif, m_loadfile, m_loadfile_buffer);
     m_cdvd.Initialize(m_sif, m_loadfile, m_loadfile_buffer);
+    FailLaunch(OsdScreen::LoadFailed);
+}
+
+// Nothing booted, so the menu stays and needs its cards back.
+void OsdUi::FailLaunch(OsdScreen screen)
+{
     m_memory_cards.Initialize(m_loadfile, m_loadfile_buffer);
-    m_screen = OsdScreen::LoadFailed;
+    m_failure_frame = 0;
+    m_failed_screen = screen;
+    m_screen = screen;
 }

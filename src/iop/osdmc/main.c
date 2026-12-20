@@ -40,8 +40,6 @@ enum
     IDLE_POLL_US = 10000,
     // Idle polls between presence checks. Ports alternate.
     PRESENCE_POLLS = 25,
-    STOP_POLL_US = 1000,
-    STOP_POLLS = 3000,
     FEED_INTERVAL_US = 16000,
     WORKER_STACK_SIZE = 4096,
     WORKER_PRIORITY = 104,
@@ -538,8 +536,9 @@ static u32 accept(int function, const u32 *words, u32 size)
     return last_ticket;
 }
 
-// Stopping ends the current request and refuses new ones; it answers 1 once
-// OSDMC is idle, or 0 if a request is still running. Resuming answers 1.
+// Stopping ends the current request and refuses new ones without waiting: it
+// answers 1 when OSDMC is idle, or OSD_CARD_STOP_BUSY while the worker
+// finishes its card operation. Resuming answers 1.
 static u32 stop(bool resume)
 {
     if (resume)
@@ -551,14 +550,9 @@ static u32 stop(bool resume)
     stopping = true;
     job_pending = false;
 
-    for (u32 poll = 0; job_running && poll < STOP_POLLS; ++poll)
-    {
-        iop_delay_thread(STOP_POLL_US);
-    }
-
     if (job_running)
     {
-        return 0;
+        return OSD_CARD_STOP_BUSY;
     }
 
     return 1;

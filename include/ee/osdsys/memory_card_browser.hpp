@@ -82,7 +82,10 @@ public:
     MemoryCardBrowser(FreeListMemoryResource& memory_resource,
                       ee_sif_command_context& sif);
     bool Initialize(ee_sif_rpc_client& loadfile, u8* loadfile_buffer);
-    // Ends OSDMC's work and its DMA before a program starts.
+    // Before a program starts: BeginStop ends OSDMC's work, PollStop asks
+    // once a frame until OSDMC is idle, then Stop ends its DMA.
+    void BeginStop();
+    bool PollStop();
     bool Stop();
     // Opens on slot 1, or slot 2 when only it holds a card.
     void Open();
@@ -148,6 +151,9 @@ private:
     // The list slides in from the side after a slot switch: -1 or 1 to 0.
     float m_slot_slide{};
     bool m_initialized{};
+    // No new card work starts while stopping. Stopped once OSDMC is idle.
+    bool m_stopping{};
+    bool m_stopped{};
     u32 m_selection{};
     u32 m_icon_selection{};
     u32 m_icon_load_delay{};

@@ -457,6 +457,8 @@ bool MemoryCardBrowser::Initialize(ee_sif_rpc_client& loadfile, u8* loadfile_buf
             return false;
         }
 
+        m_stopping = false;
+        m_stopped = false;
         return resumed == 1;
     }
 
@@ -487,28 +489,28 @@ bool MemoryCardBrowser::Initialize(ee_sif_rpc_client& loadfile, u8* loadfile_buf
     return true;
 }
 
-bool MemoryCardBrowser::Stop()
+void MemoryCardBrowser::BeginStop()
 {
-    if (!m_initialized)
+    m_stopping = true;
+}
+
+bool MemoryCardBrowser::PollStop()
+{
+    if (!m_initialized || m_stopped)
     {
         return true;
     }
 
-    // PCSX2 first-launch failures occurred while OSDMC still had a card
-    // scan in progress. Stop can wait up to three seconds on the IOP,
-    // whereas an ordinary status RPC is expected to return immediately.
-    constexpr u32 stop_attempts = 64000000;
-    u32 stopped = 0;
+    m_stopping = true;
+    u32 answer = 0;
 
-    if (!m_feed.Call(m_sif, OSD_CARD_STOP, 1u, stopped, stop_attempts))
+    if (!m_feed.Call(m_sif, OSD_CARD_STOP, 1u, answer))
     {
-        log_error("OSDMC stop RPC timed out");
         return false;
     }
 
-    if (stopped != 1)
+    if (answer != 1)
     {
-        log_error("OSDMC worker did not stop");
         return false;
     }
 
@@ -520,6 +522,23 @@ bool MemoryCardBrowser::Stop()
 
     FreeJobBuffer();
     m_job = CardJob::None;
+    m_stopped = true;
+    return true;
+}
+
+bool MemoryCardBrowser::Stop()
+{
+    if (!m_initialized)
+    {
+        return true;
+    }
+
+    if (!PollStop())
+    {
+        log_error("OSDMC did not stop");
+        return false;
+    }
+
     return m_feed.Stop(m_sif);
 }
 
@@ -585,7 +604,7 @@ void MemoryCardBrowser::ReadFeed()
 
 void MemoryCardBrowser::StartJob()
 {
-    if (!m_initialized || m_job != CardJob::None)
+    if (!m_initialized || m_stopping || m_job != CardJob::None)
     {
         return;
     }

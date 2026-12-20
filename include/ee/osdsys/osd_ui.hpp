@@ -32,6 +32,8 @@ enum class OsdScreen : u8
     LoadingProgram,
     InvalidConfiguration,
     LoadFailed,
+    // After a failed launch, the cube glides back and the menu returns.
+    ReturningToMenu,
 };
 
 // What the main menu shows for the disc.
@@ -91,7 +93,14 @@ private:
     bool DiscBootable() const;
     DiscEntry MenuDiscEntry() const;
     void DrawMemoryCardTransition() const;
-    void DrawConnections(const Font& font) const;
+    void DrawConnections(const Font& font, float opacity = 1.0f) const;
+    void DrawLaunch() const;
+    void DrawLaunchFailure() const;
+    void DrawLaunchReturn() const;
+    void DrawLaunchCube(float glide, float glow) const;
+    void StartLaunch();
+    bool LaunchFinished();
+    void FailLaunch(OsdScreen screen);
 
     bool m_delete_selected{};
     bool m_delete_unavailable{};
@@ -134,5 +143,14 @@ private:
     int m_stick_direction{};
     bool m_move_sound{};
     u32 m_confirm_frames{};
-    u32 m_boot_sound_frames{};
+    // Frames into the launch animation that plays before a disc boots.
+    u32 m_launch_frame{};
+    // Frames into the fade to black that ends the launch, from 1, or 0
+    // while the cube still lingers.
+    u32 m_launch_fade_frame{};
+    // Frames since a failed launch was shown, and into the return to the menu.
+    u32 m_failure_frame{};
+    u32 m_return_frame{};
+    // Which failure the return to the menu is leaving.
+    OsdScreen m_failed_screen{};
 };

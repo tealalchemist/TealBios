@@ -91,7 +91,7 @@ static Color ShadeCubeFace(const Vector3& normal, const Vector3& center, u8 inte
 }
 
 static void DrawCubeGeometry(const gs_display_config& display,
-                      float yaw, float pitch,
+                      float x, float yaw, float pitch,
                       float bob, float scale, u8 intensity, u8 alpha,
                       bool alpha_blend)
 {
@@ -115,7 +115,7 @@ static void DrawCubeGeometry(const gs_display_config& display,
     };
 
     const Matrix4 rotation = Matrix4::RotationY(yaw) * Matrix4::RotationX(pitch);
-    const Matrix4 transform = Matrix4::Translation(osd_object_x, bob, osd_object_z)
+    const Matrix4 transform = Matrix4::Translation(x, bob, osd_object_z)
                             * rotation
                             * Matrix4::Scaling(scale);
     ScreenVertex projected[8];
@@ -214,13 +214,28 @@ static void DrawRadialLight(const gs_display_config& display,
     }
 }
 
-static void DrawCubeLight(const gs_display_config& display, float bob, float opacity)
+// Scales a light's alpha, which may pass 0x80 for a light brighter than its source.
+static u8 LightAlpha(float alpha)
 {
-    const ScreenVertex cube_center = ProjectOsdPoint(Vector3{osd_object_x, bob, osd_object_z});
-    const ScreenVertex floor_center = ProjectOsdPoint(Vector3{osd_object_x, -2.0f, osd_object_z});
-    DrawRadialLight(display, floor_center.m_x, floor_center.m_y, 120, 48, static_cast<u8>(0x30 * opacity));
-    DrawRadialLight(display, cube_center.m_x, cube_center.m_y,
-                    87, 87, static_cast<u8>(0x24 * opacity));
+    if (alpha > 255.0f)
+    {
+        return 255;
+    }
+
+    return static_cast<u8>(alpha);
+}
+
+static void DrawCubeLight(const gs_display_config& display, float x, float bob, float opacity,
+                          float glow)
+{
+    // Stronger glows also spread, but less than they brighten.
+    const float spread = 1.0f + (glow - 1.0f) * 0.35f;
+    const ScreenVertex cube_center = ProjectOsdPoint(Vector3{x, bob, osd_object_z});
+    const ScreenVertex floor_center = ProjectOsdPoint(Vector3{x, -2.0f, osd_object_z});
+    DrawRadialLight(display, floor_center.m_x, floor_center.m_y, static_cast<u16>(120 * spread),
+                    static_cast<u16>(48 * spread), LightAlpha(0x30 * opacity * glow));
+    DrawRadialLight(display, cube_center.m_x, cube_center.m_y, static_cast<u16>(87 * spread),
+                    static_cast<u16>(87 * spread), LightAlpha(0x24 * opacity * glow));
 }
 
 float OsdRingVisibility(float distance)
@@ -371,7 +386,7 @@ void DrawRingEntry(const gs_display_config& display, const Font& font,
 }
 
 void DrawOsdCube(const gs_display_config& display, float yaw, float pitch,
-                 float bob, float scale, float opacity)
+                 float bob, float scale, float opacity, float x, float glow)
 {
     if (opacity <= 0.0f)
     {
@@ -379,7 +394,7 @@ void DrawOsdCube(const gs_display_config& display, float yaw, float pitch,
     }
 
     SetAdditiveBlending();
-    DrawCubeLight(display, bob, opacity);
+    DrawCubeLight(display, x, bob, opacity, glow);
 
     if (scale > 1.0f - 0.999f)
     {
@@ -390,13 +405,13 @@ void DrawOsdCube(const gs_display_config& display, float yaw, float pitch,
             SetAlphaBlending();
         }
 
-        DrawCubeGeometry(display, yaw, pitch, bob, scale, 0xe8,
+        DrawCubeGeometry(display, x, yaw, pitch, bob, scale, 0xe8,
                          static_cast<u8>(0x80 * opacity), blend);
     }
 }
 
 void DrawOsdBackdrop(const gs_display_config& display, float yaw, float pitch,
-                     float bob, float icon_transition)
+                     float bob, float icon_transition, float x, float glow)
 {
     constexpr Color background =
     {
@@ -407,7 +422,7 @@ void DrawOsdBackdrop(const gs_display_config& display, float yaw, float pitch,
     };
 
     DrawSprite(display, 0, 0, display.width, display.height, background);
-    DrawOsdCube(display, yaw, pitch, bob, 1.0f - icon_transition, 1.0f);
+    DrawOsdCube(display, yaw, pitch, bob, 1.0f - icon_transition, 1.0f, x, glow);
 }
 
 Font UploadOsdFont(float pulse_phase, float glow_opacity)
@@ -480,18 +495,18 @@ static void DrawRoundedOutline(const gs_display_config& display, u16 x, u16 y,
 }
 
 static void DrawPortSquare(const gs_display_config& display, u16 x, u16 y,
-                           bool present)
+                           bool present, float opacity)
 {
     constexpr u16 size = 10;
 
     if (!present)
     {
-        constexpr Color empty =
+        const Color empty =
         {
             .m_red = 0x78,
             .m_green = 0x96,
             .m_blue = 0xa0,
-            .m_alpha = 0x3c,
+            .m_alpha = static_cast<u8>(0x3c * opacity),
         };
 
         DrawRoundedOutline(display, x, y, size, empty);
@@ -502,35 +517,35 @@ static void DrawPortSquare(const gs_display_config& display, u16 x, u16 y,
 
     for (u16 spread = 4; spread > 0; spread--)
     {
-        const Color glow = OsdAccent(0xe8, static_cast<u8>(0x06 * (5 - spread)));
+        const Color glow = OsdAccent(0xe8, static_cast<u8>(0x06 * (5 - spread) * opacity));
 
         DrawRoundedGlow(display, x - spread, y - spread, size + spread * 2, 3 + spread, glow);
     }
 
     SetAlphaBlending();
 
-    const Color fill = OsdAccent(0xe8, 0x7a);
+    const Color fill = OsdAccent(0xe8, static_cast<u8>(0x7a * opacity));
 
     DrawRoundedSquare(display, x, y, size, fill);
 }
 
 void DrawConnectionIndicator(const gs_display_config& display, const Font& font,
-                             const bool pads[2], const bool cards[2])
+                             const bool pads[2], const bool cards[2], float opacity)
 {
-    constexpr Color icon =
+    const Color icon =
     {
         .m_red = 0x60,
         .m_green = 0x70,
         .m_blue = 0x70,
-        .m_alpha = 0x60,
+        .m_alpha = static_cast<u8>(0x60 * opacity),
     };
 
-    constexpr Color label =
+    const Color label =
     {
         .m_red = 0x50,
         .m_green = 0x60,
         .m_blue = 0x60,
-        .m_alpha = 0x50,
+        .m_alpha = static_cast<u8>(0x50 * opacity),
     };
 
     // Sprite glyphs sit on line 24 of their font cell.
@@ -545,8 +560,8 @@ void DrawConnectionIndicator(const gs_display_config& display, const Font& font,
 
     for (u32 port = 0; port < 2; port++)
     {
-        DrawPortSquare(display, squares + port * spacing, 57, pads[port]);
-        DrawPortSquare(display, squares + port * spacing, 74, cards[port]);
+        DrawPortSquare(display, squares + port * spacing, 57, pads[port], opacity);
+        DrawPortSquare(display, squares + port * spacing, 74, cards[port], opacity);
     }
 }
 

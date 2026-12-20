@@ -21,9 +21,11 @@ enum
     // Reads a file: an osd_card_read_request.
     OSD_CARD_READ = 2,
     // With a nonzero word, ends the current request and refuses new ones, so
-    // no more DMA reaches the EE, and answers 1 once OSDMC is idle. With 0,
-    // accepts requests again.
+    // no more DMA reaches the EE. Answers at once: 1 when OSDMC is idle, or
+    // OSD_CARD_STOP_BUSY while a card operation finishes, so send it again.
+    // With 0, accepts requests again.
     OSD_CARD_STOP = 3,
+    OSD_CARD_STOP_BUSY = 2,
 
     // Feed first word: bit n is set while a PS2 memory card is in port n.
     OSD_CARD_PRESENT_MASK = 3,
