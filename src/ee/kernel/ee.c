@@ -7,8 +7,89 @@
 #include <ee/hw/addresses.h>
 #include <ee/hw/dmac.h>
 #include <ee/hw/gif.h>
+#include <ee/hw/gs.h>
 #include <ee/hw/intc.h>
 #include <ee/hw/mmio.h>
+#include <ee/kernel/crt.h>
+
+void kernel_set_gs_crt(s16 interlace, u16 mode, s16 frame);
+
+void kernel_restart_gs()
+{
+    static const u8 registers[] =
+    {
+        GS_REG_PRMODECONT,
+        GS_REG_PRMODE,
+        GS_REG_RGBAQ,
+        GS_REG_ST,
+        GS_REG_UV,
+        GS_REG_FOG,
+        GS_REG_XYOFFSET_1,
+        GS_REG_XYOFFSET_2,
+        GS_REG_SCANMSK,
+        GS_REG_TEX0_1,
+        GS_REG_TEX0_2,
+        GS_REG_TEX1_1,
+        GS_REG_TEX1_2,
+        GS_REG_TEX2_1,
+        GS_REG_TEX2_2,
+        GS_REG_TEXCLUT,
+        GS_REG_MIPTBP1_1,
+        GS_REG_MIPTBP1_2,
+        GS_REG_MIPTBP2_1,
+        GS_REG_MIPTBP2_2,
+        GS_REG_TEXA,
+        GS_REG_CLAMP_1,
+        GS_REG_CLAMP_2,
+        GS_REG_FOGCOL,
+        GS_REG_SCISSOR_1,
+        GS_REG_SCISSOR_2,
+        GS_REG_TEST_1,
+        GS_REG_TEST_2,
+        GS_REG_ALPHA_1,
+        GS_REG_ALPHA_2,
+        GS_REG_PABE,
+        GS_REG_DIMX,
+        GS_REG_DTHE,
+        GS_REG_COLCLAMP,
+        GS_REG_FBA_1,
+        GS_REG_FBA_2,
+        GS_REG_FRAME_1,
+        GS_REG_FRAME_2,
+        GS_REG_ZBUF_1,
+        GS_REG_ZBUF_2,
+        GS_REG_BITBLTBUF,
+        GS_REG_TRXPOS,
+        GS_REG_TRXREG,
+        GS_REG_TRXDIR,
+    };
+
+    ee_mmio_write32(GIF_CTRL, GIF_CTRL_RESET);
+    ee_mmio_write64(GS_CSR, GS_CSR_RESET);
+    ee_sync();
+
+    qword packet = gif_tag(ARRAY_SIZE(registers), true, false, 0,
+                           GIF_FORMAT_PACKED, 1, GIF_REG_A_D);
+    kernel_write_fifo(EE_GIF_FIFO, &packet, 1);
+
+    for (u32 i = 0; i < ARRAY_SIZE(registers); ++i)
+    {
+        while ((ee_mmio_read32(GIF_STAT) & GIF_STAT_FIFO_COUNT_MASK) >=
+               (16u << GIF_STAT_FIFO_COUNT_SHIFT))
+        {
+        }
+
+        packet = gif_ad(0, registers[i]);
+        kernel_write_fifo(EE_GIF_FIFO, &packet, 1);
+    }
+
+    while ((ee_mmio_read32(GIF_STAT) & GIF_STAT_FIFO_COUNT_MASK) != 0)
+    {
+    }
+
+    // Our OSDSYS uses progressive mode
+    kernel_set_gs_crt(1, GS_CRT_MODE_REGION_DEFAULT, 1);
+}
 
 void kernel_reset_interrupts(u32 keep)
 {

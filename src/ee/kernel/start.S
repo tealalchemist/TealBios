@@ -993,6 +993,8 @@
     sll $zero, $zero, 0
     jal .Lexec_cleanup
     sll $zero, $zero, 0
+    jal kernel_restart_gs
+    sll $zero, $zero, 0
     // Theme Park Roller Coaster showed block artifacts without the IPU reset.
     // Midnight Club 3 uses VIF0 UNPACK without setting STCYCL first. Paired
     // DobieStation traces showed identical DMA data, but SCPH-39001 leaves
