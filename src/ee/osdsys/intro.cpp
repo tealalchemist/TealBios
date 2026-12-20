@@ -574,9 +574,11 @@ void IntroLighting::DrawLight(u32 texture, const IntroCamera& camera, IntroVerte
 
     u32 depth = 0;
 
+    // The depth buffer is 16-bit; scale like DrawSolidTriangles does for the
+    // columns, or every mote would pass the test as the nearest point.
     if (depth_tested)
     {
-        depth = center.m_z;
+        depth = center.m_z >> 16;
     }
 
     BlitTexture(&display, texture, width, height, 0, 0,
