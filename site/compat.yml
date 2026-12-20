@@ -16,8 +16,8 @@ emulator: PCSX2 d75a0ad
 games:
   - game: "007: Agent Under Fire"
     region: US
-    status: Title
-    version: "00.29"
+    status: In-Game
+    version: "00.37"
 
   - game: "Ace Combat 4"
     region: US
@@ -61,13 +61,13 @@ games:
 
   - game: "Baldur's Gate Dark Alliance"
     region: US
-    status: Title
-    version: "00.17"
+    status: In-Game
+    version: "00.37"
 
   - game: "Berserk Millennium Falcon"
     region: JP
-    status: Title
-    version: "00.17"
+    status: In-Game
+    version: "00.37"
 
   - game: "Beyond Good & Evil"
     region: US
@@ -92,8 +92,8 @@ games:
 
   - game: "Breath of Fire Dragon Quarter"
     region: US
-    status: Title
-    version: "00.17"
+    status: In-Game
+    version: "00.37"
     notes: "Possible graphical issues."
 
   - game: "Burnout 2"
@@ -139,18 +139,18 @@ games:
 
   - game: "Crimson Tears"
     region: US
-    status: Title
-    version: "00.17"
+    status: In-Game
+    version: "00.37"
 
   - game: "Dead or Alive 2"
     region: US
-    status: Title
-    version: "00.26"
+    status: In-Game
+    version: "00.37"
 
   - game: "Death by Degrees"
     region: US
-    status: Title
-    version: "00.17"
+    status: In-Game
+    version: "00.37"
 
   - game: "Def Jam Fight for NY"
     region: US
@@ -159,8 +159,8 @@ games:
 
   - game: "Despicable Me"
     region: US
-    status: Title
-    version: "00.17"
+    status: In-Game
+    version: "00.37"
 
   - game: "Destroy All Humans"
     region: US
@@ -204,9 +204,8 @@ games:
 
   - game: "Dropship"
     region: US
-    status: Title
-    version: "00.29"
-    notes: "Hangs before gameplay."
+    status: In-Game
+    version: "00.37"
 
   - game: "Dynasty Warriors 3"
     region: US
@@ -230,8 +229,8 @@ games:
 
   - game: "Extermination"
     region: US
-    status: Title
-    version: "00.17"
+    status: In-Game
+    version: "00.37"
 
   - game: "FFX"
     region: JP
@@ -270,8 +269,8 @@ games:
 
   - game: "Galaxy Angel"
     region: JP
-    status: Title
-    version: "00.15"
+    status: In-Game
+    version: "00.37"
 
   - game: "Global Defense Force"
     region: PAL
@@ -285,8 +284,8 @@ games:
 
   - game: "Grandia II"
     region: US
-    status: Title
-    version: "00.16"
+    status: In-Game
+    version: "00.37"
 
   - game: "GTA 3"
     region: US
@@ -395,8 +394,8 @@ games:
 
   - game: "King of Fighters 98"
     region: US
-    status: Title
-    version: "00.10"
+    status: In-Game
+    version: "00.37"
 
   - game: "Kingdom Hearts"
     region: US
@@ -410,8 +409,8 @@ games:
 
   - game: "King’s Field IV"
     region: US
-    status: Title
-    version: "00.12"
+    status: In-Game
+    version: "00.37"
 
   - game: "Kung Fu Panda"
     region: US
@@ -436,13 +435,13 @@ games:
 
   - game: "Makai Kingdom"
     region: US
-    status: Title
-    version: "00.12"
+    status: In-Game
+    version: "00.37"
 
   - game: "Mana Khemia 2"
     region: US
-    status: Title
-    version: "00.12"
+    status: In-Game
+    version: "00.37"
 
   - game: "Metal Gear Solid 3"
     region: US
@@ -456,8 +455,8 @@ games:
 
   - game: "MLB Power Pros 08"
     region: US
-    status: Title
-    version: "00.12"
+    status: In-Game
+    version: "00.37"
 
   - game: "Monster Hunter"
     region: US
@@ -471,8 +470,8 @@ games:
 
   - game: "Mortal Kombat: Shaolin Monks"
     region: US
-    status: Title
-    version: "00.12"
+    status: In-Game
+    version: "00.37"
 
   - game: "Musashi"
     region: US
@@ -481,13 +480,13 @@ games:
 
   - game: "Namco X Capcom"
     region: JP
-    status: Title
-    version: "00.17"
+    status: In-Game
+    version: "00.37"
 
   - game: "NARC"
     region: US
-    status: Title
-    version: "00.12"
+    status: In-Game
+    version: "00.37"
 
   - game: "Need for Speed: Hot Pursuit 2"
     region: US
@@ -506,13 +505,13 @@ games:
 
   - game: "Night Shade"
     region: US
-    status: Title
-    version: "00.12"
+    status: In-Game
+    version: "00.37"
 
   - game: "Nuga-cel"
     region: JP
-    status: Title
-    version: "00.12"
+    status: In-Game
+    version: "00.37"
 
   - game: "Oni"
     region: US
@@ -526,8 +525,8 @@ games:
 
   - game: "OutRun 2006"
     region: US
-    status: Title
-    version: "00.12"
+    status: In-Game
+    version: "00.37"
     notes: "Tested in progressive 60 Hz mode."
 
   - game: "PaRappa 2"
@@ -537,13 +536,15 @@ games:
 
   - game: "Perfect Ace 2"
     region: PAL
-    status: Title
-    version: "00.18"
+    status: In-Game
+    version: "00.37"
+    notes: "Tested in English."
 
   - game: "Pool Master"
     region: PAL
     status: Title
-    version: "00.12"
+    version: "00.37"
+    notes: "Major graphical issues after the title screen."
 
   - game: "Powerdrome"
     region: US
@@ -613,18 +614,18 @@ games:
 
   - game: "Romance of the Three Kingdoms VII"
     region: US
-    status: Title
-    version: "00.18"
+    status: In-Game
+    version: "00.37"
 
   - game: "Rurouni Kenshin"
     region: JP
-    status: Title
-    version: "00.18"
+    status: In-Game
+    version: "00.37"
 
   - game: "Sakura Taisen 3"
     region: JP
-    status: Title
-    version: "00.18"
+    status: In-Game
+    version: "00.37"
 
   - game: "Sakurazaka Shouboutai"
     region: JP
@@ -633,54 +634,55 @@ games:
 
   - game: "Scarface"
     region: US
-    status: Title
-    version: "00.27"
+    status: In-Game
+    version: "00.37"
 
   - game: "Scooby-Doo! and the Spooky Swamp"
     region: US
-    status: Title
-    version: "00.18"
+    status: In-Game
+    version: "00.37"
 
   - game: "Seek and Destroy"
     region: US
-    status: Title
-    version: "00.18"
+    status: In-Game
+    version: "00.37"
 
   - game: "Shin Megami Tensei: Nocturne"
     region: US
-    status: Title
-    version: "00.18"
+    status: In-Game
+    version: "00.37"
 
   - game: "Shin Megami Tensei: Persona 3 FES"
     region: US
-    status: Title
-    version: "00.18"
+    status: In-Game
+    version: "00.37"
 
   - game: "Shin Megami Tensei: Persona 4"
     region: US
-    status: Title
-    version: "00.18"
+    status: In-Game
+    version: "00.37"
 
   - game: "Silent Hill Origins"
     region: US
-    status: Title
-    version: "00.18"
-    notes: "Tested in 4:3 mode."
+    status: In-Game
+    version: "00.37"
+    notes: "Tested in English and 4:3 mode."
 
   - game: "Silent Hill: Shattered Memories"
     region: US
-    status: Title
-    version: "00.18"
+    status: In-Game
+    version: "00.37"
 
   - game: "Silent Hill 2"
     region: US
     status: Title
-    version: "00.18"
+    version: "00.37"
+    notes: "Freezes during the first in-game cutscene."
 
   - game: "Silent Hill 3"
     region: US
-    status: Title
-    version: "00.18"
+    status: In-Game
+    version: "00.37"
 
   - game: "The Simpsons: Road Rage"
     region: US
@@ -694,8 +696,8 @@ games:
 
   - game: "Sniper Elite"
     region: US
-    status: Title
-    version: "00.18"
+    status: In-Game
+    version: "00.37"
 
   - game: "SNK vs. Capcom"
     region: PAL
