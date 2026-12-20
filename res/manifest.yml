@@ -132,6 +132,10 @@ files:
     source: OSDCDVD.irx
     variants:
       headless: null
+  - name: OSDMC
+    source: OSDMC.irx
+    variants:
+      headless: null
   - name: OSDINTRO
     source: OSDINTRO
     variants:

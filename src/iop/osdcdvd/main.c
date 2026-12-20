@@ -18,7 +18,7 @@ struct iop_module_identity _irx_id =
     .version = 0x0100,
 };
 
-u32 osd_disc_settings_rpc(int function, u32 input);
+u32 osd_disc_settings_rpc(int function, const u32 *words, u32 size);
 
 enum { CDVD_MAN_READY = 2 };
 

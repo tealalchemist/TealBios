@@ -45,6 +45,7 @@ set(TEALBIOS_IOP_MODULES
     osdpad/OSDPAD.irx
     osdcdvd/OSDCDVD.irx
     osdaudio/OSDAUDIO.irx
+    osdmc/OSDMC.irx
     mcman/MCMAN.irx
     mcserv/MCSERV.irx
     fileio/FILEIO.irx

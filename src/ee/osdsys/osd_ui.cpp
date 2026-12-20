@@ -412,7 +412,6 @@ void OsdUi::UpdateMemoryCards(bool navigate_up, bool navigate_down)
         Confirm();
         m_overlay_frame = 0;
         m_overlay_closing = false;
-        m_save_size_pending = true;
         m_screen = OsdScreen::SaveDetails;
     }
 }
@@ -447,11 +446,6 @@ void OsdUi::UpdateSaveDetails()
     if (m_overlay_frame < overlay_frames)
     {
         ++m_overlay_frame;
-    }
-    else if (m_save_size_pending && !m_memory_cards.IsLoading())
-    {
-        m_memory_cards.ReadSelectedSize();
-        m_save_size_pending = false;
     }
 }
 
@@ -651,7 +645,7 @@ void OsdUi::UpdateSettings(bool navigate_up, bool navigate_down)
                                          OSD_SETTING_ACCENT_SHIFT));
         }
     }
-    else if (m_gamepad.WasPressed(Button::Cross) && !m_memory_cards.IsLoading())
+    else if (m_gamepad.WasPressed(Button::Cross))
     {
         const u32 options = OptionsWithChoice();
 
@@ -756,7 +750,7 @@ void OsdUi::UpdateSystemInfo()
 
 void OsdUi::AdvanceIntroAudio(u32 fade_frames)
 {
-    m_intro_audio.Advance(m_sif, !m_memory_cards.IsLoading(), fade_frames);
+    m_intro_audio.Advance(m_sif, true, fade_frames);
 }
 
 void OsdUi::AfterPresent(bool menu_audio)
@@ -771,23 +765,15 @@ void OsdUi::AfterPresent(bool menu_audio)
             break;
         }
 
-        if (m_disc_check == DiscCheck::Bootable)
+        if (m_disc_check == DiscCheck::Bootable || m_disc_boot.ReadBootPath())
         {
             m_screen = OsdScreen::LoadingProgram;
             log_info("BOOT2 path: %s", m_disc_boot.BootPath());
         }
-        else if (!m_memory_cards.IsLoading())
+        else
         {
-            if (m_disc_boot.ReadBootPath())
-            {
-                m_screen = OsdScreen::LoadingProgram;
-                log_info("BOOT2 path: %s", m_disc_boot.BootPath());
-            }
-            else
-            {
-                m_screen = OsdScreen::InvalidConfiguration;
-                log_error("unable to read BOOT2 path");
-            }
+            m_screen = OsdScreen::InvalidConfiguration;
+            log_error("unable to read BOOT2 path");
         }
 
         break;
@@ -808,7 +794,7 @@ void OsdUi::AfterPresent(bool menu_audio)
             m_intro_audio.UpdateAmbience(m_sif, (m_options & OSD_SETTING_AMBIENT_SOUND) != 0);
         }
 
-        m_cdvd.Update(m_sif, !m_memory_cards.IsLoading());
+        m_cdvd.Update(m_sif, true);
         CheckDisc();
 
         break;
@@ -1054,7 +1040,7 @@ void OsdUi::DrawSaveDetails() const
             view = SaveDetailsView::DeleteUnavailable;
         }
 
-        m_memory_cards.DrawDetails(m_pulse_phase, 1.0f, false, view, m_delete_selected);
+        m_memory_cards.DrawDetails(m_pulse_phase, 1.0f, view, m_delete_selected);
         return;
     }
 
@@ -1078,8 +1064,7 @@ void OsdUi::DrawSaveDetails() const
         };
 
         DrawSprite(display, 0, 0, display.width, display.height, dim, true);
-        m_memory_cards.DrawDetails(m_pulse_phase, opacity, m_save_size_pending,
-                                   SaveDetailsView::Details, false);
+        m_memory_cards.DrawDetails(m_pulse_phase, opacity, SaveDetailsView::Details, false);
     }
 }
 
@@ -1479,7 +1464,7 @@ void OsdUi::CheckDisc()
         return;
     }
 
-    if (m_disc_check != DiscCheck::Unread || m_memory_cards.IsLoading())
+    if (m_disc_check != DiscCheck::Unread)
     {
         return;
     }
@@ -1587,8 +1572,9 @@ void OsdUi::BootProgram()
 
     const bool pad_stopped = m_gamepad.Stop(m_sif);
     const bool disc_stopped = m_cdvd.Stop(m_sif);
+    const bool cards_stopped = m_memory_cards.Stop();
 
-    if (pad_stopped && disc_stopped)
+    if (pad_stopped && disc_stopped && cards_stopped)
     {
         ApplyGameConfig(ResolveGameConfig(m_options, m_system_info.m_region_code));
         m_disc_boot.Execute();
@@ -1600,5 +1586,6 @@ void OsdUi::BootProgram()
 
     m_gamepad.Initialize(m_sif, m_loadfile, m_loadfile_buffer);
     m_cdvd.Initialize(m_sif, m_loadfile, m_loadfile_buffer);
+    m_memory_cards.Initialize(m_loadfile, m_loadfile_buffer);
     m_screen = OsdScreen::LoadFailed;
 }

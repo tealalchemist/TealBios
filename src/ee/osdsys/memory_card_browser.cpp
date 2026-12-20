@@ -1,33 +1,20 @@
 // SPDX-FileCopyrightText: 2026 Teal Alchemist
 // SPDX-License-Identifier: MIT-0
 
+#include <common/bit.h>
 #include <common/log.h>
 #include <ee/hw/addresses.h>
+#include <ee/hw/mmio.h>
+#include <ee/shared/memory.h>
+#include <ee/shared/sif.h>
 #include <ipc/memory_card.h>
 
 #include <ee/osdsys/memory_card_browser.hpp>
 #include <ee/osdsys/iop_module.hpp>
 #include <ee/osdsys/strings.hpp>
 
-alignas(64) static u8 memory_card_request_buffer[EE_MEMORY_CARD_REQUEST_SIZE];
-alignas(64) static u8 memory_card_result_buffer[EE_MEMORY_CARD_RESULT_SIZE];
-alignas(64) static u8 memory_card_end_parameter[
-    EE_MEMORY_CARD_END_PARAMETER_SIZE];
-alignas(64) static u8 memory_card_directory_request[
-    EE_MEMORY_CARD_DIRECTORY_REQUEST_SIZE];
-constexpr s32 memory_card_directory_batch_size = 16;
-alignas(64) static u8 memory_card_directory_entries[
-    EE_MEMORY_CARD_DIRECTORY_ENTRY_SIZE * memory_card_directory_batch_size];
-alignas(64) static u8 memory_card_icon_entry[
-    EE_MEMORY_CARD_DIRECTORY_ENTRY_SIZE];
-alignas(64) static u8 memory_card_icon_system[1024];
-// Presence checks keep their own buffers, so they never touch a request the
-// browser has in flight.
-alignas(64) static u8 presence_request_buffer[EE_MEMORY_CARD_REQUEST_SIZE];
-alignas(64) static u8 presence_result_buffer[EE_MEMORY_CARD_RESULT_SIZE];
-alignas(64) static u8 presence_end_parameter[EE_MEMORY_CARD_END_PARAMETER_SIZE];
-// Frames between checks. Ports alternate, so each is checked every two intervals.
-constexpr u32 presence_interval_frames = 30;
+// OSDMC writes scan results here. The CPU only reads it, uncached.
+alignas(64) static osd_card_save_record scan_records[OSD_CARD_SAVE_LIMIT];
 
 static float ReadFloat(const volatile u8 *data)
 {
@@ -300,10 +287,15 @@ static bool DecodeIconTexture(const volatile u8 *data, u32 size,
     return true;
 }
 
+// Icon files are read whole quadwords at a time.
+static u32 IconBufferSize(u32 icon_size)
+{
+    return ALIGN_UP(icon_size, 64);
+}
+
 static void UnloadMemoryCardIcon(MemoryResource& memory_resource,
                           MemoryCardSave& save)
 {
-
     if (save.m_texture != nullptr)
     {
         memory_resource.Deallocate(save.m_texture, icon_texture_size, 64);
@@ -312,7 +304,7 @@ static void UnloadMemoryCardIcon(MemoryResource& memory_resource,
 
     if (save.m_model != nullptr)
     {
-        memory_resource.Deallocate(save.m_model, save.m_icon_size, 64);
+        memory_resource.Deallocate(save.m_model, IconBufferSize(save.m_icon_size), 64);
         save.m_model = nullptr;
     }
 
@@ -355,224 +347,87 @@ u32 IconAnimationShape(const volatile u8 *model,
     return 0;
 }
 
-void MemoryCardBrowser::ResetIconLoader()
+// The length of text, which ends at a terminator or after limit characters.
+static u32 TextLength(const char *text, u32 limit)
 {
-    const bool requested_load_failed =
-        m_loader.m_active_save == m_loader.m_requested_save;
+    u32 length = 0;
 
-    if (m_loader.m_model != nullptr && m_loader.m_active_save != nullptr)
+    while (length < limit && text[length] != '\0')
     {
-        m_memory_resource.Deallocate(
-            m_loader.m_model, m_loader.m_active_save->m_icon_size, 64);
+        ++length;
     }
 
-    m_loader.m_model = nullptr;
-    m_loader.m_active_save = nullptr;
-    m_loader.m_state = MemoryCardIconLoadState::Idle;
-
-    if (requested_load_failed)
-    {
-        m_loader.m_requested_save = nullptr;
-    }
+    return length;
 }
 
-bool MemoryCardBrowser::BeginIconLoad(MemoryCardSave& save)
+// Fills a save from OSDMC's record of it.
+static void BuildSave(const osd_card_save_record& record, MemoryCardSave& save)
 {
+    static_assert(sizeof(save.m_directory_name) == sizeof(record.directory) + 1);
+    static_assert(sizeof(save.m_title) >= sizeof(save.m_directory_name));
 
-    if (save.m_model != nullptr && save.m_texture != nullptr)
-    {
-        return true;
-    }
+    memcpy(save.m_directory_name, record.directory, sizeof(record.directory));
+    save.m_directory_name[sizeof(record.directory)] = '\0';
+    save.m_modified_minute = record.modified_minute;
+    save.m_modified_hour = record.modified_hour;
+    save.m_modified_day = record.modified_day;
+    save.m_modified_month = record.modified_month;
+    save.m_modified_year = record.modified_year;
+    save.m_size_known = (record.flags & OSD_CARD_RECORD_SIZE_KNOWN) != 0;
+    save.m_size_bytes = record.size_bytes;
+    const auto& name = save.m_directory_name;
+    log_debug("Memory card entry: %s", name);
+    memcpy(save.m_title, name, sizeof(name));
 
-    if (!save.m_icon_available || save.m_icon_load_failed)
-    {
-        return false;
-    }
-
-    if (save.m_icon_size + icon_texture_size > m_memory_resource.Available())
-    {
-        log_warning("selected icon does not fit in memory");
-        save.m_icon_load_failed = true;
-        return false;
-    }
-
-    m_loader.m_active_save = &save;
-    m_loader.m_model = static_cast<u8 *>(
-        m_memory_resource.Allocate(save.m_icon_size, 64));
-    m_loader.m_descriptor = -1;
-    m_loader.m_bytes_read = -1;
-    bool succeeded = ee_memory_card_open_async(
-        &m_sif, &m_client, memory_card_directory_request,
-        memory_card_result_buffer, save.m_icon_path, static_cast<s32>(m_port), 0, 1,
-        &m_loader.m_operation, 1000000);
-
-    if (!succeeded)
-    {
-        log_warning("selected icon open failed");
-        save.m_icon_load_failed = true;
-        ResetIconLoader();
-        return false;
-    }
-
-    m_loader.m_state = MemoryCardIconLoadState::Opening;
-    return true;
-}
-
-bool MemoryCardBrowser::FinishIconLoad()
-{
-    MemoryCardSave& save = *m_loader.m_active_save;
-    const volatile u8 *icon_data = static_cast<const volatile u8 *>(ee_uncached(m_loader.m_model));
-    IconModelSummary summary{};
-
-    if (!ParseIconModel(icon_data, save.m_icon_size, summary))
-    {
-        log_warning("selected icon is invalid");
-        save.m_icon_load_failed = true;
-        ResetIconLoader();
-        return false;
-    }
-
-    u16 *texture = static_cast<u16 *>(
-        m_memory_resource.Allocate(icon_texture_size, 64));
-    u32 encoded_size = 0;
-
-    if (!DecodeIconTexture(icon_data, save.m_icon_size, summary, texture, encoded_size))
-    {
-        log_warning("selected icon texture decode failed");
-        save.m_icon_load_failed = true;
-        m_memory_resource.Deallocate(texture, icon_texture_size, 64);
-        ResetIconLoader();
-        return false;
-    }
-
-    save.m_model = m_loader.m_model;
-    save.m_texture = texture;
-    save.m_summary = summary;
-    m_loader.m_model = nullptr;
-    m_loader.m_active_save = nullptr;
-    m_loader.m_state = MemoryCardIconLoadState::Idle;
-    log_debug("selected icon loaded");
-    return true;
-}
-
-void MemoryCardBrowser::UpdateIconLoader()
-{
-    if (m_loader.m_state == MemoryCardIconLoadState::Idle)
-    {
-        // The presence check shares the RPC client; start once it is done.
-        if (m_presence.m_operation.active)
-        {
-            return;
-        }
-
-        if (m_loader.m_requested_save != nullptr && m_loader.m_requested_save->m_model == nullptr)
-        {
-            if (!BeginIconLoad(*m_loader.m_requested_save))
-            {
-                m_loader.m_requested_save = nullptr;
-            }
-        }
-
-        return;
-    }
-
-    s32 result = -1;
-    const ee_memory_card_async_status status = ee_memory_card_poll(
-        &m_sif, &m_loader.m_operation, &result);
-
-    if (status == EE_MEMORY_CARD_ASYNC_PENDING)
+    if ((record.flags & OSD_CARD_RECORD_ICON_SYSTEM) == 0)
     {
         return;
     }
 
-    if (status == EE_MEMORY_CARD_ASYNC_ERROR)
+    const u8 *icon_system = record.icon_system;
+
+    if (icon_system[icon_system_title] != 0)
     {
-        log_warning("selected icon RPC failed");
+        DecodeShiftJis(icon_system + icon_system_title, MemoryCardSave::encoded_title_bytes,
+                       ReadU16(icon_system + icon_system_title_line_break), save.m_title,
+                       sizeof(save.m_title));
+    }
 
-        if (m_loader.m_active_save != nullptr)
-        {
-            m_loader.m_active_save->m_icon_load_failed = true;
-        }
+    log_debug("Save title: %s", save.m_title);
 
-        ResetIconLoader();
+    if (record.icon_size == 0)
+    {
         return;
     }
 
-    if (m_loader.m_state == MemoryCardIconLoadState::Opening)
+    static_assert(sizeof(save.m_icon_path) >= sizeof(record.directory) + icon_system_icon_name_size + 3);
+
+    const auto *icon_name = reinterpret_cast<const char *>(icon_system + icon_system_list_icon);
+    const u32 name_length = TextLength(name, sizeof(record.directory));
+    const u32 icon_name_length = TextLength(icon_name, icon_system_icon_name_size);
+    char *path = save.m_icon_path;
+    path[0] = '/';
+    memcpy(path + 1, name, name_length);
+    path[name_length + 1] = '/';
+    memcpy(path + name_length + 2, icon_name, icon_name_length);
+    path[name_length + icon_name_length + 2] = '\0';
+    save.m_icon_size = record.icon_size;
+    save.m_icon_available = true;
+
+    for (u32 light = 0; light < ARRAY_SIZE(save.m_light_directions); ++light)
     {
-        m_loader.m_descriptor = result;
-
-        if (result < 0)
+        for (u32 component = 0; component < ARRAY_SIZE(save.m_light_directions[0]); ++component)
         {
-            log_warning("selected icon open failed");
-            m_loader.m_active_save->m_icon_load_failed = true;
-            ResetIconLoader();
-            return;
+            save.m_light_directions[light][component] =
+                ReadFloat(icon_system + icon_system_light_directions + light * 16 + component * 4);
+            save.m_light_colors[light][component] =
+                ReadFloat(icon_system + icon_system_light_colors + light * 16 + component * 4);
         }
-
-        if (m_loader.m_active_save != m_loader.m_requested_save)
-        {
-            bool succeeded = ee_memory_card_close_async(
-                &m_sif, &m_client, memory_card_request_buffer,
-                memory_card_result_buffer, m_loader.m_descriptor, &m_loader.m_operation, 1000000);
-
-            if (!succeeded)
-            {
-                ResetIconLoader();
-                return;
-            }
-
-            m_loader.m_state = MemoryCardIconLoadState::Closing;
-            return;
-        }
-
-        bool succeeded = ee_memory_card_read_async(
-            &m_sif, &m_client, memory_card_request_buffer,
-            memory_card_result_buffer, memory_card_end_parameter, m_loader.m_descriptor,
-            m_loader.m_model, m_loader.m_active_save->m_icon_size, &m_loader.m_operation, 1000000);
-
-        if (!succeeded)
-        {
-            ResetIconLoader();
-            return;
-        }
-
-        m_loader.m_state = MemoryCardIconLoadState::Reading;
-        return;
     }
 
-    if (m_loader.m_state == MemoryCardIconLoadState::Reading)
+    for (u32 component = 0; component < ARRAY_SIZE(save.m_ambient); ++component)
     {
-        m_loader.m_bytes_read = result;
-        bool succeeded = ee_memory_card_close_async(
-            &m_sif, &m_client, memory_card_request_buffer,
-            memory_card_result_buffer, m_loader.m_descriptor, &m_loader.m_operation, 1000000);
-
-        if (!succeeded)
-        {
-            ResetIconLoader();
-            return;
-        }
-
-        m_loader.m_state = MemoryCardIconLoadState::Closing;
-        return;
-    }
-
-    const bool same_save = m_loader.m_active_save == m_loader.m_requested_save;
-
-    if (same_save && m_loader.m_bytes_read == (s32)m_loader.m_active_save->m_icon_size)
-    {
-        FinishIconLoad();
-    }
-    else
-    {
-        if (m_loader.m_bytes_read >= 0 && m_loader.m_active_save == m_loader.m_requested_save)
-        {
-            log_warning("selected icon read failed");
-            m_loader.m_active_save->m_icon_load_failed = true;
-        }
-
-        ResetIconLoader();
+        save.m_ambient[component] = ReadFloat(icon_system + icon_system_ambient + component * 4);
     }
 }
 
@@ -587,6 +442,24 @@ MemoryCardBrowser::MemoryCardBrowser(FreeListMemoryResource& memory_resource,
 
 bool MemoryCardBrowser::Initialize(ee_sif_rpc_client& loadfile, u8* loadfile_buffer)
 {
+    if (m_initialized)
+    {
+        // Resuming after a boot that failed.
+        u32 resumed = 0;
+
+        if (!m_feed.Start(m_sif, OSD_CARD_SERVICE))
+        {
+            return false;
+        }
+
+        if (!m_feed.Call(m_sif, OSD_CARD_STOP, 0u, resumed))
+        {
+            return false;
+        }
+
+        return resumed == 1;
+    }
+
     if (!EnsureSio2ManLoaded(m_sif, loadfile, loadfile_buffer))
     {
         return false;
@@ -597,54 +470,233 @@ bool MemoryCardBrowser::Initialize(ee_sif_rpc_client& loadfile, u8* loadfile_buf
         return false;
     }
 
-    if (!LoadIopModule(m_sif, loadfile, loadfile_buffer, "rom0:MCSERV"))
+    if (!LoadIopModule(m_sif, loadfile, loadfile_buffer, "rom0:OSDMC"))
     {
         return false;
     }
 
-    ee_memory_card_versions memory_card_versions{};
-    ee_memory_card_initialize_stage memory_card_stage =
-        EE_MEMORY_CARD_INITIALIZE_OK;
-    const bool memory_card_initialized = ee_memory_card_initialize(
-            &m_sif, &m_client,
-            memory_card_request_buffer, memory_card_result_buffer,
-            &memory_card_versions, &memory_card_stage, 1000000);
-
-    if (memory_card_initialized)
+    if (!m_feed.Start(m_sif, OSD_CARD_SERVICE))
     {
-        log_debug("memory card RPC initialized");
-        m_initialized = true;
-        Scan(0);
+        log_warning("OSDMC status registration failed");
+        return false;
+    }
+
+    m_initialized = true;
+    m_scan_wanted[0] = true;
+    m_scan_wanted[1] = true;
+    return true;
+}
+
+bool MemoryCardBrowser::Stop()
+{
+    if (!m_initialized)
+    {
         return true;
     }
 
-    switch (memory_card_stage)
+    u32 stopped = 0;
+
+    if (!m_feed.Call(m_sif, OSD_CARD_STOP, 1u, stopped))
     {
-    case EE_MEMORY_CARD_INITIALIZE_BIND:
-        log_warning("MCSERV bind failed");
-        break;
-    case EE_MEMORY_CARD_INITIALIZE_COMMAND_10:
-        log_warning("MCSERV command 10 failed");
-        break;
-    case EE_MEMORY_CARD_INITIALIZE_COMMAND_7A:
-        log_warning("MCSERV command 7a failed");
-        break;
-    case EE_MEMORY_CARD_INITIALIZE_VERSION_QUERY:
-        log_warning("MCSERV version query failed");
-        break;
-    case EE_MEMORY_CARD_INITIALIZE_LEGACY_COMMAND:
-        log_warning("legacy MCSERV init failed");
-        break;
-    default:
-        log_warning("MCSERV returned an error");
-        break;
+        return false;
     }
 
-    return false;
+    if (stopped != 1)
+    {
+        return false;
+    }
+
+    // A stopped request never finishes; read it again after resuming.
+    if (m_job == CardJob::Scan)
+    {
+        m_scan_wanted[m_job_port] = true;
+    }
+
+    FreeJobBuffer();
+    m_job = CardJob::None;
+    return m_feed.Stop(m_sif);
 }
 
-void MemoryCardBrowser::Scan(u32 port)
+void MemoryCardBrowser::ReadFeed()
 {
+    u32 presence;
+    u32 finished;
+
+    if (!m_feed.Read(presence, finished))
+    {
+        return;
+    }
+
+    for (u32 port = 0; port < 2; ++port)
+    {
+        const bool present = (presence & (1u << port)) != 0;
+
+        if (present == m_present[port])
+        {
+            continue;
+        }
+
+        m_present[port] = present;
+
+        // A scan of this port reports the card it found.
+        if (m_job == CardJob::Scan && m_job_port == port)
+        {
+            continue;
+        }
+
+        // A card was inserted or removed: read the slot again before showing it.
+        m_scanned[port] = false;
+        m_scan_wanted[port] = true;
+
+        if (port == m_port)
+        {
+            UnloadSelectedIcon();
+            m_icon_request = nullptr;
+            m_icon_load_pending = false;
+            m_icon_transition = 0.0f;
+        }
+    }
+
+    if (m_job == CardJob::None || (finished & OSD_CARD_TICKET_MASK) != m_job_ticket)
+    {
+        return;
+    }
+
+    const CardJob job = m_job;
+    m_job = CardJob::None;
+    const u32 result = finished >> OSD_CARD_RESULT_SHIFT;
+    const bool failed = (finished & OSD_CARD_FAILED) != 0;
+
+    if (job == CardJob::Scan)
+    {
+        FinishScan(result, failed);
+    }
+    else
+    {
+        FinishIconRead(result, failed);
+    }
+}
+
+void MemoryCardBrowser::StartJob()
+{
+    if (!m_initialized || m_job != CardJob::None)
+    {
+        return;
+    }
+
+    // The slot on screen goes first.
+    for (u32 order = 0; order < 2; ++order)
+    {
+        const u32 port = m_port ^ order;
+
+        if (m_scan_wanted[port])
+        {
+            StartScan(port);
+            return;
+        }
+    }
+
+    if (m_icon_request != nullptr)
+    {
+        StartIconRead(*m_icon_request);
+    }
+}
+
+void MemoryCardBrowser::StartScan(u32 port)
+{
+    const osd_card_scan_request request =
+    {
+        .port = port,
+        .destination = static_cast<u32>(reinterpret_cast<uptr>(scan_records)),
+        .capacity = OSD_CARD_SAVE_LIMIT,
+        .reserved = 0,
+    };
+
+    u32 ticket = 0;
+
+    if (!m_feed.Call(m_sif, OSD_CARD_SCAN, &request, sizeof(request), ticket))
+    {
+        return;
+    }
+
+    // A refused request is sent again next frame.
+    if (ticket == 0)
+    {
+        return;
+    }
+
+    m_scan_wanted[port] = false;
+    m_job = CardJob::Scan;
+    m_job_port = port;
+    m_job_ticket = ticket;
+}
+
+void MemoryCardBrowser::StartIconRead(MemoryCardSave& save)
+{
+    if (save.m_model != nullptr || !save.m_icon_available || save.m_icon_load_failed)
+    {
+        m_icon_request = nullptr;
+        return;
+    }
+
+    const u32 buffer_size = IconBufferSize(save.m_icon_size);
+    osd_card_read_request request =
+    {
+        .port = m_port,
+        .destination = 0,
+        .capacity = buffer_size,
+        .reserved = 0,
+        .path = {},
+    };
+
+    const u32 path_length = TextLength(save.m_icon_path, sizeof(save.m_icon_path));
+    const bool path_fits = path_length < sizeof(request.path);
+    const bool memory_fits = buffer_size + icon_texture_size <= m_memory_resource.Available();
+    if (!path_fits || !memory_fits)
+    {
+        log_warning("selected icon cannot be read");
+        save.m_icon_load_failed = true;
+        m_icon_request = nullptr;
+        return;
+    }
+
+    memcpy(request.path, save.m_icon_path, path_length);
+    u8* buffer = static_cast<u8*>(m_memory_resource.Allocate(buffer_size, 64));
+    request.destination = static_cast<u32>(reinterpret_cast<uptr>(buffer));
+    // Write back dirty lines first so they cannot land on the file later.
+    ee_sif_writeback_data_cache();
+    u32 ticket = 0;
+
+    const bool called = m_feed.Call(m_sif, OSD_CARD_READ, &request, sizeof(request), ticket);
+
+    if (!called || ticket == 0)
+    {
+        m_memory_resource.Deallocate(buffer, buffer_size, 64);
+        return;
+    }
+
+    m_job = CardJob::Icon;
+    m_job_port = m_port;
+    m_job_ticket = ticket;
+    m_job_save = &save;
+    m_job_buffer = buffer;
+    m_job_buffer_size = buffer_size;
+}
+
+void MemoryCardBrowser::FreeJobBuffer()
+{
+    if (m_job_buffer != nullptr)
+    {
+        m_memory_resource.Deallocate(m_job_buffer, m_job_buffer_size, 64);
+    }
+
+    m_job_buffer = nullptr;
+    m_job_save = nullptr;
+}
+
+void MemoryCardBrowser::FinishScan(u32 count, bool failed)
+{
+    const u32 port = m_job_port;
     auto& saves = m_card_saves[port];
 
     for (auto* save = saves.Begin(); save != saves.End(); ++save)
@@ -653,352 +705,109 @@ void MemoryCardBrowser::Scan(u32 port)
     }
 
     saves.Clear();
-    m_scanned[port] = true;
-    bool succeeded;
-    s32 card_type = 0;
-    s32 free_clusters = 0;
-    s32 card_result = 0;
-    succeeded = ee_memory_card_get_info(
-        &m_sif, &m_client, memory_card_request_buffer,
-        memory_card_result_buffer, memory_card_end_parameter, static_cast<s32>(port), 0,
-        &card_type, &free_clusters, &card_result, 1000000);
 
-    if (succeeded)
+    if (failed)
     {
-        m_presence.m_present[port] = card_type == EE_MEMORY_CARD_TYPE_PS2;
-
-        if (card_type == EE_MEMORY_CARD_TYPE_PS2)
-        {
-            log_debug("PS2 card detected");
-        }
-        else
-        {
-            log_debug("PS2 card not detected");
-        }
-
-        if (card_result == -2)
-        {
-            log_debug("card is unformatted");
-        }
-        else if (card_result >= -1)
-        {
-            log_debug("card is formatted");
-        }
-        else
-        {
-            log_warning("card access error");
-        }
+        log_warning("memory card scan failed");
     }
     else
     {
-        log_warning("card info RPC failed");
+        // Read the records only after the feed that reported them.
+        ee_sync();
+        const auto* records = static_cast<const osd_card_save_record*>(ee_uncached(scan_records));
+
+        for (u32 index = 0; index < count && index < OSD_CARD_SAVE_LIMIT; ++index)
+        {
+            BuildSave(records[index], saves.EmplaceBack());
+        }
     }
 
-    if (!succeeded || card_type != EE_MEMORY_CARD_TYPE_PS2)
+    m_scanned[port] = true;
+
+    if (port != m_port)
     {
         return;
     }
 
-    // Finish the root search before issuing any per-save path queries.
-    for (s32 mode = 0;; mode = 1)
+    m_icon_request = nullptr;
+    m_icon_transition = 0.0f;
+
+    if (m_selection >= saves.Size())
     {
-        s32 entry_count = 0;
-        succeeded = ee_memory_card_get_directory(
-            &m_sif, &m_client, memory_card_directory_request,
-            memory_card_result_buffer, "/*", static_cast<s32>(port), 0, mode,
-            memory_card_directory_batch_size,
-            memory_card_directory_entries, &entry_count, 10000000);
-
-        if (!succeeded || entry_count < 0 || entry_count > memory_card_directory_batch_size)
-        {
-            log_warning("memory card directory query failed");
-            break;
-        }
-
-        const volatile u8 *entries = static_cast<const volatile u8 *>(ee_uncached(memory_card_directory_entries));
-
-        for (s32 index = 0; index < entry_count; ++index)
-        {
-            const volatile u8* record = entries + index * EE_MEMORY_CARD_DIRECTORY_ENTRY_SIZE;
-            auto& save = saves.EmplaceBack();
-            save.m_modified_minute = record[10];
-            save.m_modified_hour = record[11];
-            save.m_modified_day = record[12];
-            save.m_modified_month = record[13];
-            save.m_modified_year = ReadU16(record + 14);
-            save.m_size_known = (ReadU16(record + 20) & MC_ATTRIBUTE_DIRECTORY) == 0;
-            save.m_size_bytes = ReadU32(record + 16);
-
-            for (u32 character = 0; character < EE_MEMORY_CARD_DIRECTORY_ENTRY_NAME_SIZE; ++character)
-            {
-                save.m_directory_name[character] = static_cast<char>(entries[
-                    index * EE_MEMORY_CARD_DIRECTORY_ENTRY_SIZE
-                    + EE_MEMORY_CARD_DIRECTORY_ENTRY_NAME_OFFSET + character]);
-            }
-        }
-
-        if (entry_count < memory_card_directory_batch_size)
-        {
-            break;
-        }
+        m_selection = 0;
+        m_menu_position = 0.0f;
     }
 
-    for (auto* entry = saves.Begin(); entry != saves.End(); ++entry)
-    {
-        auto& save = *entry;
-        const auto& name = save.m_directory_name;
-        log_debug("Memory card entry: %s", name);
-
-        for (u32 character = 0; character < sizeof(save.m_title); ++character)
-        {
-            if (character < sizeof(name))
-            {
-                save.m_title[character] = name[character];
-            }
-            else
-            {
-                save.m_title[character] = '\0';
-            }
-
-            if (save.m_title[character] == '\0')
-            {
-                break;
-            }
-        }
-
-        char icon_system_path[80];
-        u32 path_length = 0;
-        icon_system_path[path_length++] = '/';
-
-        for (u32 character = 0; character < 32 && name[character] != '\0'; ++character)
-        {
-            icon_system_path[path_length++] = name[character];
-        }
-
-        constexpr char icon_system_suffix[] = "/icon.sys";
-
-        for (u32 character = 0; character < sizeof(icon_system_suffix); ++character)
-        {
-            icon_system_path[path_length++] =
-                icon_system_suffix[character];
-        }
-
-        s32 descriptor = -1;
-        succeeded = ee_memory_card_open(
-            &m_sif, &m_client, memory_card_directory_request,
-            memory_card_result_buffer, icon_system_path, static_cast<s32>(port), 0, 1, &descriptor,
-            1000000);
-
-        if (!succeeded || descriptor < 0)
-        {
-            continue;
-        }
-
-        s32 bytes_read = -1;
-        const bool icon_read = ee_memory_card_read(
-            &m_sif, &m_client,
-            memory_card_request_buffer,
-            memory_card_result_buffer,
-            memory_card_end_parameter,
-            descriptor, memory_card_icon_system,
-            sizeof(memory_card_icon_system),
-            &bytes_read, 1000000);
-        s32 close_result = -1;
-        ee_memory_card_close(
-            &m_sif, &m_client,
-            memory_card_request_buffer,
-            memory_card_result_buffer,
-            descriptor, &close_result, 1000000);
-
-        if (!icon_read || bytes_read < static_cast<s32>(icon_system_minimum_size))
-        {
-            continue;
-        }
-
-        const volatile u8 *icon_system = static_cast<const volatile u8 *>(ee_uncached(memory_card_icon_system));
-
-        bool magic_valid = true;
-
-        for (u32 index = 0; index < sizeof(icon_system_magic); ++index)
-        {
-            magic_valid = magic_valid && icon_system[index] == static_cast<u8>(icon_system_magic[index]);
-        }
-
-        if (!magic_valid)
-        {
-            continue;
-        }
-
-        char view_icon[icon_system_icon_name_size + 1];
-
-        for (u32 character = 0; character < icon_system_icon_name_size; ++character)
-        {
-            view_icon[character] = static_cast<char>(icon_system[icon_system_list_icon + character]);
-        }
-
-        view_icon[icon_system_icon_name_size] = '\0';
-        log_debug("Save icon: %s", view_icon);
-
-        if (icon_system[icon_system_title] != 0)
-        {
-            DecodeShiftJis(icon_system + icon_system_title, MemoryCardSave::encoded_title_bytes,
-                           ReadU16(icon_system + icon_system_title_line_break), save.m_title, sizeof(save.m_title));
-        }
-
-        log_debug("Save title: %s", save.m_title);
-
-        char icon_path[145];
-        u32 icon_path_length = 0;
-        icon_path[icon_path_length++] = '/';
-
-        for (u32 character = 0; character < 32 && name[character] != '\0'; ++character)
-        {
-            icon_path[icon_path_length++] = name[character];
-        }
-
-        icon_path[icon_path_length++] = '/';
-
-        for (u32 character = 0; character < icon_system_icon_name_size && view_icon[character] != '\0'; ++character)
-        {
-            icon_path[icon_path_length++] = view_icon[character];
-        }
-
-        icon_path[icon_path_length] = '\0';
-
-        s32 icon_entry_count = 0;
-        succeeded = ee_memory_card_get_directory(
-            &m_sif, &m_client, memory_card_directory_request,
-            memory_card_result_buffer, icon_path, static_cast<s32>(port), 0, 0, 1,
-            memory_card_icon_entry,
-            &icon_entry_count, 1000000);
-
-        if (!succeeded || icon_entry_count != 1)
-        {
-            log_debug("icon model metadata unavailable");
-            continue;
-        }
-
-        const volatile u8 *icon_entry = static_cast<const volatile u8 *>(ee_uncached(memory_card_icon_entry));
-        const u32 icon_size = (u32)icon_entry[16]
-            | ((u32)icon_entry[17] << 8)
-            | ((u32)icon_entry[18] << 16)
-            | ((u32)icon_entry[19] << 24);
-        log_debug("Save icon model size: %u bytes", icon_size);
-
-        if (icon_size == 0)
-        {
-            continue;
-        }
-
-        for (u32 character = 0; character < sizeof(save.m_icon_path); ++character)
-        {
-            save.m_icon_path[character] = icon_path[character];
-
-            if (icon_path[character] == '\0')
-            {
-                break;
-            }
-        }
-
-        save.m_icon_size = icon_size;
-        save.m_icon_available = true;
-
-        for (u32 light = 0; light < ARRAY_SIZE(save.m_light_directions); ++light)
-        {
-            for (u32 component = 0; component < ARRAY_SIZE(save.m_light_directions[0]); ++component)
-            {
-                save.m_light_directions[light][component] =
-                    ReadFloat(icon_system + icon_system_light_directions + light * 16 + component * 4);
-                save.m_light_colors[light][component] =
-                    ReadFloat(icon_system + icon_system_light_colors + light * 16 + component * 4);
-            }
-        }
-
-        for (u32 component = 0; component < ARRAY_SIZE(save.m_ambient); ++component)
-        {
-            save.m_ambient[component] =
-                ReadFloat(icon_system + icon_system_ambient + component * 4);
-        }
-
-    }
+    m_icon_selection = m_selection;
+    m_icon_load_delay = 8;
+    m_icon_load_pending = m_open && HasSaves();
 }
 
-void MemoryCardBrowser::ReadSelectedSize()
+void MemoryCardBrowser::FinishIconRead(u32 bytes, bool failed)
 {
-    if (!HasSaves() || IsLoading())
+    MemoryCardSave& save = *m_job_save;
+    const bool wanted = &save == m_icon_request;
+
+    if (!wanted)
     {
+        FreeJobBuffer();
         return;
     }
 
-    auto& save = Saves()[m_selection];
+    m_icon_request = nullptr;
 
-    if (save.m_size_known)
+    if (failed || bytes != save.m_icon_size)
     {
+        log_warning("selected icon read failed");
+        save.m_icon_load_failed = true;
+        FreeJobBuffer();
         return;
     }
 
-    char path[36] = {'/'};
-    u32 length = 1;
+    const volatile u8 *icon_data = static_cast<const volatile u8 *>(ee_uncached(m_job_buffer));
+    IconModelSummary summary{};
 
-    for (char character : save.m_directory_name)
+    if (!ParseIconModel(icon_data, save.m_icon_size, summary))
     {
-        if (character == 0)
-        {
-            break;
-        }
-
-        path[length++] = character;
+        log_warning("selected icon is invalid");
+        save.m_icon_load_failed = true;
+        FreeJobBuffer();
+        return;
     }
 
-    path[length++] = '/';
-    path[length] = '*';
+    u16 *texture = static_cast<u16 *>(m_memory_resource.Allocate(icon_texture_size, 64));
+    u32 encoded_size = 0;
 
-    u32 bytes = 0;
-
-    for (s32 mode = 0;; mode = 1)
+    if (!DecodeIconTexture(icon_data, save.m_icon_size, summary, texture, encoded_size))
     {
-        s32 count = 0;
-        const bool listed = ee_memory_card_get_directory(
-            &m_sif, &m_client, memory_card_directory_request, memory_card_result_buffer,
-            path, static_cast<s32>(m_port), 0, mode, memory_card_directory_batch_size,
-            memory_card_directory_entries, &count, 10000000);
-        const bool count_valid = count >= 0 && count <= memory_card_directory_batch_size;
-
-        if (!listed || !count_valid)
-        {
-            return;
-        }
-
-        const auto* entries = static_cast<const volatile u8*>(ee_uncached(memory_card_directory_entries));
-
-        for (s32 index = 0; index < count; ++index)
-        {
-            const auto* entry = entries + index * EE_MEMORY_CARD_DIRECTORY_ENTRY_SIZE;
-            const u32 file_size = ReadU32(entry + 16);
-
-            if ((ReadU16(entry + 20) & MC_ATTRIBUTE_DIRECTORY) != 0 || file_size > 0xffffffffu - bytes)
-            {
-                return;
-            }
-
-            bytes += file_size;
-        }
-
-        if (count < memory_card_directory_batch_size)
-        {
-            save.m_size_bytes = bytes;
-            save.m_size_known = true;
-            return;
-        }
+        log_warning("selected icon texture decode failed");
+        save.m_icon_load_failed = true;
+        m_memory_resource.Deallocate(texture, icon_texture_size, 64);
+        FreeJobBuffer();
+        return;
     }
+
+    save.m_model = m_job_buffer;
+    save.m_texture = texture;
+    save.m_summary = summary;
+    m_job_buffer = nullptr;
+    m_job_save = nullptr;
+    log_debug("selected icon loaded");
 }
 
 void MemoryCardBrowser::Open()
 {
     m_open = true;
     m_slot_slide = 0.0f;
+    u32 port = 0;
+
     // Open on slot 1 unless only slot 2 holds a card.
-    ShowSlot(!m_presence.m_present[0] && m_presence.m_present[1] ? 1 : 0);
+    if (!m_present[0] && m_present[1])
+    {
+        port = 1;
+    }
+
+    ShowSlot(port);
 }
 
 void MemoryCardBrowser::Close()
@@ -1008,21 +817,28 @@ void MemoryCardBrowser::Close()
     m_icon_transition = 0.0f;
     m_icon_load_pending = false;
     m_icon_load_delay = 0;
-    m_loader.m_requested_save = nullptr;
+    m_icon_request = nullptr;
 }
 
 bool MemoryCardBrowser::SwitchSlot(int direction)
 {
-    const u32 port = direction < 0 ? 0 : 1;
+    u32 port = 1;
+    float slide = 1.0f;
 
-    if (port == m_port || m_scan_pending)
+    if (direction < 0)
+    {
+        port = 0;
+        slide = -1.0f;
+    }
+
+    if (port == m_port)
     {
         return false;
     }
 
     UnloadSelectedIcon();
     ShowSlot(port);
-    m_slot_slide = direction < 0 ? -1.0f : 1.0f;
+    m_slot_slide = slide;
     return true;
 }
 
@@ -1040,28 +856,17 @@ void MemoryCardBrowser::ShowSlot(u32 port)
     m_icon_selection = m_selection;
     m_icon_transition = 0.0f;
     m_marquee_time = 0.0f;
-    m_loader.m_requested_save = nullptr;
+    m_icon_request = nullptr;
     m_icon_load_pending = false;
 
+    // An unread slot shows "Reading..." until its scan finishes.
     if (!m_scanned[port])
     {
-        RequestScan();
         return;
     }
 
     m_icon_load_delay = 8;
     m_icon_load_pending = HasSaves();
-}
-
-void MemoryCardBrowser::RequestScan()
-{
-    UnloadSelectedIcon();
-    m_icon_transition = 0.0f;
-    m_icon_load_pending = false;
-    m_loader.m_requested_save = nullptr;
-    m_scan_pending = true;
-    // Show "Reading..." for a frame before the scan blocks the menu.
-    m_scan_delay = 2;
 }
 
 void MemoryCardBrowser::UnloadSelectedIcon()
@@ -1070,38 +875,6 @@ void MemoryCardBrowser::UnloadSelectedIcon()
     {
         UnloadMemoryCardIcon(m_memory_resource, Saves()[m_icon_selection]);
     }
-}
-
-void MemoryCardBrowser::FinishScan()
-{
-    if (m_scan_delay != 0)
-    {
-        --m_scan_delay;
-        return;
-    }
-
-    if (IsLoading())
-    {
-        return;
-    }
-
-    Scan(m_port);
-    m_scan_pending = false;
-
-    if (!m_open)
-    {
-        return;
-    }
-
-    if (m_selection >= Saves().Size())
-    {
-        m_selection = 0;
-        m_menu_position = 0.0f;
-    }
-
-    m_icon_selection = m_selection;
-    m_icon_load_delay = 8;
-    m_icon_load_pending = HasSaves();
 }
 
 int MemoryCardBrowser::MoveSelection(int direction)
@@ -1121,17 +894,13 @@ int MemoryCardBrowser::MoveSelection(int direction)
 
     m_marquee_time = 0.0f;
     m_icon_load_pending = false;
-    m_loader.m_requested_save = nullptr;
+    m_icon_request = nullptr;
     return direction;
 }
 
 void MemoryCardBrowser::Update()
 {
-    if (m_scan_pending)
-    {
-        FinishScan();
-    }
-
+    ReadFeed();
     m_slot_slide *= 0.8f;
 
     if (m_slot_slide > -0.01f && m_slot_slide < 0.01f)
@@ -1147,14 +916,12 @@ void MemoryCardBrowser::Update()
         }
         else
         {
-            m_loader.m_requested_save =
-                &Saves()[m_selection];
+            m_icon_request = &Saves()[m_selection];
             m_icon_load_pending = false;
         }
     }
 
-    UpdateIconLoader();
-    UpdatePresence();
+    StartJob();
 
     if (m_open && HasSaves() && m_icon_selection != m_selection)
     {
@@ -1358,17 +1125,22 @@ u32 MemoryCardBrowser::Slot() const
 
 MemoryCardSlotState MemoryCardBrowser::SlotState() const
 {
-    if (m_scan_pending)
+    if (!m_scanned[m_port])
     {
         return MemoryCardSlotState::Reading;
     }
 
-    if (!m_presence.m_present[m_port])
+    if (!m_present[m_port])
     {
         return MemoryCardSlotState::NoCard;
     }
 
-    return HasSaves() ? MemoryCardSlotState::Saves : MemoryCardSlotState::Empty;
+    if (!HasSaves())
+    {
+        return MemoryCardSlotState::Empty;
+    }
+
+    return MemoryCardSlotState::Saves;
 }
 
 bool MemoryCardBrowser::IsOpen() const
@@ -1376,74 +1148,7 @@ bool MemoryCardBrowser::IsOpen() const
     return m_open;
 }
 
-bool MemoryCardBrowser::IsLoading() const
-{
-    return m_loader.m_state != MemoryCardIconLoadState::Idle || m_presence.m_operation.active;
-}
-
 bool MemoryCardBrowser::IsCardPresent(u32 port) const
 {
-    return port < 2 && m_presence.m_present[port];
-}
-
-void MemoryCardBrowser::UpdatePresence()
-{
-    if (!m_initialized)
-    {
-        return;
-    }
-
-    if (m_presence.m_operation.active)
-    {
-        s32 result;
-        const ee_memory_card_async_status status = ee_memory_card_poll(&m_sif, &m_presence.m_operation, &result);
-
-        if (status == EE_MEMORY_CARD_ASYNC_PENDING)
-        {
-            return;
-        }
-
-        if (status == EE_MEMORY_CARD_ASYNC_COMPLETE)
-        {
-            const u32 port = m_presence.m_port;
-            const bool present = m_presence.m_operation.card_type == EE_MEMORY_CARD_TYPE_PS2;
-
-            // A card was inserted or removed: read the slot again before showing it.
-            if (present != m_presence.m_present[port])
-            {
-                m_scanned[port] = false;
-
-                if (m_open && port == m_port && !m_scan_pending)
-                {
-                    RequestScan();
-                }
-            }
-
-            m_presence.m_present[port] = present;
-        }
-
-        m_presence.m_port ^= 1;
-        m_presence.m_delay = presence_interval_frames;
-        return;
-    }
-
-    if (m_presence.m_delay != 0)
-    {
-        --m_presence.m_delay;
-        return;
-    }
-
-    if (m_loader.m_state != MemoryCardIconLoadState::Idle || m_scan_pending)
-    {
-        return;
-    }
-
-    const bool started = ee_memory_card_get_info_async(
-        &m_sif, &m_client, presence_request_buffer, presence_result_buffer, presence_end_parameter,
-        static_cast<s32>(m_presence.m_port), 0, &m_presence.m_operation, 1000000);
-
-    if (!started)
-    {
-        m_presence.m_delay = presence_interval_frames;
-    }
+    return port < 2 && m_present[port];
 }

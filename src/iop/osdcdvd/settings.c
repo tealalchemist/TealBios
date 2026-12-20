@@ -311,8 +311,15 @@ static bool holds_settings(const u8* block, u32 settings)
         && block_settings(block) == settings;
 }
 
-u32 osd_disc_settings_rpc(int function, u32 input)
+u32 osd_disc_settings_rpc(int function, const u32 *words, u32 size)
 {
+    if (size != sizeof(u32))
+    {
+        return 0;
+    }
+
+    const u32 input = words[0];
+
     u8 blocks[CONFIG_BLOCK_COUNT][CONFIG_BLOCK_SIZE];
 
     if (!read_config(blocks))

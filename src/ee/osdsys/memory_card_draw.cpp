@@ -659,7 +659,7 @@ static u16 DrawWrappedSaveTitle(const gs_display_config& display, const Font& fo
     return y;
 }
 
-void MemoryCardBrowser::DrawDetails(float pulse_phase, float opacity, bool size_pending,
+void MemoryCardBrowser::DrawDetails(float pulse_phase, float opacity,
                                     SaveDetailsView view, bool delete_selected) const
 {
     if (!HasSaves())
@@ -762,10 +762,6 @@ void MemoryCardBrowser::DrawDetails(float pulse_phase, float opacity, bool size_
     if (save.m_size_known)
     {
         size_value = StringView{size, digits + sizeof(suffix) - 1};
-    }
-    else if (size_pending)
-    {
-        size_value = StringView{"Reading..."};
     }
 
     char modified[] = "0000-00-00 00:00";

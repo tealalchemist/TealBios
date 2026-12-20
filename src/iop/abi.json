@@ -1365,6 +1365,46 @@
         ]
       }
     },
+    "osdmc": {
+      "imports": {
+        "sysclib@0101": [
+          "memcmp",
+          "memcpy",
+          "memset"
+        ],
+        "intrman@0102": [
+          "iop_cpu_suspend_interrupts",
+          "iop_cpu_resume_interrupts"
+        ],
+        "thbase@0101": [
+          "iop_create_thread",
+          "iop_delete_thread",
+          "iop_start_thread",
+          "iop_get_thread_id",
+          "iop_delay_thread",
+          "iop_sleep_thread"
+        ],
+        "sifcmd@0101": [
+          "iop_sif_init_rpc",
+          "iop_sif_register_rpc",
+          "iop_sif_set_rpc_queue",
+          "iop_sif_get_next_request",
+          "iop_sif_execute_request"
+        ],
+        "sifman@0101": [
+          "iop_sif_set_dma",
+          "iop_sif_dma_status"
+        ],
+        "mcman@0101": [
+          "iop_mc_detect_card",
+          "iop_mc_open",
+          "iop_mc_close",
+          "iop_mc_read",
+          "iop_mc_get_directory",
+          "iop_mc_get_type"
+        ]
+      }
+    },
     "osdaudio": {
       "imports": {
         "thbase@0101": [

@@ -613,8 +613,14 @@ static void receive_ambience(void *packet, MAYBE_UNUSED void *argument)
     ambience_playing = true;
 }
 
-static u32 control_audio(int function, u32 request)
+static u32 control_audio(int function, const u32 *words, u32 size)
 {
+    if (size != sizeof(u32))
+    {
+        return 0;
+    }
+
+    const u32 request = words[0];
     const u32 frame = request & 0xffff;
 
     if (function == OSD_AUDIO_FADE)

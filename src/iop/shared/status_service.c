@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Teal Alchemist
 // SPDX-License-Identifier: MIT-0
 
+#include <common/bit.h>
 #include <common/compiler.h>
 #include <ipc/osd_status.h>
 #include <iop/sifcmd/sifcmd.h>
@@ -17,14 +18,14 @@ enum
 
 static struct iop_sif_rpc_queue queue;
 static struct iop_sif_rpc_server server;
-static u32 rpc_buffer[4] ALIGN(16);
+static u32 rpc_buffer[OSD_STATUS_REQUEST_LIMIT / 4] ALIGN(16);
 static osd_status_packet packet ALIGN(16);
 static u32 destination;
 static u32 sequence;
 static int dma_id;
 static u32 service_id;
 static u32 poll_interval;
-static u32 (*control_status)(int function, u32 input);
+static u32 (*control_status)(int function, const u32 *words, u32 size);
 static bool (*sample_status)(u32 *first, u32 *second);
 
 static bool dma_pending()
@@ -35,21 +36,33 @@ static bool dma_pending()
 static void *handle_request(int function, void *buffer, int size)
 {
     u32 *words = buffer;
-    const u32 address = words[0];
-    words[0] = 0;
 
-    if (size != 4)
+    const bool whole_words = ALIGN_DOWN((u32)size, sizeof(u32)) == (u32)size;
+    const bool size_valid = size >= (int)sizeof(u32) && size <= OSD_STATUS_REQUEST_LIMIT && whole_words;
+    if (!size_valid)
     {
+        words[0] = 0;
         return buffer;
     }
 
     if (function != OSD_STATUS_SET_DESTINATION)
     {
+        u32 answer = 0;
+
         if (control_status != nullptr)
         {
-            words[0] = control_status(function, address);
+            answer = control_status(function, words, (u32)size);
         }
 
+        words[0] = answer;
+        return buffer;
+    }
+
+    const u32 address = words[0];
+    words[0] = 0;
+
+    if (size != sizeof(u32))
+    {
         return buffer;
     }
 
@@ -154,7 +167,7 @@ static void publisher_thread(MAYBE_UNUSED void *argument)
 
 bool osd_status_start(u32 service, u32 interval_us,
                       bool (*sample)(u32 *first, u32 *second),
-                      u32 (*control)(int function, u32 input))
+                      u32 (*control)(int function, const u32 *words, u32 size))
 {
     service_id = service;
     poll_interval = interval_us;

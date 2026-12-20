@@ -93,7 +93,6 @@ private:
     void DrawMemoryCardTransition() const;
     void DrawConnections(const Font& font) const;
 
-    bool m_save_size_pending{};
     bool m_delete_selected{};
     bool m_delete_unavailable{};
     Gamepad& m_gamepad;

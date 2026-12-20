@@ -3,10 +3,11 @@
 
 #pragma once
 
-#include <ee/shared/memory_card.h>
+#include <ipc/osd_memory_card.h>
 
 #include <ee/osdsys/dynamic_array.hpp>
 #include <ee/osdsys/memory_resource.hpp>
+#include <ee/osdsys/status_feed.hpp>
 
 // Save icon textures are 128x128 16-bit pixels, either raw or run-length
 // encoded. Texture types up to 7 are raw; 15 is compressed.
@@ -81,6 +82,8 @@ public:
     MemoryCardBrowser(FreeListMemoryResource& memory_resource,
                       ee_sif_command_context& sif);
     bool Initialize(ee_sif_rpc_client& loadfile, u8* loadfile_buffer);
+    // Ends OSDMC's work and its DMA before a program starts.
+    bool Stop();
     // Opens on slot 1, or slot 2 when only it holds a card.
     void Open();
     void Close();
@@ -95,71 +98,55 @@ public:
     void UpdatePreview(float idle_yaw, float stick_x, float stick_y, int zoom_direction);
     bool HasSaves() const;
     bool IsOpen() const;
-    bool IsLoading() const;
-    // Whether a PS2 memory card is in port 0 or 1, refreshed about once a second.
+    // Whether a PS2 memory card is in port 0 or 1, as OSDMC last reported.
     bool IsCardPresent(u32 port) const;
     void Draw(float yaw, float pitch, float pulse_phase) const;
     void DrawScene(float yaw, float pitch, float pulse_phase, float icon_visibility) const;
-    void ReadSelectedSize();
-    void DrawDetails(float pulse_phase, float opacity, bool size_pending,
-                     SaveDetailsView view, bool delete_selected) const;
+    void DrawDetails(float pulse_phase, float opacity, SaveDetailsView view,
+                     bool delete_selected) const;
     // shift moves the title, list and hint right, for the submenu transition.
     void DrawTitles(float pulse_phase, float opacity, u16 shift = 0) const;
 
 private:
-    enum class MemoryCardIconLoadState : u8
+    // The OSDMC request in flight. OSDMC runs one at a time.
+    enum class CardJob : u8
     {
-        Idle,
-        Opening,
-        Reading,
-        Closing,
+        None,
+        Scan,
+        Icon,
     };
 
-    struct MemoryCardIconLoader
-    {
-        ee_memory_card_async_operation m_operation ALIGN(64);
-        MemoryCardIconLoadState m_state;
-        MemoryCardSave *m_requested_save;
-        MemoryCardSave *m_active_save;
-        u8 *m_model;
-        s32 m_descriptor;
-        s32 m_bytes_read;
-    };
-
-    struct PresenceCheck
-    {
-        ee_memory_card_async_operation m_operation ALIGN(64);
-        u32 m_port;
-        u32 m_delay;
-        bool m_present[2];
-    };
-
-    void Scan(u32 port);
     void ShowSlot(u32 port);
-    void RequestScan();
-    void FinishScan();
     void UnloadSelectedIcon();
     DynamicArray<MemoryCardSave>& Saves();
     const DynamicArray<MemoryCardSave>& Saves() const;
-    void UpdatePresence();
-    bool BeginIconLoad(MemoryCardSave& save);
-    bool FinishIconLoad();
-    void ResetIconLoader();
-    void UpdateIconLoader();
+    void ReadFeed();
+    void StartJob();
+    void StartScan(u32 port);
+    void StartIconRead(MemoryCardSave& save);
+    void FinishScan(u32 count, bool failed);
+    void FinishIconRead(u32 bytes, bool failed);
+    void FreeJobBuffer();
 
     FreeListMemoryResource& m_memory_resource;
     ee_sif_command_context& m_sif;
-    ee_sif_rpc_client m_client{};
-    // Each slot's saves, read when the slot is first shown.
+    StatusFeed m_feed;
+    // Each slot's saves. A slot is read again when its card changes.
     DynamicArray<MemoryCardSave> m_card_saves[2];
     bool m_scanned[2]{};
+    bool m_scan_wanted[2]{};
+    bool m_present[2]{};
     u32 m_port{};
-    bool m_scan_pending{};
-    u32 m_scan_delay{};
+    CardJob m_job{};
+    u32 m_job_port{};
+    u32 m_job_ticket{};
+    MemoryCardSave* m_job_save{};
+    u8* m_job_buffer{};
+    u32 m_job_buffer_size{};
+    // The save whose icon should load next.
+    MemoryCardSave* m_icon_request{};
     // The list slides in from the side after a slot switch: -1 or 1 to 0.
     float m_slot_slide{};
-    MemoryCardIconLoader m_loader{};
-    PresenceCheck m_presence{};
     bool m_initialized{};
     u32 m_selection{};
     u32 m_icon_selection{};
