@@ -14,7 +14,10 @@ HEADER = struct.Struct("<4s8I2Hf")
 VERTEX = struct.Struct("<3f")
 FACE = struct.Struct("<4Bf")
 COLUMN = struct.Struct("<7f4B")
-SHOT = struct.Struct("<I15f")
+SHOT = struct.Struct("<2H15f")
+
+# Which ends of a shot's camera move ease. Moves between cuts stay at speed.
+EASING = {"none": 0, "in": 1, "out": 2, "both": 3}
 
 VERTICES = (
     (-0.5, 0, -0.5), (0.5, 0, -0.5), (0.5, 0, 0.5), (-0.5, 0, 0.5),
@@ -68,7 +71,8 @@ def bake_shots(spec):
     for shot in spec["shots"]:
         frames = shot["frames"]
         eye, target, up = shot["eye"], shot["target"], shot["up"]
-        if (not isinstance(frames, int) or not 2 <= frames <= 600
+        easing = EASING.get(shot.get("ease"))
+        if (easing is None or not isinstance(frames, int) or not 2 <= frames <= 600
                 or len(eye) != 2 or len(target) != 2
                 or up not in ([0, 1, 0], [0, 0, -1])
                 or any(len(point) != 3 or any(not math.isfinite(v) or abs(v) > 128
@@ -77,8 +81,8 @@ def bake_shots(spec):
                 or any(position[1] - aim[1] < 0.1 for position, aim in zip(eye, target))
                 or (up == [0, 1, 0] and not all(
                     position[2] - aim[2] >= 0.1 for position, aim in zip(eye, target)))):
-            raise ValueError("Each shot needs a valid duration and two downward camera poses")
-        shots.append(SHOT.pack(frames, *eye[0], *eye[1], *target[0], *target[1], *up))
+            raise ValueError("Each shot needs an easing, a valid duration and two downward camera poses")
+        shots.append(SHOT.pack(frames, easing, *eye[0], *eye[1], *target[0], *target[1], *up))
 
     if not 1 <= len(shots) <= 16:
         raise ValueError("The scene must contain 1–16 shots")
@@ -107,7 +111,7 @@ def bake(spec):
     faces = append(FACE.pack(*face) for face in FACES)
     instances = append(columns)
     camera = append(shots)
-    HEADER.pack_into(data, 0, b"OSDI", 3, len(data), vertices, faces,
+    HEADER.pack_into(data, 0, b"OSDI", 4, len(data), vertices, faces,
                      instances, len(columns), camera, len(shots), settle_begin, settle_end, settled_height)
     return data
 

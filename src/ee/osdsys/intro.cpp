@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT-0
 
 #include <ee/osdsys/accent.hpp>
+#include <ee/osdsys/gamepad.hpp>
 #include <ee/osdsys/intro.hpp>
 
 #include <ee/osdsys/math.hpp>
@@ -50,9 +51,16 @@ struct IntroColumn
     Color m_color;
 };
 
+// Which ends of a shot's camera move ease. Moves between cuts stay at speed.
+constexpr u16 intro_ease_none = 0;
+constexpr u16 intro_ease_in = 1;
+constexpr u16 intro_ease_out = 2;
+constexpr u16 intro_ease_both = 3;
+
 struct IntroShot
 {
-    u32 m_frames;
+    u16 m_frames;
+    u16 m_easing;
     IntroVertex m_eye[2];
     IntroVertex m_target[2];
     IntroVertex m_up;
@@ -102,7 +110,7 @@ static bool ValidateScene(const u8* data, u32 size, const IntroHeader& header)
 {
     // Written by tools/bake_intro.py.
     constexpr u32 magic = 0x4944534f; // OSDI
-    constexpr u32 version = 3;
+    constexpr u32 version = 4;
     const bool identity_valid = header.m_magic == magic && header.m_version == version && header.m_size == size;
     const bool settle_valid = header.m_settle_begin < header.m_settle_end
                            && InRange(header.m_settled_height, 0.05f, 16.0f);
@@ -182,8 +190,9 @@ static bool ValidateScene(const u8* data, u32 size, const IntroHeader& header)
         const bool overhead_up = shot.m_up.m_y == 0.0f && shot.m_up.m_z == -1.0f;
         const bool frames_valid = shot.m_frames >= 2 && shot.m_frames <= intro_shot_frame_limit;
         const bool up_valid = shot.m_up.m_x == 0.0f && (world_up || overhead_up);
+        const bool easing_valid = shot.m_easing <= intro_ease_both;
 
-        if (!frames_valid || !up_valid)
+        if (!frames_valid || !up_valid || !easing_valid)
         {
             return false;
         }
@@ -256,9 +265,29 @@ struct IntroCamera
     IntroVertex m_forward;
 };
 
+// Progress along a shot's camera move. An eased end uses half of a smooth
+// step, so the camera leaves the other end at speed instead of stopping.
+static float ShotProgress(const IntroShot& shot, u32 frame)
+{
+    const float progress = static_cast<float>(frame) / (shot.m_frames - 1);
+
+    switch (shot.m_easing)
+    {
+    case intro_ease_in:
+        return 2.0f * OsdSmoothStep(progress * 0.5f);
+    case intro_ease_out:
+        return 2.0f * OsdSmoothStep(0.5f + progress * 0.5f) - 1.0f;
+    case intro_ease_both:
+        return OsdSmoothStep(progress);
+    case intro_ease_none:
+    default:
+        return progress;
+    }
+}
+
 static IntroCamera EvaluateCamera(const IntroShot& shot, u32 frame)
 {
-    const float time = OsdSmoothStep(static_cast<float>(frame) / (shot.m_frames - 1));
+    const float time = ShotProgress(shot, frame);
     const IntroVertex eye = Interpolate(shot.m_eye, time);
     const IntroVertex target = Interpolate(shot.m_target, time);
 
@@ -317,19 +346,178 @@ static bool ProjectIntroVertex(const IntroCamera& camera, IntroVertex point,
     return true;
 }
 
+// Spreads value's bits so nearby inputs give unrelated outputs.
+static u32 Hash(u32 value)
+{
+    value ^= value >> 16;
+    value *= 0x7feb352d;
+    value ^= value >> 15;
+    value *= 0x846ca68b;
+    value ^= value >> 16;
+    return value;
+}
+
+// A number in [0, 1) fixed by its inputs, so every playback looks the same.
+static float Random(u32 mote, u32 cycle, u32 salt)
+{
+    const u32 bits = Hash(Hash(Hash(mote) + cycle) + salt);
+    return static_cast<float>(bits >> 8) / 16777216.0f;
+}
+
+// Small lights drifting up through the columns. Their parallax shows depth
+// while the camera pans.
+class IntroMotes
+{
+public:
+    static constexpr u32 count = 40;
+
+    IntroMotes(const IntroColumn* columns, u32 column_count);
+    // Where a mote is at frame, and its brightness from 0 to 1.
+    float Evaluate(u32 index, u32 frame, IntroVertex& position);
+
+private:
+    // 16 bytes, so indexing needs no 64-bit multiply, which OSDSYS lacks.
+    struct Mote
+    {
+        IntroVertex m_origin;
+        float m_brightness;
+    };
+
+    static_assert(sizeof(Mote) == 16);
+
+    void Spawn(u32 index, u32 cycle);
+
+    static constexpr u32 unspawned = 0xffffffff;
+
+    const IntroColumn* m_columns;
+    u32 m_column_count;
+    float m_minimum_x;
+    float m_maximum_x;
+    float m_minimum_z;
+    float m_maximum_z;
+    Mote m_motes[count];
+    // The life each mote was last placed for.
+    u32 m_cycles[count];
+};
+
+IntroMotes::IntroMotes(const IntroColumn* columns, u32 column_count)
+  : m_columns{columns}
+  , m_column_count{column_count}
+  , m_minimum_x{columns[0].m_x}
+  , m_maximum_x{columns[0].m_x}
+  , m_minimum_z{columns[0].m_z}
+  , m_maximum_z{columns[0].m_z}
+{
+    for (u32 index = 1; index < column_count; ++index)
+    {
+        const auto& column = columns[index];
+
+        if (column.m_x < m_minimum_x)
+        {
+            m_minimum_x = column.m_x;
+        }
+
+        if (column.m_x > m_maximum_x)
+        {
+            m_maximum_x = column.m_x;
+        }
+
+        if (column.m_z < m_minimum_z)
+        {
+            m_minimum_z = column.m_z;
+        }
+
+        if (column.m_z > m_maximum_z)
+        {
+            m_maximum_z = column.m_z;
+        }
+    }
+
+    for (auto& cycle : m_cycles)
+    {
+        cycle = unspawned;
+    }
+}
+
+// Places a mote for one life, brighter the closer it starts to a column.
+void IntroMotes::Spawn(u32 index, u32 cycle)
+{
+    constexpr float margin = 0.6f;
+    auto& mote = m_motes[index];
+    const float x_span = m_maximum_x - m_minimum_x + 2.0f * margin;
+    const float z_span = m_maximum_z - m_minimum_z;
+
+    mote.m_origin =
+    {
+        .m_x = m_minimum_x - margin + Random(index, cycle, 0) * x_span,
+        .m_y = 0.15f + Random(index, cycle, 1) * 1.6f,
+        .m_z = m_minimum_z + Random(index, cycle, 2) * z_span,
+    };
+
+    float nearest = 1.0e9f;
+
+    for (u32 column = 0; column < m_column_count; ++column)
+    {
+        const float dx = m_columns[column].m_x - mote.m_origin.m_x;
+        const float dz = m_columns[column].m_z - mote.m_origin.m_z;
+        const float distance = dx * dx + dz * dz;
+
+        if (distance < nearest)
+        {
+            nearest = distance;
+        }
+    }
+
+    mote.m_brightness = 0.35f + 0.65f / (1.0f + nearest * 2.0f);
+    m_cycles[index] = cycle;
+}
+
+float IntroMotes::Evaluate(u32 index, u32 frame, IntroVertex& position)
+{
+    constexpr float full_turn = 6.283185307f;
+    constexpr float rise = 1.6f;
+    constexpr float sway = 0.16f;
+    const u32 life = 240 + static_cast<u32>(Random(index, 0, 3) * 180.0f);
+    const u32 age_frames = frame + static_cast<u32>(Random(index, 0, 4) * static_cast<float>(life));
+    const u32 cycle = age_frames / life;
+    const float age = static_cast<float>(age_frames % life) / static_cast<float>(life);
+
+    if (m_cycles[index] != cycle)
+    {
+        Spawn(index, cycle);
+    }
+
+    const auto& mote = m_motes[index];
+    const float sway_angle = Random(index, 0, 5) * full_turn + static_cast<float>(frame) * 0.021f;
+
+    position =
+    {
+        .m_x = mote.m_origin.m_x + Sin(sway_angle) * sway,
+        .m_y = mote.m_origin.m_y + age * rise,
+        .m_z = mote.m_origin.m_z + Cos(sway_angle * 0.8f) * sway * 0.7f,
+    };
+
+    return mote.m_brightness * Sin(age * full_turn * 0.5f);
+}
+
 class IntroLighting
 {
 public:
     IntroLighting();
-    void Draw(const IntroCamera& camera, const IntroColumn* columns, const float* heights,
-              u32 column_count, float motion, float opacity) const;
+    // Draws the floor and column glows. Returns the light texture, which
+    // stays valid until the frame is presented.
+    u32 Draw(const IntroCamera& camera, const IntroColumn* columns, const float* heights,
+             u32 column_count, float motion, float opacity) const;
+    // Drawn in the column depth pass, so columns hide the motes behind them.
+    void DrawMotes(u32 texture, const IntroCamera& camera, IntroMotes& motes, u32 frame,
+                   float opacity) const;
 
 private:
     static constexpr u16 width = 64;
     static constexpr u16 height = 32;
 
     void DrawLight(u32 texture, const IntroCamera& camera, IntroVertex point,
-                   float radius_x, float radius_y, Color color) const;
+                   float radius_x, float radius_y, Color color, bool depth_tested = false) const;
 
     alignas(16) u32 m_pixels[width * height];
 };
@@ -358,7 +546,7 @@ IntroLighting::IntroLighting()
 }
 
 void IntroLighting::DrawLight(u32 texture, const IntroCamera& camera, IntroVertex point,
-                              float radius_x, float radius_y, Color color) const
+                              float radius_x, float radius_y, Color color, bool depth_tested) const
 {
     SolidVertex center;
 
@@ -384,13 +572,20 @@ void IntroLighting::DrawLight(u32 texture, const IntroCamera& camera, IntroVerte
         return;
     }
 
+    u32 depth = 0;
+
+    if (depth_tested)
+    {
+        depth = center.m_z;
+    }
+
     BlitTexture(&display, texture, width, height, 0, 0,
                 static_cast<u16>(2 * half_width), static_cast<u16>(2 * half_height),
-                color, true, true, true, static_cast<s16>(GS_FIXED(x)), static_cast<s16>(GS_FIXED(y)));
+                color, true, true, true, static_cast<s16>(GS_FIXED(x)), static_cast<s16>(GS_FIXED(y)), depth);
 }
 
-void IntroLighting::Draw(const IntroCamera& camera, const IntroColumn* columns, const float* heights,
-                         u32 column_count, float motion, float opacity) const
+u32 IntroLighting::Draw(const IntroCamera& camera, const IntroColumn* columns, const float* heights,
+                        u32 column_count, float motion, float opacity) const
 {
     const u32 texture = g_renderer->UploadTexture(width, height, GS_PSMCT32, m_pixels);
     SetAdditiveBlending();
@@ -448,6 +643,30 @@ void IntroLighting::Draw(const IntroCamera& camera, const IntroColumn* columns, 
 
             DrawLight(texture, camera, middle, 2.9f, 2.3f, haze);
         }
+    }
+
+    return texture;
+}
+
+void IntroLighting::DrawMotes(u32 texture, const IntroCamera& camera, IntroMotes& motes, u32 frame,
+                              float opacity) const
+{
+    SetAdditiveBlending();
+
+    for (u32 index = 0; index < IntroMotes::count; ++index)
+    {
+        IntroVertex position;
+        const float brightness = motes.Evaluate(index, frame, position);
+        const u8 alpha = static_cast<u8>(brightness * 128.0f * opacity);
+
+        if (alpha == 0)
+        {
+            continue;
+        }
+
+        const Color mote = OsdAccent(230, alpha);
+
+        DrawLight(texture, camera, position, 0.09f, 0.09f, mote, true);
     }
 }
 
@@ -551,7 +770,7 @@ static float FadeIn(u32 frame, u32 start, u32 end)
     return OsdSmoothStep(static_cast<float>(frame - start) / (end - start));
 }
 
-bool PlayIntro(const u8* data, usize size, OsdUi& ui)
+bool PlayIntro(const u8* data, usize size, OsdUi& ui, Gamepad& gamepad)
 {
     if (size < sizeof(IntroHeader) || size > intro_capacity)
     {
@@ -586,137 +805,174 @@ bool PlayIntro(const u8* data, usize size, OsdUi& ui)
 
     const auto& display = g_renderer->Display();
     const IntroLighting lighting;
+    IntroMotes motes{columns, header.m_column_count};
     float heights[256];
-    u32 elapsed_frames = 0;
+    constexpr u32 transition_frames = 60;
+    constexpr u32 audio_fade_end = 50;
+    u32 shot_index = 0;
+    auto shot = ReadRecord<IntroShot>(data, header.m_shots, shot_index);
+    u32 shot_frame = 0;
+    // Frames into the fade to the menu, counted from 1, or 0 before it.
+    u32 transition = 0;
+    bool audio_fading = false;
+    IntroCamera camera{};
 
-    for (u32 index = 0; index < header.m_shot_count; ++index)
+    for (u32 elapsed_frames = 0; transition <= transition_frames; ++elapsed_frames)
     {
-        const auto shot = ReadRecord<IntroShot>(data, header.m_shots, index);
-        constexpr u32 transition_frames = 60;
-        const bool final_shot = index + 1 == header.m_shot_count;
-        u32 audio_lead = 60;
+        const bool final_shot = shot_index + 1 == header.m_shot_count;
+        u32 audio_fade = 0;
 
-        if (shot.m_frames < 60)
+        // Read the pad on every frame, so presses during the intro are used
+        // up here instead of reaching the menu.
+        gamepad.Update();
+
+        if (transition == 0)
         {
-            audio_lead = shot.m_frames;
+            camera = EvaluateCamera(shot, shot_frame);
+            u32 audio_lead = 60;
+
+            if (shot.m_frames < audio_lead)
+            {
+                audio_lead = shot.m_frames;
+            }
+
+            if (final_shot && shot_frame == shot.m_frames - audio_lead)
+            {
+                audio_fade = audio_lead + audio_fade_end;
+                audio_fading = true;
+            }
+
+            const bool skipped = gamepad.WasPressed(Button::Start) || gamepad.WasPressed(Button::Cross);
+
+            if (skipped && !audio_fading)
+            {
+                audio_fade = audio_fade_end;
+                audio_fading = true;
+            }
+
+            if (skipped)
+            {
+                transition = 1;
+            }
         }
 
-        u32 end = shot.m_frames;
+        const bool transitioning = transition != 0;
+        const float glow = 1.0f - FadeIn(transition, 10, 50);
+        const u8 column_alpha = static_cast<u8>(0x80 * (1.0f - FadeIn(transition, 0, 30)));
+        const float cube = FadeIn(transition, 20, 53);
+        const float text = FadeIn(transition, 37, transition_frames);
+        const float settle = static_cast<float>(static_cast<s32>(elapsed_frames) - header.m_settle_begin)
+                           / (header.m_settle_end - header.m_settle_begin);
+        float settle_progress = settle;
 
-        if (final_shot)
+        if (settle_progress < 0.0f)
         {
-            end += transition_frames;
+            settle_progress = 0.0f;
+        }
+        else if (settle_progress > 1.0f)
+        {
+            settle_progress = 1.0f;
         }
 
-        for (u32 frame = 0; frame < end; ++frame, ++elapsed_frames)
+        const float motion = 1.0f - OsdSmoothStep(settle_progress);
+
+        for (u32 column_index = 0; column_index < header.m_column_count; ++column_index)
         {
-            const bool transitioning = frame >= shot.m_frames;
-            u32 transition = 0;
-            u32 camera_frame = frame;
+            const auto& column = columns[column_index];
+            float height = header.m_settled_height;
 
-            if (transitioning)
+            if (motion > 0.0f)
             {
-                transition = frame - shot.m_frames + 1;
-                camera_frame = shot.m_frames - 1;
+                const float unsettled_height = column.m_base_height + column.m_amplitude
+                                             * Sin(column.m_phase + elapsed_frames * column.m_speed);
+                height += motion * (unsettled_height - height);
             }
 
-            const IntroCamera camera = EvaluateCamera(shot, camera_frame);
-            const float glow = 1.0f - FadeIn(transition, 10, 50);
-            const u8 column_alpha = static_cast<u8>(0x80 * (1.0f - FadeIn(transition, 0, 30)));
-            const float cube = FadeIn(transition, 20, 53);
-            const float text = FadeIn(transition, 37, transition_frames);
-            const float settle = static_cast<float>(static_cast<s32>(elapsed_frames) - header.m_settle_begin)
-                               / (header.m_settle_end - header.m_settle_begin);
-            float settle_progress = settle;
+            heights[column_index] = height;
+        }
 
-            if (settle_progress < 0.0f)
+        ui.AdvanceIntroAudio(audio_fade);
+        g_renderer->BeginFrame();
+        const u8 background_blue = static_cast<u8>(5.0f + 3.0f * cube);
+
+        const Color background =
+        {
+            .m_red = 0,
+            .m_green = 1,
+            .m_blue = background_blue,
+            .m_alpha = 0x80,
+        };
+
+        DrawSprite(display, 0, 0, display.width, display.height, background);
+
+        const bool lit = glow > 0.0f;
+        u32 light_texture = 0;
+
+        if (lit)
+        {
+            light_texture = lighting.Draw(camera, columns, heights, header.m_column_count, motion, glow);
+        }
+
+        if (column_alpha != 0)
+        {
+            if (column_alpha < 0x80)
             {
-                settle_progress = 0.0f;
-            }
-            else if (settle_progress > 1.0f)
-            {
-                settle_progress = 1.0f;
+                SetAlphaBlending();
             }
 
-            const float motion = 1.0f - OsdSmoothStep(settle_progress);
+            g_renderer->BeginDepthPass();
+            IntroBatch batch;
 
             for (u32 column_index = 0; column_index < header.m_column_count; ++column_index)
             {
                 const auto& column = columns[column_index];
-                float height = header.m_settled_height;
-
-                if (motion > 0.0f)
-                {
-                    const float unsettled_height = column.m_base_height + column.m_amplitude
-                                                 * Sin(column.m_phase + elapsed_frames * column.m_speed);
-                    height += motion * (unsettled_height - height);
-                }
-
-                heights[column_index] = height;
+                Color color = OsdAccentTint(column.m_color);
+                color.m_alpha = column_alpha;
+                batch.DrawBox(camera, vertices, faces, column.m_x, column.m_z,
+                              column.m_width, heights[column_index], column.m_width, color);
             }
 
-            constexpr u32 audio_fade_end = 50;
-            u32 audio_fade = 0;
+            batch.Flush();
 
-            if (final_shot && frame == shot.m_frames - audio_lead)
+            // The motes fade out as the columns settle into the logo.
+            if (lit && motion > 0.0f)
             {
-                audio_fade = audio_lead + audio_fade_end;
+                lighting.DrawMotes(light_texture, camera, motes, elapsed_frames, motion * glow);
             }
 
-            ui.AdvanceIntroAudio(audio_fade);
-            g_renderer->BeginFrame();
-            const u8 background_blue = static_cast<u8>(5.0f + 3.0f * cube);
-
-            const Color background =
-            {
-                .m_red = 0,
-                .m_green = 1,
-                .m_blue = background_blue,
-                .m_alpha = 0x80,
-            };
-
-            DrawSprite(display, 0, 0, display.width, display.height, background);
-
-            if (glow > 0.0f)
-            {
-                lighting.Draw(camera, columns, heights, header.m_column_count, motion, glow);
-            }
-
-            if (column_alpha != 0)
-            {
-                if (column_alpha < 0x80)
-                {
-                    SetAlphaBlending();
-                }
-
-                g_renderer->BeginDepthPass();
-                IntroBatch batch;
-
-                for (u32 column_index = 0; column_index < header.m_column_count; ++column_index)
-                {
-                    const auto& column = columns[column_index];
-                    Color color = OsdAccentTint(column.m_color);
-                    color.m_alpha = column_alpha;
-                    batch.DrawBox(camera, vertices, faces, column.m_x, column.m_z,
-                                  column.m_width, heights[column_index], column.m_width, color);
-                }
-
-                batch.Flush();
-                g_renderer->EndDepthPass();
-            }
-
-            if (transitioning)
-            {
-                ui.DrawEntrance(cube, text);
-            }
-
-            g_renderer->Present();
-
-            if (transitioning)
-            {
-                ui.AfterPresent(false);
-            }
+            g_renderer->EndDepthPass();
         }
+
+        if (transitioning)
+        {
+            ui.DrawEntrance(cube, text);
+        }
+
+        g_renderer->Present();
+
+        if (transitioning)
+        {
+            ui.AfterPresent(false);
+            ++transition;
+            continue;
+        }
+
+        ++shot_frame;
+
+        if (shot_frame < shot.m_frames)
+        {
+            continue;
+        }
+
+        if (final_shot)
+        {
+            transition = 1;
+            continue;
+        }
+
+        ++shot_index;
+        shot = ReadRecord<IntroShot>(data, header.m_shots, shot_index);
+        shot_frame = 0;
     }
 
     return true;

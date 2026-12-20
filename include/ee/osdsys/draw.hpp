@@ -79,7 +79,7 @@ void BlitTexture(const gs_display_config *display,
                      u16 width, u16 height, Color color,
                      bool alpha_blend, bool bilinear,
                      bool use_texture_alpha,
-                     s16 x_offset, s16 y_offset);
+                     s16 x_offset, s16 y_offset, u32 depth = 0);
 void BlitTextureRegion(const gs_display_config *display,
                             u32 texture_address, u16 texture_width,
                             u16 texture_height, u16 source_x,
@@ -88,7 +88,7 @@ void BlitTextureRegion(const gs_display_config *display,
                             u16 width, u16 height, Color color,
                             bool alpha_blend, bool bilinear,
                             bool use_texture_alpha,
-                            s16 x_offset, s16 y_offset);
+                            s16 x_offset, s16 y_offset, u32 depth = 0);
 
 struct ScreenVertex
 {

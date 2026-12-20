@@ -181,7 +181,7 @@ extern "C" void osdsys_main()
     g_renderer->Initialize();
     const auto* intro = static_cast<const u8*>(ee_uncached(intro_data));
 
-    if (intro_size <= 0 || !PlayIntro(intro, static_cast<usize>(intro_size), ui))
+    if (intro_size <= 0 || !PlayIntro(intro, static_cast<usize>(intro_size), ui, *g_gamepad))
     {
         intro_audio.Stop(sif_command_context);
 

@@ -229,14 +229,14 @@ void BlitTexture(const gs_display_config *display,
                      u16 width, u16 height, Color color,
                      bool alpha_blend, bool bilinear,
                      bool use_texture_alpha,
-                     s16 x_offset, s16 y_offset)
+                     s16 x_offset, s16 y_offset, u32 depth)
 {
     BlitTextureRegion(display, texture_address,
                            texture_width, texture_height,
                            0, 0, texture_width, texture_height,
                            x, y, width, height, color,
                            alpha_blend, bilinear, use_texture_alpha,
-                           x_offset, y_offset);
+                           x_offset, y_offset, depth);
 }
 
 void BlitTextureRegion(const gs_display_config *display,
@@ -247,7 +247,7 @@ void BlitTextureRegion(const gs_display_config *display,
                             u16 width, u16 height, Color color,
                             bool alpha_blend, bool bilinear,
                             bool use_texture_alpha,
-                            s16 x_offset, s16 y_offset)
+                            s16 x_offset, s16 y_offset, u32 depth)
 {
     qword packet[GS_BLIT_PACKET_QWORDS] ALIGN(16);
     gs_prim primitive{};
@@ -285,9 +285,11 @@ void BlitTextureRegion(const gs_display_config *display,
     gs_xyz xy0{};
     xy0.x = (u16)(display->draw_x + GS_FIXED(x) + x_offset);
     xy0.y = OsdDrawY(*display, GS_FIXED(y) + y_offset);
+    xy0.z = depth;
     gs_xyz xy1{};
     xy1.x = (u16)(display->draw_x + GS_FIXED(x + width) + x_offset);
     xy1.y = OsdDrawY(*display, GS_FIXED(y + height) + y_offset);
+    xy1.z = depth;
 
     packet[0] = gif_tag(10, true, false, 0, GIF_FORMAT_PACKED, 1,
                         GIF_REG_A_D);
