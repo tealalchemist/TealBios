@@ -151,7 +151,7 @@ python3 tools/build_site.py --output build/site --version v00.25 --date 2026-12-
   --project-url https://gitlab.com/tealalchemist/tealbios
 ```
 
-CI also passes `--site-url` with the Pages address, which adds the canonical
+CI also passes `--site-url https://tealbios.com`, which adds the canonical
 link, link-preview tags, `robots.txt` and `sitemap.xml`. Local previews leave
 it out.
 
