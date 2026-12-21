@@ -379,17 +379,30 @@ static u8 AddChannel(u8 base, u8 light, float amount)
     return result;
 }
 
+// A band of light passing diagonally across the formation once it settles.
+struct IntroSweep
+{
+    // Where the band's centre lies along the sweep's slanted axis.
+    float m_position;
+    // 0 while no sweep is passing.
+    float m_strength;
+};
+
 // Fake light scattering. Whatever lies beyond the camera's focus fades into
-// the background through the GS's vertex fog, and a lit mist on the floor
-// brightens the column bases.
+// the background through the GS's vertex fog, a lit mist on the floor
+// brightens the column bases, and the sweep whitens what it passes over.
 class IntroAtmosphere
 {
 public:
     static constexpr float mist_height = 1.6f;
+    // How far the sweep's axis leans into depth, for a diagonal band.
+    static constexpr float sweep_slant = 0.8f;
+    static constexpr float sweep_half_width = 3.0f;
 
-    IntroAtmosphere(const IntroCamera& camera, Color mist)
+    IntroAtmosphere(const IntroCamera& camera, Color mist, IntroSweep sweep)
       : m_camera{camera}
       , m_mist{mist}
+      , m_sweep{sweep}
     {
     }
 
@@ -397,7 +410,10 @@ public:
     float Fog(IntroVertex point) const;
     // The GS fog coefficient: 255 is clear, 0 is all fog colour.
     u8 FogCoefficient(IntroVertex point) const;
-    Color Mist(IntroVertex point, Color color) const;
+    // Adds the mist and the sweep to a column's colour at point.
+    Color Light(IntroVertex point, Color color) const;
+    // How strongly the sweep lights point, from 0 to its strength.
+    float Sweep(IntroVertex point) const;
 
 private:
     static constexpr float fog_range = 4.0f;
@@ -406,6 +422,7 @@ private:
 
     const IntroCamera& m_camera;
     Color m_mist;
+    IntroSweep m_sweep;
 };
 
 float IntroAtmosphere::Fog(IntroVertex point) const
@@ -426,16 +443,29 @@ u8 IntroAtmosphere::FogCoefficient(IntroVertex point) const
     return static_cast<u8>(255.0f * (1.0f - Fog(point)));
 }
 
-Color IntroAtmosphere::Mist(IntroVertex point, Color color) const
+float IntroAtmosphere::Sweep(IntroVertex point) const
+{
+    const float offset = (point.m_x + point.m_z * sweep_slant - m_sweep.m_position) / sweep_half_width;
+    const float inside = Saturate(1.0f - offset * offset);
+    return inside * inside * m_sweep.m_strength;
+}
+
+static u8 Whiten(u8 channel, float amount)
+{
+    return static_cast<u8>(channel + (255.0f - channel) * amount);
+}
+
+Color IntroAtmosphere::Light(IntroVertex point, Color color) const
 {
     const float low = Saturate(1.0f - point.m_y / mist_height);
     const float mist = low * low * mist_strength;
+    const float sweep = Sweep(point);
 
     return Color
     {
-        .m_red = AddChannel(color.m_red, m_mist.m_red, mist),
-        .m_green = AddChannel(color.m_green, m_mist.m_green, mist),
-        .m_blue = AddChannel(color.m_blue, m_mist.m_blue, mist),
+        .m_red = Whiten(AddChannel(color.m_red, m_mist.m_red, mist), sweep),
+        .m_green = Whiten(AddChannel(color.m_green, m_mist.m_green, mist), sweep),
+        .m_blue = Whiten(AddChannel(color.m_blue, m_mist.m_blue, mist), sweep),
         .m_alpha = color.m_alpha,
     };
 }
@@ -713,7 +743,6 @@ u32 IntroLighting::Draw(const IntroCamera& camera, const IntroAtmosphere& atmosp
 
         DrawLight(texture, camera, atmosphere, floor, radius, radius * floor_tilt, spill);
 
-        const u8 halo_alpha = static_cast<u8>((9.0f + 23.0f * motion) * opacity);
         const float halo_radius = motion * 0.47f + 0.61f;
 
         const IntroVertex top =
@@ -722,6 +751,11 @@ u32 IntroLighting::Draw(const IntroCamera& camera, const IntroAtmosphere& atmosp
             .m_y = column_height - 0.12f,
             .m_z = column.m_z,
         };
+
+        // The sweep makes the halos bloom as it passes.
+        constexpr float sweep_bloom = 60.0f;
+        const float halo_level = (9.0f + 23.0f * motion) * opacity + atmosphere.Sweep(top) * sweep_bloom;
+        const u8 halo_alpha = static_cast<u8>(halo_level);
 
         const Color halo = OsdAccent(116, halo_alpha);
 
@@ -827,10 +861,10 @@ void IntroBatch::AddQuad(const IntroCorner& first, const IntroCorner& second, co
 {
     const Color colors[] =
     {
-        m_atmosphere.Mist(first.m_point, color),
-        m_atmosphere.Mist(second.m_point, color),
-        m_atmosphere.Mist(third.m_point, color),
-        m_atmosphere.Mist(fourth.m_point, color),
+        m_atmosphere.Light(first.m_point, color),
+        m_atmosphere.Light(second.m_point, color),
+        m_atmosphere.Light(third.m_point, color),
+        m_atmosphere.Light(fourth.m_point, color),
     };
 
     const u8 fog[] =
@@ -982,6 +1016,30 @@ static float FadeIn(u32 frame, u32 start, u32 end)
     return OsdSmoothStep(static_cast<float>(frame - start) / (end - start));
 }
 
+// The sweep starts once the columns have settled into the logo and crosses
+// it before the music fades.
+constexpr u32 intro_sweep_begin = 410;
+constexpr u32 intro_sweep_frames = 80;
+constexpr float intro_sweep_strength = 0.75f;
+
+// Where the sweep is at frame. reach is how far either side of the centre
+// it starts and ends, past the formation's edges.
+static IntroSweep SweepAt(u32 frame, float reach, float opacity)
+{
+    IntroSweep sweep{.m_position = 0.0f, .m_strength = 0.0f};
+    const bool started = frame >= intro_sweep_begin;
+    const bool finished = frame >= intro_sweep_begin + intro_sweep_frames;
+
+    if (started && !finished)
+    {
+        const float progress = static_cast<float>(frame - intro_sweep_begin) / intro_sweep_frames;
+        sweep.m_position = reach * (2.0f * progress - 1.0f);
+        sweep.m_strength = intro_sweep_strength * opacity;
+    }
+
+    return sweep;
+}
+
 bool PlayIntro(const u8* data, usize size, OsdUi& ui, Gamepad& gamepad)
 {
     if (size < sizeof(IntroHeader) || size > intro_capacity)
@@ -1018,6 +1076,26 @@ bool PlayIntro(const u8* data, usize size, OsdUi& ui, Gamepad& gamepad)
     const auto& display = g_renderer->Display();
     const IntroLighting lighting;
     IntroMotes motes{columns, header.m_column_count};
+    float sweep_reach = 0.0f;
+
+    for (u32 index = 0; index < header.m_column_count; ++index)
+    {
+        const auto& column = columns[index];
+        float extent = column.m_x;
+
+        if (extent < 0.0f)
+        {
+            extent = -extent;
+        }
+
+        if (extent > sweep_reach)
+        {
+            sweep_reach = extent;
+        }
+    }
+
+    // Start and end with the slanted band wholly off the formation.
+    sweep_reach += IntroAtmosphere::sweep_half_width + 3.0f * IntroAtmosphere::sweep_slant;
     float heights[256];
     constexpr u32 transition_frames = 60;
     constexpr u32 audio_fade_end = 50;
@@ -1118,7 +1196,7 @@ bool PlayIntro(const u8* data, usize size, OsdUi& ui, Gamepad& gamepad)
         DrawSprite(display, 0, 0, display.width, display.height, background);
         // The mist is lit by the column glows, so it fades with them.
         const Color mist = OsdAccent(static_cast<u8>(90.0f * glow), 0x80);
-        const IntroAtmosphere atmosphere{camera, mist};
+        const IntroAtmosphere atmosphere{camera, mist, SweepAt(elapsed_frames, sweep_reach, glow)};
         SetFogColor(background);
 
         const bool lit = glow > 0.0f;
