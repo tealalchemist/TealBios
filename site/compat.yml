@@ -86,9 +86,8 @@ games:
 
   - game: "Bouken Jidai Katsugeki Goemon"
     region: JP
-    status: Boot
-    version: "00.29"
-    notes: "Major graphical issues."
+    status: Title
+    version: "00.39"
 
   - game: "Breath of Fire Dragon Quarter"
     region: US
