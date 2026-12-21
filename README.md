@@ -2,6 +2,9 @@
 
 ![TealBios](res/TealBios.png)
 
+Download TealBios, set it up in PCSX2 and check game compatibility at
+[tealbios.com](https://tealbios.com).
+
 ## What is TealBios?
 
 TealBios is a free and open source PS2 bios reimplementation.
