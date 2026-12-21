@@ -217,17 +217,19 @@ static bool ValidateScene(const u8* data, u32 size, const IntroHeader& header)
     return header.m_settle_end <= total_frames;
 }
 
-static IntroVertex Interpolate(const IntroVertex (&endpoints)[2], float time)
+static IntroVertex Interpolate(IntroVertex first, IntroVertex second, float time)
 {
-    const auto& first = endpoints[0];
-    const auto& second = endpoints[1];
-
     return IntroVertex
     {
         .m_x = first.m_x + (second.m_x - first.m_x) * time,
         .m_y = first.m_y + (second.m_y - first.m_y) * time,
         .m_z = first.m_z + (second.m_z - first.m_z) * time,
     };
+}
+
+static IntroVertex Interpolate(const IntroVertex (&endpoints)[2], float time)
+{
+    return Interpolate(endpoints[0], endpoints[1], time);
 }
 
 static float Dot(IntroVertex first, IntroVertex second)
@@ -263,6 +265,8 @@ struct IntroCamera
     IntroVertex m_right;
     IntroVertex m_up;
     IntroVertex m_forward;
+    // Distance from the eye to the point the camera looks at.
+    float m_focus;
 };
 
 // Progress along a shot's camera move. An eased end uses half of a smooth
@@ -307,6 +311,7 @@ static IntroCamera EvaluateCamera(const IntroShot& shot, u32 frame)
         .m_right = right,
         .m_up = Cross(right, forward),
         .m_forward = forward,
+        .m_focus = SquareRoot(Dot(direction, direction)),
     };
 }
 
@@ -344,6 +349,101 @@ static bool ProjectIntroVertex(const IntroCamera& camera, IntroVertex point,
     };
 
     return true;
+}
+
+static float Saturate(float value)
+{
+    if (value < 0.0f)
+    {
+        return 0.0f;
+    }
+
+    if (value > 1.0f)
+    {
+        return 1.0f;
+    }
+
+    return value;
+}
+
+static u8 AddChannel(u8 base, u8 light, float amount)
+{
+    const float sum = base + light * amount;
+    u8 result = 255;
+
+    if (sum < 255.0f)
+    {
+        result = static_cast<u8>(sum);
+    }
+
+    return result;
+}
+
+// Fake light scattering. Whatever lies beyond the camera's focus fades into
+// the background through the GS's vertex fog, and a lit mist on the floor
+// brightens the column bases.
+class IntroAtmosphere
+{
+public:
+    static constexpr float mist_height = 1.6f;
+
+    IntroAtmosphere(const IntroCamera& camera, Color mist)
+      : m_camera{camera}
+      , m_mist{mist}
+    {
+    }
+
+    // How much of a point the haze hides, from 0 to 1.
+    float Fog(IntroVertex point) const;
+    // The GS fog coefficient: 255 is clear, 0 is all fog colour.
+    u8 FogCoefficient(IntroVertex point) const;
+    Color Mist(IntroVertex point, Color color) const;
+
+private:
+    static constexpr float fog_range = 4.0f;
+    static constexpr float fog_limit = 0.95f;
+    static constexpr float mist_strength = 0.7f;
+
+    const IntroCamera& m_camera;
+    Color m_mist;
+};
+
+float IntroAtmosphere::Fog(IntroVertex point) const
+{
+    const IntroVertex relative =
+    {
+        .m_x = point.m_x - m_camera.m_eye.m_x,
+        .m_y = point.m_y - m_camera.m_eye.m_y,
+        .m_z = point.m_z - m_camera.m_eye.m_z,
+    };
+
+    const float beyond = Dot(m_camera.m_forward, relative) - m_camera.m_focus;
+    return OsdSmoothStep(Saturate(beyond / fog_range)) * fog_limit;
+}
+
+u8 IntroAtmosphere::FogCoefficient(IntroVertex point) const
+{
+    return static_cast<u8>(255.0f * (1.0f - Fog(point)));
+}
+
+Color IntroAtmosphere::Mist(IntroVertex point, Color color) const
+{
+    const float low = Saturate(1.0f - point.m_y / mist_height);
+    const float mist = low * low * mist_strength;
+
+    return Color
+    {
+        .m_red = AddChannel(color.m_red, m_mist.m_red, mist),
+        .m_green = AddChannel(color.m_green, m_mist.m_green, mist),
+        .m_blue = AddChannel(color.m_blue, m_mist.m_blue, mist),
+        .m_alpha = color.m_alpha,
+    };
+}
+
+static Color ScaleAlpha(Color color, float scale)
+{
+    color.m_alpha = static_cast<u8>(color.m_alpha * scale);
+    return color;
 }
 
 // Spreads value's bits so nearby inputs give unrelated outputs.
@@ -506,17 +606,17 @@ public:
     IntroLighting();
     // Draws the floor and column glows. Returns the light texture, which
     // stays valid until the frame is presented.
-    u32 Draw(const IntroCamera& camera, const IntroColumn* columns, const float* heights,
+    u32 Draw(const IntroCamera& camera, const IntroAtmosphere& atmosphere, const IntroColumn* columns, const float* heights,
              u32 column_count, float motion, float opacity) const;
     // Drawn in the column depth pass, so columns hide the motes behind them.
-    void DrawMotes(u32 texture, const IntroCamera& camera, IntroMotes& motes, u32 frame,
+    void DrawMotes(u32 texture, const IntroCamera& camera, const IntroAtmosphere& atmosphere, IntroMotes& motes, u32 frame,
                    float opacity) const;
 
 private:
     static constexpr u16 width = 64;
     static constexpr u16 height = 32;
 
-    void DrawLight(u32 texture, const IntroCamera& camera, IntroVertex point,
+    void DrawLight(u32 texture, const IntroCamera& camera, const IntroAtmosphere& atmosphere, IntroVertex point,
                    float radius_x, float radius_y, Color color, bool depth_tested = false) const;
 
     alignas(16) u32 m_pixels[width * height];
@@ -545,9 +645,11 @@ IntroLighting::IntroLighting()
     }
 }
 
-void IntroLighting::DrawLight(u32 texture, const IntroCamera& camera, IntroVertex point,
+void IntroLighting::DrawLight(u32 texture, const IntroCamera& camera, const IntroAtmosphere& atmosphere, IntroVertex point,
                               float radius_x, float radius_y, Color color, bool depth_tested) const
 {
+    // Lights fade into the haze like the columns around them.
+    color = ScaleAlpha(color, 1.0f - atmosphere.Fog(point));
     SolidVertex center;
 
     if (!ProjectIntroVertex(camera, point, center))
@@ -586,7 +688,7 @@ void IntroLighting::DrawLight(u32 texture, const IntroCamera& camera, IntroVerte
                 color, true, true, true, static_cast<s16>(GS_FIXED(x)), static_cast<s16>(GS_FIXED(y)), depth);
 }
 
-u32 IntroLighting::Draw(const IntroCamera& camera, const IntroColumn* columns, const float* heights,
+u32 IntroLighting::Draw(const IntroCamera& camera, const IntroAtmosphere& atmosphere, const IntroColumn* columns, const float* heights,
                         u32 column_count, float motion, float opacity) const
 {
     const u32 texture = g_renderer->UploadTexture(width, height, GS_PSMCT32, m_pixels);
@@ -609,7 +711,7 @@ u32 IntroLighting::Draw(const IntroCamera& camera, const IntroColumn* columns, c
 
         const Color spill = OsdAccent(110, spill_alpha);
 
-        DrawLight(texture, camera, floor, radius, radius * floor_tilt, spill);
+        DrawLight(texture, camera, atmosphere, floor, radius, radius * floor_tilt, spill);
 
         const u8 halo_alpha = static_cast<u8>((9.0f + 23.0f * motion) * opacity);
         const float halo_radius = motion * 0.47f + 0.61f;
@@ -623,7 +725,7 @@ u32 IntroLighting::Draw(const IntroCamera& camera, const IntroColumn* columns, c
 
         const Color halo = OsdAccent(116, halo_alpha);
 
-        DrawLight(texture, camera, top, halo_radius, halo_radius, halo);
+        DrawLight(texture, camera, atmosphere, top, halo_radius, halo_radius, halo);
     }
 
     if (motion > 0.0f)
@@ -643,14 +745,14 @@ u32 IntroLighting::Draw(const IntroCamera& camera, const IntroColumn* columns, c
 
             const Color haze = OsdAccent(70, haze_alpha);
 
-            DrawLight(texture, camera, middle, 2.9f, 2.3f, haze);
+            DrawLight(texture, camera, atmosphere, middle, 2.9f, 2.3f, haze);
         }
     }
 
     return texture;
 }
 
-void IntroLighting::DrawMotes(u32 texture, const IntroCamera& camera, IntroMotes& motes, u32 frame,
+void IntroLighting::DrawMotes(u32 texture, const IntroCamera& camera, const IntroAtmosphere& atmosphere, IntroMotes& motes, u32 frame,
                               float opacity) const
 {
     SetAdditiveBlending();
@@ -668,26 +770,96 @@ void IntroLighting::DrawMotes(u32 texture, const IntroCamera& camera, IntroMotes
 
         const Color mote = OsdAccent(230, alpha);
 
-        DrawLight(texture, camera, position, 0.09f, 0.09f, mote, true);
+        DrawLight(texture, camera, atmosphere, position, 0.09f, 0.09f, mote, true);
     }
+}
+
+// One corner of a column face, in the world and on screen. 32 bytes, so
+// indexing needs no 64-bit multiply, which OSDSYS lacks.
+struct IntroCorner
+{
+    SolidVertex m_vertex;
+    IntroVertex m_point;
+};
+
+static_assert(sizeof(IntroCorner) == 32);
+
+// Whether a face starts with a floor corner followed by a raised one.
+static bool RisesFromFloor(const IntroCorner (&quad)[4])
+{
+    const bool floor = quad[0].m_point.m_y == 0.0f;
+    const bool raised = quad[1].m_point.m_y > 0.0f;
+    return floor && raised;
+}
+
+static bool MakeCorner(const IntroCamera& camera, IntroVertex point, IntroCorner& corner)
+{
+    corner.m_point = point;
+    return ProjectIntroVertex(camera, point, corner.m_vertex);
 }
 
 class IntroBatch
 {
 public:
+    explicit IntroBatch(const IntroAtmosphere& atmosphere)
+      : m_atmosphere{atmosphere}
+    {
+    }
+
     void DrawBox(const IntroCamera& camera, const IntroVertex* vertices, const IntroFace* faces,
                  float x, float z, float width, float height, float depth, Color color);
     void Flush();
 
 private:
-    SolidTriangle m_triangles[64];
+    // A split side face adds four triangles.
+    static constexpr usize face_triangles = 4;
+
+    void AddQuad(const IntroCorner& first, const IntroCorner& second, const IntroCorner& third,
+                 const IntroCorner& fourth, Color color);
+
+    const IntroAtmosphere& m_atmosphere;
+    ShadedTriangle m_triangles[64];
     usize m_count{};
 };
+
+void IntroBatch::AddQuad(const IntroCorner& first, const IntroCorner& second, const IntroCorner& third,
+                         const IntroCorner& fourth, Color color)
+{
+    const Color colors[] =
+    {
+        m_atmosphere.Mist(first.m_point, color),
+        m_atmosphere.Mist(second.m_point, color),
+        m_atmosphere.Mist(third.m_point, color),
+        m_atmosphere.Mist(fourth.m_point, color),
+    };
+
+    const u8 fog[] =
+    {
+        m_atmosphere.FogCoefficient(first.m_point),
+        m_atmosphere.FogCoefficient(second.m_point),
+        m_atmosphere.FogCoefficient(third.m_point),
+        m_atmosphere.FogCoefficient(fourth.m_point),
+    };
+
+    m_triangles[m_count++] = ShadedTriangle
+    {
+        .m_vertices = {first.m_vertex, second.m_vertex, third.m_vertex},
+        .m_colors = {colors[0], colors[1], colors[2]},
+        .m_fog = {fog[0], fog[1], fog[2]},
+    };
+
+    m_triangles[m_count++] = ShadedTriangle
+    {
+        .m_vertices = {first.m_vertex, third.m_vertex, fourth.m_vertex},
+        .m_colors = {colors[0], colors[2], colors[3]},
+        .m_fog = {fog[0], fog[2], fog[3]},
+    };
+}
 
 void IntroBatch::DrawBox(const IntroCamera& camera, const IntroVertex* vertices, const IntroFace* faces,
                         float x, float z, float width, float height, float depth, Color color)
 {
-    SolidVertex projected[vertex_count];
+    IntroCorner corners[vertex_count];
 
     for (usize index = 0; index < vertex_count; ++index)
     {
@@ -700,23 +872,41 @@ void IntroBatch::DrawBox(const IntroCamera& camera, const IntroVertex* vertices,
             .m_z = z + vertex.m_z * depth,
         };
 
-        if (!ProjectIntroVertex(camera, point, projected[index]))
+        if (!MakeCorner(camera, point, corners[index]))
         {
             return;
         }
     }
 
+    // Side faces split at the top of the mist, so it stays a band on the
+    // floor instead of a gradient up the whole column.
+    const bool misty = height > IntroAtmosphere::mist_height;
+    const float mist_fraction = IntroAtmosphere::mist_height / height;
+
     for (usize index = 0; index < face_count; ++index)
     {
         const auto& face = faces[index];
-        const auto& a = projected[face.m_indices[0]];
-        const auto& b = projected[face.m_indices[1]];
-        const auto& c = projected[face.m_indices[2]];
-        const auto& d = projected[face.m_indices[3]];
+
+        IntroCorner quad[] =
+        {
+            corners[face.m_indices[0]],
+            corners[face.m_indices[1]],
+            corners[face.m_indices[2]],
+            corners[face.m_indices[3]],
+        };
+
+        const auto& a = quad[0].m_vertex;
+        const auto& b = quad[1].m_vertex;
+        const auto& c = quad[2].m_vertex;
 
         if ((b.m_x - a.m_x) * (c.m_y - a.m_y) - (b.m_y - a.m_y) * (c.m_x - a.m_x) >= 0)
         {
             continue;
+        }
+
+        if (m_count + face_triangles > ARRAY_SIZE(m_triangles))
+        {
+            Flush();
         }
 
         const Color face_color =
@@ -727,21 +917,41 @@ void IntroBatch::DrawBox(const IntroCamera& camera, const IntroVertex* vertices,
             .m_alpha = color.m_alpha,
         };
 
-        m_triangles[m_count++] = SolidTriangle
-        {
-            .m_vertices = {a, b, c},
-            .m_color = face_color,
-        };
+        // Turn a side face so it starts with a floor corner followed by a top
+        // one. Turning keeps the winding.
+        u32 turns = 0;
 
-        m_triangles[m_count++] = SolidTriangle
+        while (turns < 4 && !RisesFromFloor(quad))
         {
-            .m_vertices = {a, c, d},
-            .m_color = face_color,
-        };
+            const IntroCorner first = quad[0];
+            quad[0] = quad[1];
+            quad[1] = quad[2];
+            quad[2] = quad[3];
+            quad[3] = first;
+            ++turns;
+        }
 
-        if (m_count == ARRAY_SIZE(m_triangles))
+        const bool side = turns < 4;
+        IntroCorner middle[2];
+        bool split = false;
+
+        if (side && misty)
         {
-            Flush();
+            const IntroVertex first = Interpolate(quad[0].m_point, quad[1].m_point, mist_fraction);
+            const IntroVertex second = Interpolate(quad[3].m_point, quad[2].m_point, mist_fraction);
+            const bool first_made = MakeCorner(camera, first, middle[0]);
+            const bool second_made = MakeCorner(camera, second, middle[1]);
+            split = first_made && second_made;
+        }
+
+        if (split)
+        {
+            AddQuad(quad[0], middle[0], middle[1], quad[3], face_color);
+            AddQuad(middle[0], quad[1], quad[2], middle[1], face_color);
+        }
+        else
+        {
+            AddQuad(quad[0], quad[1], quad[2], quad[3], face_color);
         }
     }
 }
@@ -750,8 +960,8 @@ void IntroBatch::Flush()
 {
     if (m_count != 0)
     {
-        DrawSolidTriangles(g_renderer->Display(), m_triangles, m_count,
-                           m_triangles[0].m_color.m_alpha < 0x80);
+        DrawShadedTriangles(g_renderer->Display(), m_triangles, m_count,
+                            m_triangles[0].m_colors[0].m_alpha < 0x80, true);
     }
 
     m_count = 0;
@@ -906,13 +1116,17 @@ bool PlayIntro(const u8* data, usize size, OsdUi& ui, Gamepad& gamepad)
         };
 
         DrawSprite(display, 0, 0, display.width, display.height, background);
+        // The mist is lit by the column glows, so it fades with them.
+        const Color mist = OsdAccent(static_cast<u8>(90.0f * glow), 0x80);
+        const IntroAtmosphere atmosphere{camera, mist};
+        SetFogColor(background);
 
         const bool lit = glow > 0.0f;
         u32 light_texture = 0;
 
         if (lit)
         {
-            light_texture = lighting.Draw(camera, columns, heights, header.m_column_count, motion, glow);
+            light_texture = lighting.Draw(camera, atmosphere, columns, heights, header.m_column_count, motion, glow);
         }
 
         if (column_alpha != 0)
@@ -923,7 +1137,7 @@ bool PlayIntro(const u8* data, usize size, OsdUi& ui, Gamepad& gamepad)
             }
 
             g_renderer->BeginDepthPass();
-            IntroBatch batch;
+            IntroBatch batch{atmosphere};
 
             for (u32 column_index = 0; column_index < header.m_column_count; ++column_index)
             {
@@ -939,7 +1153,7 @@ bool PlayIntro(const u8* data, usize size, OsdUi& ui, Gamepad& gamepad)
             // The motes fade out as the columns settle into the logo.
             if (lit && motion > 0.0f)
             {
-                lighting.DrawMotes(light_texture, camera, motes, elapsed_frames, motion * glow);
+                lighting.DrawMotes(light_texture, camera, atmosphere, motes, elapsed_frames, motion * glow);
             }
 
             g_renderer->EndDepthPass();

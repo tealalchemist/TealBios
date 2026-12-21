@@ -262,6 +262,25 @@ typedef union gs_xyz
     };
 } gs_xyz;
 
+// A vertex with its fog coefficient: 255 is unfogged, 0 is all fog colour.
+typedef union gs_xyzf
+{
+    u64 value;
+    struct
+    {
+        u64 x : 16, y : 16, z : 24, f : 8;
+    };
+} gs_xyzf;
+
+typedef union gs_fogcol
+{
+    u64 value;
+    struct
+    {
+        u64 red : 8, green : 8, blue : 8, reserved : 40;
+    };
+} gs_fogcol;
+
 typedef union gs_xyoffset
 {
     u64 value;

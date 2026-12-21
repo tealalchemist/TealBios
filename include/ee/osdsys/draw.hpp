@@ -124,3 +124,17 @@ struct SolidTriangle
 
 void DrawSolidTriangles(const gs_display_config& display,
                         const SolidTriangle* triangles, usize count, bool alpha_blend);
+
+// A triangle with a colour and a fog coefficient at each vertex, both
+// blended across it. Fog runs from 255, clear, to 0, all fog colour.
+struct ShadedTriangle
+{
+    SolidVertex m_vertices[3];
+    Color m_colors[3];
+    u8 m_fog[3];
+};
+
+void SetFogColor(Color color);
+void DrawShadedTriangles(const gs_display_config& display,
+                         const ShadedTriangle* triangles, usize count,
+                         bool alpha_blend, bool fogged = false);

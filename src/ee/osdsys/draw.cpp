@@ -403,3 +403,72 @@ void DrawSolidTriangles(const gs_display_config& display,
         count -= batch;
     }
 }
+
+void SetFogColor(Color color)
+{
+    qword packet[2] ALIGN(16);
+    gs_fogcol fog{};
+    fog.red = color.m_red;
+    fog.green = color.m_green;
+    fog.blue = color.m_blue;
+    packet[0] = gif_tag(1, true, false, 0, GIF_FORMAT_PACKED, 1,
+                        GIF_REG_A_D);
+    packet[1] = gif_ad(fog.value, GS_REG_FOGCOL);
+    gif_path3_submit(packet, 2);
+}
+
+void DrawShadedTriangles(const gs_display_config& display,
+                         const ShadedTriangle* triangles, usize count,
+                         bool alpha_blend, bool fogged)
+{
+    constexpr usize batch_size = 32;
+    qword packet[2 + batch_size * 6] ALIGN(16);
+    gs_prim primitive{};
+    primitive.primitive = GS_PRIMITIVE_TRIANGLE;
+    primitive.gouraud = true;
+    primitive.alpha_blend = alpha_blend;
+    primitive.fog = fogged;
+    packet[1] = gif_ad(primitive.value, GS_REG_PRIM);
+
+    while (count != 0)
+    {
+        usize batch = batch_size;
+
+        if (count < batch_size)
+        {
+            batch = count;
+        }
+
+        packet[0] = gif_tag(1 + batch * 6, true, false, 0,
+                            GIF_FORMAT_PACKED, 1, GIF_REG_A_D);
+        usize next = 2;
+
+        for (usize index = 0; index < batch; ++index)
+        {
+            const ShadedTriangle& triangle = triangles[index];
+
+            for (u32 corner = 0; corner < 3; ++corner)
+            {
+                const Color& vertex_color = triangle.m_colors[corner];
+                const SolidVertex& vertex = triangle.m_vertices[corner];
+                gs_rgbaq color{};
+                color.red = vertex_color.m_red;
+                color.green = vertex_color.m_green;
+                color.blue = vertex_color.m_blue;
+                color.alpha = vertex_color.m_alpha;
+                color.q = 0x3f800000;
+                packet[next++] = gif_ad(color.value, GS_REG_RGBAQ);
+                gs_xyzf position{};
+                position.x = static_cast<u16>(display.draw_x + vertex.m_x);
+                position.y = OsdDrawY(display, vertex.m_y);
+                position.z = vertex.m_z >> 16;
+                position.f = triangle.m_fog[corner];
+                packet[next++] = gif_ad(position.value, GS_REG_XYZF2);
+            }
+        }
+
+        gif_path3_submit(packet, next);
+        triangles += batch;
+        count -= batch;
+    }
+}
