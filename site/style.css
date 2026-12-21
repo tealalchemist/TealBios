@@ -105,7 +105,24 @@ dd { margin: 0; }
   border-left: 3px solid var(--warning);
 }
 
+.setup {
+  background: var(--panel);
+  border-radius: 12px;
+  padding: 32px;
+  margin-bottom: 48px;
+}
+.setup ol { margin: 0 0 16px; padding-left: 1.4em; }
+.setup li + li { margin-top: 8px; }
+.setup p { margin: 0; color: var(--muted); }
+
 .compat { margin-bottom: 64px; }
+
+/* Questions are full sentences, so each sits above its answer. */
+.faq { margin-bottom: 64px; }
+.faq dl { grid-template-columns: 1fr; gap: 6px; }
+.faq dt { font-weight: 600; }
+.faq dt:not(:first-child) { margin-top: 18px; }
+.faq dd { color: var(--muted); }
 
 .status {
   display: inline-block;
@@ -142,10 +159,42 @@ dd { margin: 0; }
 
 .legend { margin-bottom: 32px; color: var(--muted); font-size: 0.95rem; }
 
-.table-wrap { overflow-x: auto; border-radius: 12px; background: var(--panel); }
+.filter { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 16px; }
+.filter[hidden] { display: none; }
+.filter label { color: var(--muted); }
+.filter input {
+  flex: 0 1 22rem;
+  padding: 8px 12px;
+  border: 1px solid #1c2a33;
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+}
+.filter input:focus { outline: 2px solid var(--teal-deep); border-color: transparent; }
+.shown { color: var(--muted); font-size: 0.9rem; }
+/* Rows the filter hides, which the small-screen card layout would show. */
+#compat-rows tr[hidden] { display: none; }
+
+/* The list scrolls inside its own box, so a long list doesn't push the
+   footer down a long way. */
+.table-wrap {
+  overflow: auto;
+  max-height: min(70vh, 640px);
+  border-radius: 12px;
+  background: var(--panel);
+}
 table { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
 th, td { text-align: left; padding: 10px 16px; vertical-align: top; }
-th { color: var(--muted); font-weight: 600; border-bottom: 1px solid #1c2a33; white-space: nowrap; }
+th {
+  position: sticky;
+  top: 0;
+  background: var(--panel);
+  color: var(--muted);
+  font-weight: 600;
+  border-bottom: 1px solid #1c2a33;
+  white-space: nowrap;
+}
 tbody tr + tr td { border-top: 1px solid #121c24; }
 td:first-child { color: #fff; }
 td:nth-child(4) { color: var(--muted); }

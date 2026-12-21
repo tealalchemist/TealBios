@@ -5,17 +5,22 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>TealBios</title>
-<meta name="description" content="A free and open source PS2 BIOS reimplementation for emulators.">
+<title>$title</title>
+<meta name="description" content="$description">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+$head_tags
 <link rel="stylesheet" href="style.css">
 <script type="module" src="cube.js"></script>
+<script type="module" src="compat.js"></script>
 </head>
 <body>
 <header class="bar">
   <a class="logo" href="./" aria-label="TealBios home">$logo</a>
   <nav>
     <a href="#download">Download</a>
+    <a href="#setup">Setup</a>
     <a href="#compatibility">Compatibility</a>
+    <a href="#faq">FAQ</a>
     <a href="$project_url">Source</a>
     <a href="$project_url/-/blob/main/LEGAL.md">Legal</a>
   </nav>
@@ -25,9 +30,10 @@
   <section class="hero">
     <div class="pitch">
       <h1>A free PS2 BIOS for emulators</h1>
-      <p>TealBios reimplements the PlayStation&nbsp;2 BIOS, so LLE emulators can run
-        games without a BIOS dumped from a console. The DVD player, HDD support and
-        PS1 compatibility are not included.</p>
+      <p>TealBios is an open source reimplementation of the PlayStation&nbsp;2 BIOS.
+        Use it with PCSX2 or another emulator that needs a PS2 BIOS, and play games
+        without dumping one from a console. The DVD player, HDD support and PS1
+        compatibility are not included.</p>
       <div id="download" class="download">
         <a class="button" href="$download_url">$download_label</a>
         <p class="meta">$release_date<a href="$project_url/-/releases">All releases</a></p>
@@ -51,6 +57,21 @@
       only for emulation.</p>
   </section>
 
+  <section id="setup" class="setup">
+    <h2>Using TealBios with PCSX2</h2>
+    <ol>
+      <li>Download TealBios and unzip it.</li>
+      <li>Copy <code>TealBios.bin</code> into PCSX2's BIOS folder. PCSX2 shows where that
+        folder is under <strong>Settings &rsaquo; BIOS</strong>, and the first-run setup asks
+        for it too.</li>
+      <li>In <strong>Settings &rsaquo; BIOS</strong>, refresh the list if needed and select
+        TealBios.</li>
+      <li>Start a game as usual.</li>
+    </ol>
+    <p>Other emulators that run the real BIOS work the same way: point them at
+      <code>TealBios.bin</code> wherever they ask for a PS2 BIOS file.</p>
+  </section>
+
   <section id="compatibility" class="compat">
     <h2>Compatibility</h2>
     <p>$compat_count games tested so far, all in $compat_emulator.</p>
@@ -67,17 +88,45 @@
       <dt><span class="status status-no-boot">No Boot</span></dt>
       <dd>Fails before showing anything.</dd>
     </dl>
+    <p class="filter" hidden>
+      <label for="compat-filter">Find a game</label>
+      <input id="compat-filter" type="search" autocomplete="off" spellcheck="false">
+      <span id="compat-shown" class="shown" aria-live="polite"></span>
+    </p>
     <div class="table-wrap">
       <table>
         <thead>
           <tr><th scope="col">Game</th><th scope="col">Region</th><th scope="col">Status</th>
             <th scope="col">Tested on</th><th scope="col">Notes</th></tr>
         </thead>
-        <tbody>
+        <tbody id="compat-rows">
 $compat_rows
         </tbody>
       </table>
     </div>
+  </section>
+  <section id="faq" class="faq">
+    <h2>Questions</h2>
+    <dl>
+      <dt>Do I need a PS2 BIOS to use PCSX2?</dt>
+      <dd>Yes. PCSX2 runs the PlayStation&nbsp;2's own BIOS to boot games, so it needs a BIOS
+        file. Normally that means dumping one from your console. TealBios is a free
+        replacement you can download instead.</dd>
+      <dt>Does TealBios contain Sony's BIOS?</dt>
+      <dd>No. TealBios contains no Sony firmware, and building it needs none. How it was
+        developed is described in the <a href="$project_url/-/blob/main/LEGAL.md">legal
+        notice</a>.</dd>
+      <dt>Which games work?</dt>
+      <dd>See the <a href="#compatibility">compatibility list</a>. If a game misbehaves with
+        TealBios but works with a dumped BIOS, please
+        <a href="$project_url/-/issues">report it</a>.</dd>
+      <dt>Should I use TealBios if I can dump my own console's BIOS?</dt>
+      <dd>A dumped BIOS is still the most compatible choice. TealBios is for when you don't
+        have one, and for emulator development.</dd>
+      <dt>Why doesn't it play DVDs or PS1 games?</dt>
+      <dd>The DVD player, HDD support and PS1 compatibility are separate parts of the
+        console's software that TealBios doesn't reimplement yet.</dd>
+    </dl>
   </section>
 </main>
 

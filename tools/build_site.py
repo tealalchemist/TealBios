@@ -99,6 +99,61 @@ def compat_rows(entries):
     return '\n'.join(rows)
 
 
+TITLE = 'TealBios: a free PS2 BIOS for PCSX2 and other emulators'
+DESCRIPTION = ('TealBios is a free, open source PlayStation 2 BIOS for PCSX2 and other '
+               'emulators. Download it and play PS2 games without dumping a BIOS from a console.')
+
+
+def head_tags(site_url, project_url, download_url, version):
+    """Canonical link, link previews and structured data for the page head.
+
+    Without a site URL (a local preview) only the parts that need no address are written.
+    """
+    tags = [f'<meta property="og:title" content="{html.escape(TITLE)}">',
+            f'<meta property="og:description" content="{html.escape(DESCRIPTION)}">',
+            '<meta property="og:type" content="website">',
+            '<meta property="og:site_name" content="TealBios">',
+            '<meta name="twitter:card" content="summary_large_image">']
+    software = {
+        '@context': 'https://schema.org',
+        '@type': 'SoftwareApplication',
+        'name': 'TealBios',
+        'description': DESCRIPTION,
+        'applicationCategory': 'UtilitiesApplication',
+        'operatingSystem': 'PlayStation 2 emulators such as PCSX2',
+        'license': f'{project_url}/-/blob/main/LICENSE.txt',
+        'downloadUrl': download_url,
+        'offers': {'@type': 'Offer', 'price': '0', 'priceCurrency': 'USD'},
+    }
+    if version:
+        software['softwareVersion'] = version.lstrip('v')
+    if site_url:
+        image = f'{site_url}/preview.png'
+        tags = [f'<link rel="canonical" href="{site_url}/">',
+                f'<meta property="og:url" content="{site_url}/">',
+                f'<meta property="og:image" content="{image}">',
+                '<meta property="og:image:width" content="1200">',
+                '<meta property="og:image:height" content="630">',
+                '<meta property="og:image:alt" content="The TealBios logo built from teal cubes">',
+                *tags]
+        software['url'] = f'{site_url}/'
+        software['image'] = image
+    # Keep "</" out of the script element.
+    data = json.dumps(software, indent=2).replace('</', '<\\/')
+    tags.append(f'<script type="application/ld+json">\n{data}\n</script>')
+    return '\n'.join(tags)
+
+
+def write_crawler_files(output, site_url):
+    """robots.txt and a one-page sitemap, which both need the site's address."""
+    (output / 'robots.txt').write_text(f'User-agent: *\nAllow: /\n\nSitemap: {site_url}/sitemap.xml\n')
+    (output / 'sitemap.xml').write_text(
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+        f'  <url><loc>{site_url}/</loc></url>\n'
+        '</urlset>\n')
+
+
 def latest_release():
     """Return the tag and date of the project's newest GitLab release, or None."""
     url = (f'{os.environ["CI_API_V4_URL"]}/projects/{os.environ["CI_PROJECT_ID"]}'
@@ -118,6 +173,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--project-url', required=True)
+    parser.add_argument('--site-url', help='Where the site is published, for the canonical link, '
+                        'link previews and sitemap')
     parser.add_argument('--version', help='Release tag, such as v00.25')
     parser.add_argument('--date', help='Release date, YYYY-MM-DD')
     parser.add_argument('--latest-release', action='store_true',
@@ -130,8 +187,15 @@ def main():
             args.version, args.date = release
 
     project_url = args.project_url.rstrip('/')
+    site_url = (args.site_url or '').rstrip('/')
+    # Release assets keep the same filepath, so this link follows the newest release.
+    download_url = (f'{project_url}/-/releases/permalink/latest/downloads/TealBios.zip'
+                    if args.version else f'{project_url}/-/releases')
     emulator, compat = load_compat(ROOT / 'site/compat.yml')
     values = {
+        'title': html.escape(TITLE),
+        'description': html.escape(DESCRIPTION),
+        'head_tags': head_tags(site_url, project_url, download_url, args.version),
         'compat_emulator': html.escape(emulator),
         'compat_count': len(compat),
         'compat_summary': compat_summary(compat),
@@ -140,9 +204,7 @@ def main():
         'download_label': f'Download {args.version}' if args.version else 'Download',
         'release_date': f'Released {args.date} · ' if args.date else '',
         'project_url': project_url,
-        # Release assets keep the same filepath, so this link follows the newest release.
-        'download_url': (f'{project_url}/-/releases/permalink/latest/downloads/TealBios.zip'
-                         if args.version else f'{project_url}/-/releases'),
+        'download_url': download_url,
     }
 
     if args.output.exists():
@@ -150,6 +212,8 @@ def main():
     shutil.copytree(ROOT / 'site', args.output, ignore=shutil.ignore_patterns('*.yml'))
     page = args.output / 'index.html'
     page.write_text(Template(page.read_text()).substitute(values))
+    if site_url:
+        write_crawler_files(args.output, site_url)
     print(f'Wrote site to {args.output}')
 
 

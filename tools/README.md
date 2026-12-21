@@ -151,6 +151,10 @@ python3 tools/build_site.py --output build/site --version v00.25 --date 2026-12-
   --project-url https://gitlab.com/tealalchemist/tealbios
 ```
 
+CI also passes `--site-url` with the Pages address, which adds the canonical
+link, link-preview tags, `robots.txt` and `sitemap.xml`. Local previews leave
+it out.
+
 Browsers don't run the cube's module script from a file, so serve it:
 
 ```sh

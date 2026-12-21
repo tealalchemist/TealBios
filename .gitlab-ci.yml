@@ -102,5 +102,5 @@ site:
     # The site needs only PyYAML; its pin stays in requirements.txt.
     - pip install "$(grep -i '^pyyaml' requirements.txt)"
     - python3 tools/build_site.py --output public --latest-release
-      --project-url "$CI_PROJECT_URL"
+      --project-url "$CI_PROJECT_URL" --site-url "$CI_PAGES_URL"
   pages: true

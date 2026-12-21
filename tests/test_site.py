@@ -69,6 +69,24 @@ class BuildTests(unittest.TestCase):
             self.assertIn('Released 2026-01-02', page)
             self.assertFalse((output / 'compat.yml').exists())
 
+    def test_site_url_adds_canonical_previews_and_crawler_files(self):
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / 'public'
+            subprocess.run([sys.executable, str(ROOT / 'tools/build_site.py'), '--output', str(output),
+                            '--version', 'v00.00', '--project-url', 'https://example.com/tealbios',
+                            '--site-url', 'https://pages.example.com/tealbios/'],
+                           check=True, capture_output=True)
+            page = (output / 'index.html').read_text()
+            self.assertNotIn('$', page)
+            self.assertIn('<link rel="canonical" href="https://pages.example.com/tealbios/">', page)
+            self.assertIn('content="https://pages.example.com/tealbios/preview.png"', page)
+            self.assertIn('"softwareVersion": "00.00"', page)
+            self.assertTrue((output / 'preview.png').exists())
+            self.assertIn('Sitemap: https://pages.example.com/tealbios/sitemap.xml',
+                          (output / 'robots.txt').read_text())
+            self.assertIn('<loc>https://pages.example.com/tealbios/</loc>',
+                          (output / 'sitemap.xml').read_text())
+
     def test_site_builds_without_a_release(self):
         with tempfile.TemporaryDirectory() as directory:
             output = Path(directory) / 'public'
@@ -78,6 +96,8 @@ class BuildTests(unittest.TestCase):
             page = (output / 'index.html').read_text()
             self.assertNotIn('$', page)
             self.assertIn('>Download<', page)
+            self.assertNotIn('rel="canonical"', page)
+            self.assertFalse((output / 'robots.txt').exists())
             self.assertNotIn('Released', page)
             self.assertNotIn('permalink', page)
 
