@@ -570,16 +570,7 @@ void MemoryCardBrowser::ReadFeed()
         }
 
         // A card was inserted or removed: read the slot again before showing it.
-        m_scanned[port] = false;
-        m_scan_wanted[port] = true;
-
-        if (port == m_port)
-        {
-            UnloadSelectedIcon();
-            m_icon_request = nullptr;
-            m_icon_load_pending = false;
-            m_icon_transition = 0.0f;
-        }
+        Rescan(port);
     }
 
     if (m_job == CardJob::None || (finished & OSD_CARD_TICKET_MASK) != m_job_ticket)
@@ -592,13 +583,23 @@ void MemoryCardBrowser::ReadFeed()
     const u32 result = finished >> OSD_CARD_RESULT_SHIFT;
     const bool failed = (finished & OSD_CARD_FAILED) != 0;
 
-    if (job == CardJob::Scan)
+    switch (job)
     {
+    case CardJob::Scan:
         FinishScan(result, failed);
-    }
-    else
-    {
+        break;
+    case CardJob::Icon:
         FinishIconRead(result, failed);
+        break;
+    case CardJob::Action:
+        FinishAction(result, failed);
+        break;
+    case CardJob::Free:
+        m_free_known[m_job_port] = !failed;
+        m_free_kilobytes[m_job_port] = result;
+        break;
+    default:
+        break;
     }
 }
 
@@ -606,6 +607,12 @@ void MemoryCardBrowser::StartJob()
 {
     if (!m_initialized || m_stopping || m_job != CardJob::None)
     {
+        return;
+    }
+
+    if (m_action_pending)
+    {
+        StartActionJob();
         return;
     }
 
@@ -617,6 +624,17 @@ void MemoryCardBrowser::StartJob()
         if (m_scan_wanted[port])
         {
             StartScan(port);
+            return;
+        }
+    }
+
+    for (u32 order = 0; order < 2; ++order)
+    {
+        const u32 port = m_port ^ order;
+
+        if (m_free_wanted[port] && m_present[port])
+        {
+            StartFreeCount(port);
             return;
         }
     }
@@ -654,6 +672,159 @@ void MemoryCardBrowser::StartScan(u32 port)
     m_job = CardJob::Scan;
     m_job_port = port;
     m_job_ticket = ticket;
+}
+
+void MemoryCardBrowser::StartActionJob()
+{
+    u32 ticket = 0;
+    bool called = false;
+
+    if (m_action == SaveAction::Delete)
+    {
+        osd_card_delete_request request{};
+        request.port = m_action_port;
+        memcpy(request.name, m_action_name, sizeof(request.name));
+        called = m_feed.Call(m_sif, OSD_CARD_DELETE, &request, sizeof(request), ticket);
+    }
+    else
+    {
+        osd_card_copy_request request{};
+        request.source_port = m_action_port;
+        request.destination_port = m_action_port ^ 1;
+        memcpy(request.name, m_action_name, sizeof(request.name));
+        called = m_feed.Call(m_sif, OSD_CARD_COPY, &request, sizeof(request), ticket);
+    }
+
+    // A refused request is sent again next frame.
+    if (!called || ticket == 0)
+    {
+        return;
+    }
+
+    m_action_pending = false;
+    m_job = CardJob::Action;
+    m_job_port = m_action_port;
+    m_job_ticket = ticket;
+}
+
+void MemoryCardBrowser::StartFreeCount(u32 port)
+{
+    osd_card_free_request request{};
+    request.port = port;
+    u32 ticket = 0;
+
+    if (!m_feed.Call(m_sif, OSD_CARD_FREE, &request, sizeof(request), ticket) || ticket == 0)
+    {
+        return;
+    }
+
+    m_free_wanted[port] = false;
+    m_job = CardJob::Free;
+    m_job_port = port;
+    m_job_ticket = ticket;
+}
+
+void MemoryCardBrowser::Rescan(u32 port)
+{
+    if (port == m_port)
+    {
+        UnloadSelectedIcon();
+        m_icon_request = nullptr;
+        m_icon_load_pending = false;
+        m_icon_transition = 0.0f;
+    }
+
+    m_scanned[port] = false;
+    m_scan_wanted[port] = true;
+    m_free_known[port] = false;
+}
+
+void MemoryCardBrowser::FinishAction(u32 result, bool failed)
+{
+    m_action_state = SaveActionState::Succeeded;
+    m_action_error = 0;
+
+    if (failed)
+    {
+        m_action_state = SaveActionState::Failed;
+        m_action_error = result;
+    }
+
+    // A failed copy removes what it wrote, but a failed delete may have
+    // removed some files.
+    u32 changed_port = m_action_port;
+
+    if (m_action == SaveAction::Copy)
+    {
+        changed_port = m_action_port ^ 1;
+    }
+
+    if (failed && m_action == SaveAction::Copy)
+    {
+        return;
+    }
+
+    if (changed_port == m_port)
+    {
+        m_rescan_on_clear = true;
+    }
+    else
+    {
+        Rescan(changed_port);
+    }
+}
+
+bool MemoryCardBrowser::StartAction(SaveAction action)
+{
+    if (!HasSaves() || m_action_pending || m_action_state == SaveActionState::Working)
+    {
+        return false;
+    }
+
+    const MemoryCardSave& save = Saves()[m_selection];
+    memcpy(m_action_name, save.m_directory_name, sizeof(m_action_name));
+    m_action = action;
+    m_action_port = m_port;
+    m_action_error = 0;
+    m_action_state = SaveActionState::Working;
+    m_action_pending = true;
+    return true;
+}
+
+SaveActionState MemoryCardBrowser::ActionState() const
+{
+    return m_action_state;
+}
+
+u32 MemoryCardBrowser::ActionError() const
+{
+    return m_action_error;
+}
+
+void MemoryCardBrowser::ClearAction()
+{
+    if (m_action_state == SaveActionState::Working)
+    {
+        return;
+    }
+
+    m_action_state = SaveActionState::Idle;
+
+    if (m_rescan_on_clear)
+    {
+        m_rescan_on_clear = false;
+        Rescan(m_port);
+    }
+}
+
+bool MemoryCardBrowser::FreeSpaceKnown(u32 port) const
+{
+    return m_free_known[port];
+}
+
+u32 MemoryCardBrowser::FreeKilobytes(u32 port) const
+{
+    return m_free_kilobytes[port];
 }
 
 void MemoryCardBrowser::StartIconRead(MemoryCardSave& save)
@@ -748,6 +919,7 @@ void MemoryCardBrowser::FinishScan(u32 count, bool failed)
     }
 
     m_scanned[port] = true;
+    m_free_wanted[port] = !failed;
 
     if (port != m_port)
     {

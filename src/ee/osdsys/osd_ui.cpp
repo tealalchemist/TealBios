@@ -225,8 +225,8 @@ void OsdUi::Update()
     case OsdScreen::SaveDetails:
         UpdateSaveDetails();
         break;
-    case OsdScreen::ConfirmSaveDelete:
-        UpdateSaveDelete(navigate_up, navigate_down);
+    case OsdScreen::SaveAction:
+        UpdateSaveAction(navigate_up, navigate_down);
         break;
     case OsdScreen::Settings:
     case OsdScreen::SettingChoice:
@@ -474,10 +474,11 @@ void OsdUi::UpdateSaveDetails()
 
     if (m_overlay_frame == overlay_frames && m_gamepad.WasPressed(Button::Square))
     {
-        Confirm();
-        m_delete_selected = false;
-        m_delete_unavailable = false;
-        m_screen = OsdScreen::ConfirmSaveDelete;
+        StartSaveAction(SaveAction::Delete);
+    }
+    else if (m_overlay_frame == overlay_frames && m_gamepad.WasPressed(Button::Triangle))
+    {
+        StartSaveAction(SaveAction::Copy);
     }
 
     if (m_overlay_frame < overlay_frames)
@@ -486,34 +487,69 @@ void OsdUi::UpdateSaveDetails()
     }
 }
 
-void OsdUi::UpdateSaveDelete(bool navigate_up, bool navigate_down)
+void OsdUi::StartSaveAction(SaveAction action)
 {
-    if (m_gamepad.WasPressed(Button::Circle))
-    {
-        Back();
-        m_screen = OsdScreen::SaveDetails;
-        return;
-    }
+    Confirm();
+    m_save_action = action;
+    m_action_view = SaveDetailsView::Confirm;
+    m_action_selected = false;
+    m_screen = OsdScreen::SaveAction;
+}
 
-    if (m_gamepad.WasPressed(Button::Cross) && !navigate_up && !navigate_down)
+void OsdUi::UpdateSaveAction(bool navigate_up, bool navigate_down)
+{
+    switch (m_action_view)
     {
-        if (m_delete_selected && !m_delete_unavailable)
-        {
-            m_delete_unavailable = true;
-        }
-        else
+    case SaveDetailsView::Confirm:
+        if (m_gamepad.WasPressed(Button::Circle))
         {
             Back();
             m_screen = OsdScreen::SaveDetails;
         }
+        else if (m_gamepad.WasPressed(Button::Cross) && !navigate_up && !navigate_down)
+        {
+            if (m_action_selected && m_memory_cards.StartAction(m_save_action))
+            {
+                Confirm();
+                m_action_view = SaveDetailsView::Working;
+            }
+            else
+            {
+                Back();
+                m_screen = OsdScreen::SaveDetails;
+            }
+        }
+        else if (navigate_up != navigate_down && m_action_selected != navigate_down)
+        {
+            m_action_selected = navigate_down;
+            m_move_sound = true;
+        }
 
-        return;
-    }
+        break;
+    case SaveDetailsView::Working:
+        if (m_memory_cards.ActionState() != SaveActionState::Working)
+        {
+            m_action_view = SaveDetailsView::Result;
+        }
 
-    if (!m_delete_unavailable && navigate_up != navigate_down && m_delete_selected != navigate_down)
-    {
-        m_delete_selected = navigate_down;
-        m_move_sound = true;
+        break;
+    default:
+        if (m_gamepad.WasPressed(Button::Cross) || m_gamepad.WasPressed(Button::Circle))
+        {
+            const bool deleted = m_save_action == SaveAction::Delete
+                && m_memory_cards.ActionState() == SaveActionState::Succeeded;
+            Confirm();
+            m_memory_cards.ClearAction();
+            m_screen = OsdScreen::SaveDetails;
+
+            // The deleted save is gone, so go back to the list.
+            if (deleted)
+            {
+                m_screen = OsdScreen::MemoryCards;
+            }
+        }
+
+        break;
     }
 }
 
@@ -822,7 +858,7 @@ void OsdUi::AfterPresent(bool menu_audio)
     case OsdScreen::MemoryCards:
     case OsdScreen::ClosingMemoryCards:
     case OsdScreen::SaveDetails:
-    case OsdScreen::ConfirmSaveDelete:
+    case OsdScreen::SaveAction:
     case OsdScreen::Settings:
     case OsdScreen::SettingChoice:
     case OsdScreen::SystemInfo:
@@ -1146,7 +1182,7 @@ void OsdUi::DrawSaveDetails() const
     const auto& display = g_renderer->Display();
     const float opacity = OsdSmoothStep(static_cast<float>(m_overlay_frame) / overlay_frames);
 
-    if (m_screen == OsdScreen::ConfirmSaveDelete)
+    if (m_screen == OsdScreen::SaveAction)
     {
         constexpr Color shade =
         {
@@ -1157,14 +1193,7 @@ void OsdUi::DrawSaveDetails() const
         };
 
         DrawSprite(display, 0, 0, display.width, display.height, shade, false);
-        SaveDetailsView view = SaveDetailsView::ConfirmDelete;
-
-        if (m_delete_unavailable)
-        {
-            view = SaveDetailsView::DeleteUnavailable;
-        }
-
-        m_memory_cards.DrawDetails(m_pulse_phase, 1.0f, view, m_delete_selected);
+        m_memory_cards.DrawDetails(m_pulse_phase, 1.0f, m_action_view, m_save_action, m_action_selected);
         return;
     }
 
@@ -1188,7 +1217,7 @@ void OsdUi::DrawSaveDetails() const
         };
 
         DrawSprite(display, 0, 0, display.width, display.height, dim, true);
-        m_memory_cards.DrawDetails(m_pulse_phase, opacity, SaveDetailsView::Details, false);
+        m_memory_cards.DrawDetails(m_pulse_phase, opacity, SaveDetailsView::Details, SaveAction::Delete, false);
     }
 }
 
@@ -1538,7 +1567,7 @@ void OsdUi::Draw() const
         DrawConnections(UploadOsdFont(m_pulse_phase));
         return;
     case OsdScreen::SaveDetails:
-    case OsdScreen::ConfirmSaveDelete:
+    case OsdScreen::SaveAction:
         DrawSaveDetails();
         return;
     case OsdScreen::ReadingDisc:

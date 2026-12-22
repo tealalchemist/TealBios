@@ -22,3 +22,4 @@ sprite_glyphs:
   "\uF007": controller/l2.png
   "\uF008": controller/r2.png
   "\uF009": controller/rstick.png
+  "\uF00A": controller/triangle.png

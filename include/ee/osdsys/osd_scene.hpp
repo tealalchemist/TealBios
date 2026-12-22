@@ -61,6 +61,7 @@ void DrawHintBar(const gs_display_config& display, const Font& font, StringView 
 #define OSD_HINT_CROSS "\uF002"
 #define OSD_HINT_CIRCLE "\uF001"
 #define OSD_HINT_SQUARE "\uF000"
+#define OSD_HINT_TRIANGLE "\uF00A"
 #define OSD_HINT_SLOTS "\uF005 \uF006"
 #define OSD_HINT_ZOOM "\uF007 \uF008"
 #define OSD_HINT_STICK "\uF009"

@@ -26,6 +26,15 @@ enum
     // With 0, accepts requests again.
     OSD_CARD_STOP = 3,
     OSD_CARD_STOP_BUSY = 2,
+    // Deletes a save and every file in it: an osd_card_delete_request.
+    OSD_CARD_DELETE = 4,
+    // Copies a save to the other card: an osd_card_copy_request. The copy
+    // keeps the files' times and attributes. A copy that fails partway is
+    // removed.
+    OSD_CARD_COPY = 5,
+    // Counts a card's free space: an osd_card_free_request. The result is
+    // the free space in KB.
+    OSD_CARD_FREE = 6,
 
     // Feed first word: bit n is set while a PS2 memory card is in port n.
     OSD_CARD_PRESENT_MASK = 3,
@@ -35,6 +44,15 @@ enum
     OSD_CARD_FAILED = 1 << 8,
     OSD_CARD_RESULT_SHIFT = 12,
     OSD_CARD_RESULT_LIMIT = 0xfffff,
+
+    // A failed delete, copy or free request's result says why.
+    OSD_CARD_ERROR_FAILED = 1,
+    OSD_CARD_ERROR_NO_CARD = 2,
+    OSD_CARD_ERROR_UNFORMATTED = 3,
+    OSD_CARD_ERROR_FULL = 4,
+    OSD_CARD_ERROR_EXISTS = 5,
+    // The save has more files than OSDMC can copy.
+    OSD_CARD_ERROR_TOO_MANY_FILES = 6,
 
     OSD_CARD_TICKET_LIMIT = OSD_CARD_TICKET_MASK,
     // A scan lists at most this many root entries.
@@ -74,6 +92,28 @@ typedef struct osd_card_read_request
     char path[OSD_CARD_PATH_SIZE];
 } osd_card_read_request;
 
+typedef struct osd_card_delete_request
+{
+    u32 port;
+    u32 reserved[3];
+    // The save's directory name, not necessarily terminated.
+    char name[32];
+} osd_card_delete_request;
+
+typedef struct osd_card_copy_request
+{
+    u32 source_port;
+    u32 destination_port;
+    u32 reserved[2];
+    char name[32];
+} osd_card_copy_request;
+
+typedef struct osd_card_free_request
+{
+    u32 port;
+    u32 reserved[3];
+} osd_card_free_request;
+
 // One root entry of a card, as OSDSYS lists it.
 typedef struct osd_card_save_record
 {
@@ -94,3 +134,6 @@ typedef struct osd_card_save_record
 STATIC_ASSERT(sizeof(osd_card_scan_request) == 16, "OSD card scan request size changed");
 STATIC_ASSERT(sizeof(osd_card_read_request) == 128, "OSD card read request size changed");
 STATIC_ASSERT(sizeof(osd_card_save_record) == 576, "OSD card record size changed");
+STATIC_ASSERT(sizeof(osd_card_delete_request) == 48, "OSD card delete request size changed");
+STATIC_ASSERT(sizeof(osd_card_copy_request) == 48, "OSD card copy request size changed");
+STATIC_ASSERT(sizeof(osd_card_free_request) == 16, "OSD card free request size changed");

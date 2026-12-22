@@ -23,6 +23,7 @@ enum
 // returned to the EE by a directory listing.
 enum
 {
+    MC_ATTRIBUTE_FILE = 0x0010,
     MC_ATTRIBUTE_DIRECTORY = 0x0020,
     MC_ATTRIBUTE_EXISTS = 0x8000,
 };

@@ -2,4 +2,4 @@
 # SPDX-License-Identifier: MIT-0
 
 tealbios_add_iop_module(mcman MCMAN EXPORTS
-    SOURCES main.c)
+    SOURCES main.c ecc.c)

@@ -24,7 +24,8 @@ enum class OsdScreen : u8
     MemoryCards,
     ClosingMemoryCards,
     SaveDetails,
-    ConfirmSaveDelete,
+    // Confirms, runs and reports a save's delete or copy.
+    SaveAction,
     Settings,
     SettingChoice,
     SystemInfo,
@@ -72,7 +73,8 @@ private:
     void UpdateMainMenu(bool navigate_up, bool navigate_down);
     void UpdateMemoryCards(bool navigate_up, bool navigate_down);
     void UpdateSaveDetails();
-    void UpdateSaveDelete(bool navigate_up, bool navigate_down);
+    void StartSaveAction(SaveAction action);
+    void UpdateSaveAction(bool navigate_up, bool navigate_down);
     void UpdateSettings(bool navigate_up, bool navigate_down);
     void UpdateSystemInfo();
     void DrawSaveDetails() const;
@@ -102,8 +104,10 @@ private:
     bool LaunchFinished();
     void FailLaunch(OsdScreen screen);
 
-    bool m_delete_selected{};
-    bool m_delete_unavailable{};
+    SaveAction m_save_action{};
+    SaveDetailsView m_action_view{};
+    // In a confirmation, whether the action rather than Cancel is highlighted.
+    bool m_action_selected{};
     Gamepad& m_gamepad;
     Cdvd& m_cdvd;
     MemoryCardBrowser& m_memory_cards;

@@ -659,8 +659,63 @@ static u16 DrawWrappedSaveTitle(const gs_display_config& display, const Font& fo
     return y;
 }
 
-void MemoryCardBrowser::DrawDetails(float pulse_phase, float opacity,
-                                    SaveDetailsView view, bool delete_selected) const
+// Copies text, replacing '#' with a memory card's number.
+static StringView WithCardNumber(char* buffer, usize size, const char* text, u32 port)
+{
+    usize length = 0;
+
+    for (; text[length] != '\0' && length + 1 < size; ++length)
+    {
+        buffer[length] = text[length];
+
+        if (text[length] == '#')
+        {
+            buffer[length] = static_cast<char>('1' + port);
+        }
+    }
+
+    buffer[length] = '\0';
+    return StringView{buffer, length};
+}
+
+static const char* ActionResultText(SaveAction action, SaveActionState state, u32 error)
+{
+    if (state == SaveActionState::Succeeded)
+    {
+        if (action == SaveAction::Copy)
+        {
+            return "Copied to Memory Card #";
+        }
+
+        return "Save deleted";
+    }
+
+    switch (error)
+    {
+    case OSD_CARD_ERROR_NO_CARD:
+        return "No memory card in slot #";
+    case OSD_CARD_ERROR_UNFORMATTED:
+        return "Memory Card # is not formatted";
+    case OSD_CARD_ERROR_FULL:
+        return "Not enough space on Memory Card #";
+    case OSD_CARD_ERROR_EXISTS:
+        return "Memory Card # already has this save";
+    case OSD_CARD_ERROR_TOO_MANY_FILES:
+        return "This save has too many files to copy";
+    default:
+        break;
+    }
+
+    if (action == SaveAction::Copy)
+    {
+        return "Could not copy the save";
+    }
+
+    return "Could not delete the save";
+}
+
+void MemoryCardBrowser::DrawDetails(float pulse_phase, float opacity, SaveDetailsView view,
+                                    SaveAction action, bool action_selected) const
 {
     if (!HasSaves())
     {
@@ -676,18 +731,25 @@ void MemoryCardBrowser::DrawDetails(float pulse_phase, float opacity,
         g_renderer->CacheFontGlyphs(title);
     }
 
-    constexpr StringView details_hint{OSD_HINT_SQUARE " Delete" OSD_HINT_GAP OSD_HINT_BACK};
+    constexpr StringView details_hint{OSD_HINT_TRIANGLE " Copy" OSD_HINT_GAP OSD_HINT_SQUARE " Delete"
+                                      OSD_HINT_GAP OSD_HINT_BACK};
     constexpr StringView confirm_hint{OSD_HINT_CROSS " Select" OSD_HINT_GAP OSD_HINT_BACK};
-    constexpr StringView back_hint{OSD_HINT_CROSS " OK" OSD_HINT_GAP OSD_HINT_BACK};
+    constexpr StringView result_hint{OSD_HINT_CROSS " OK"};
     StringView hint = details_hint;
 
-    if (view == SaveDetailsView::ConfirmDelete)
+    switch (view)
     {
+    case SaveDetailsView::Confirm:
         hint = confirm_hint;
-    }
-    else if (view != SaveDetailsView::Details)
-    {
-        hint = back_hint;
+        break;
+    case SaveDetailsView::Working:
+        hint = StringView{""};
+        break;
+    case SaveDetailsView::Result:
+        hint = result_hint;
+        break;
+    default:
+        break;
     }
 
     const Font font = UploadOsdFont(pulse_phase, opacity);
@@ -718,19 +780,42 @@ void MemoryCardBrowser::DrawDetails(float pulse_phase, float opacity,
     if (view != SaveDetailsView::Details)
     {
         const u16 center_x = display.width / 2;
-        DrawCenteredText(display, font, "Delete this save?", center_x, 80, header);
+        // A copy's messages name the card it goes to.
+        u32 card = m_port;
+        const char* question = "Delete this save?";
+        StringView verb{"Delete"};
+        StringView working{"Deleting..."};
+
+        if (action == SaveAction::Copy)
+        {
+            card = m_port ^ 1;
+            question = "Copy this save to Memory Card #?";
+            verb = StringView{"Copy"};
+            working = StringView{"Copying..."};
+        }
+
+        char text[48];
+        DrawCenteredText(display, font, WithCardNumber(text, sizeof(text), question, card), center_x, 80, header);
         DrawWrappedSaveTitle(display, font, title, center_x, 138, 560, normal, true);
 
-        if (view == SaveDetailsView::ConfirmDelete)
+        switch (view)
         {
-            DrawMenuEntry(display, font, "Cancel", center_x, 300, !delete_selected,
+        case SaveDetailsView::Confirm:
+            DrawMenuEntry(display, font, "Cancel", center_x, 300, !action_selected,
                           header, normal, header.m_alpha);
-            DrawMenuEntry(display, font, "Delete", center_x, 338, delete_selected,
+            DrawMenuEntry(display, font, verb, center_x, 338, action_selected,
                           header, normal, header.m_alpha);
+            break;
+        case SaveDetailsView::Working:
+            DrawCenteredText(display, font, working, center_x, 318, header);
+            break;
+        default:
+        {
+            const char* result = ActionResultText(action, m_action_state, m_action_error);
+            DrawCenteredText(display, font, WithCardNumber(text, sizeof(text), result, card), center_x, 318,
+                             header);
+            break;
         }
-        else
-        {
-            DrawCenteredText(display, font, "Save deletion is unavailable", center_x, 318, header);
         }
 
         DrawHintBar(display, font, hint, opacity);
@@ -789,6 +874,30 @@ void MemoryCardBrowser::DrawDetails(float pulse_phase, float opacity,
                      header, metadata_scale);
     };
 
+    char free_space[] = "0000000KB";
+    StringView free_value{"Checking..."};
+
+    if (m_free_known[m_port])
+    {
+        const u32 free_kb = m_free_kilobytes[m_port];
+        u32 free_digits = 1;
+
+        for (u32 value = free_kb; value >= 10; value /= 10)
+        {
+            ++free_digits;
+        }
+
+        WriteDigits(free_space, free_kb, free_digits);
+
+        for (u32 index = 0; index < sizeof(suffix); ++index)
+        {
+            free_space[free_digits + index] = suffix[index];
+        }
+
+        free_value = StringView{free_space, free_digits + sizeof(suffix) - 1};
+    }
+
     draw_row("Size:", size_value, y + 16);
     draw_row("Last Modified:", modified_value, y + 44);
+    draw_row("Card Free:", free_value, y + 72);
 }

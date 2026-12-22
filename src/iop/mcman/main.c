@@ -3,11 +3,19 @@
 
 // MCMAN accesses memory cards through SIO2MAN: card detection, files and
 // directories, and raw page and block access.
+//
+// Writes go through a small cache of erase blocks. A block is read whole,
+// changed in memory, then erased and programmed again when it is evicted or
+// flushed. Every operation that changes the card flushes before it returns,
+// and flushes before writing a directory entry, so file data and the FAT
+// reach the card before the entry that refers to them. Deletion goes the
+// other way: the entry is hidden first, then its clusters are freed.
 
 #include <common/compiler.h>
 #include <common/types.h>
 #include <ipc/memory_card.h>
 #include <iop/loadcore/loadcore.h>
+#include <iop/mcman/ecc.h>
 #include <iop/mcman/mcman.h>
 #include <iop/ioman/ioman.h>
 #include <iop/irx/module.h>
@@ -17,12 +25,9 @@
 
 enum
 {
-    MC_RESULT_SUCCESS = 0,
-    MC_RESULT_NO_FORMAT = -2,
-    MC_RESULT_DENIED = -5,
-    MC_RESULT_FAIL_DETECT = -12,
     MC_TYPE_NONE = 0,
     MC_TYPE_PS2 = 2,
+    MC_PORTS = 2,
     MC_DMA_BLOCK_SIZE = 0x24,
     MC_DMA_BUFFER_SIZE = 0x90,
     MC_DMA_PACKET_LIMIT = 11,
@@ -30,56 +35,151 @@ enum
     MC_CLUSTER_SIZE = 1024,
     MC_DESCRIPTOR_LIMIT = 4,
     MC_TRANSFER_ATTEMPTS = 5,
+    // Polls for the card to finish an erase.
+    MC_ERASE_WAIT_ATTEMPTS = 100,
     MC_COMMAND_FLAGS = IOP_SIO2_COMMAND_BIT6 | IOP_SIO2_COMMAND_BITS_4_5,
 
     // Card protocol: address byte, then the command.
     MC_ADDRESS = 0x81,
     MC_COMMAND_PROBE = 0x11,
+    MC_COMMAND_WAIT_READY = 0x12,
+    MC_COMMAND_SET_ERASE_ADDRESS = 0x21,
+    MC_COMMAND_SET_WRITE_ADDRESS = 0x22,
     MC_COMMAND_SET_READ_ADDRESS = 0x23,
     MC_COMMAND_GET_SPECIFICATION = 0x26,
     MC_COMMAND_SET_TERMINATOR = 0x27,
+    MC_COMMAND_WRITE_DATA = 0x42,
     MC_COMMAND_READ_DATA = 0x43,
     MC_COMMAND_CHECK_CHANGED = 0x52,
     MC_COMMAND_END_TRANSFER = 0x81,
+    MC_COMMAND_ERASE = 0x82,
     MC_TERMINATOR = 0x5a,
     // Reply byte 3 of a probe when no PS2 card answers.
     MC_PROBE_FAILED = 0x66,
-    // A page is read in chunks, each followed by a checksum byte.
-    MC_READ_CHUNK_SIZE = 128,
-    MC_READ_CHUNKS = MC_PAGE_SIZE / MC_READ_CHUNK_SIZE,
+    // A page moves in chunks, each followed by a checksum byte.
+    MC_DATA_CHUNK_SIZE = 128,
+    MC_DATA_CHUNKS = MC_PAGE_SIZE / MC_DATA_CHUNK_SIZE,
+    // Card specification flag: pages carry ECC in their spare area.
+    MC_CARD_FLAG_ECC = 0x01,
+
+    // The only erase block size writes support.
+    MC_BLOCK_PAGES = 16,
+    MC_BLOCK_CACHE_SLOTS = 2,
+
+    // Superblock fields, by byte offset.
+    MC_SUPERBLOCK_CLUSTER_PAGES = 0x2a,
+    MC_SUPERBLOCK_ALLOCATION_OFFSET = 0x34,
+    MC_SUPERBLOCK_ALLOCATION_END = 0x38,
+    MC_SUPERBLOCK_ROOT_CLUSTER = 0x3c,
+    MC_SUPERBLOCK_INDIRECT_FAT = 0x50,
+    MC_INDIRECT_FAT_LIMIT = 32,
+
+    // FAT entries. Bit 31 marks an allocated cluster; the rest links to the
+    // next one. Freeing clears bit 31 and keeps the link.
+    MC_FAT_ENTRIES_PER_CLUSTER = MC_CLUSTER_SIZE / 4,
+    MC_FAT_ALLOCATED = 0x80000000,
+    MC_FAT_LINK_MASK = 0x7fffffff,
+    MC_FAT_END = 0xffffffff,
+    // The first cluster of an empty file.
+    MC_NO_CLUSTER = 0xffffffff,
+
+    // Directory entries, by byte offset. A directory holds two per cluster.
+    // The root's entry count is the length of its "." entry; any other
+    // directory's count is the length of its entry in the parent.
+    MC_ENTRY_SIZE = 512,
+    MC_ENTRIES_PER_CLUSTER = MC_CLUSTER_SIZE / MC_ENTRY_SIZE,
+    MC_ENTRY_MODE = 0,
+    MC_ENTRY_LENGTH = 4,
+    MC_ENTRY_CREATED = 8,
+    MC_ENTRY_CLUSTER = 16,
+    MC_ENTRY_PARENT_INDEX = 20,
+    MC_ENTRY_MODIFIED = 24,
+    MC_ENTRY_NAME = 64,
+    MC_NAME_SIZE = 32,
+    MC_TIME_SIZE = 8,
+    // The first entry after "." and "..".
+    MC_FIRST_ENTRY = 2,
+    MC_MODE_NEW_DIRECTORY = 0x8427,
+    MC_MODE_NEW_FILE = 0x8497,
+    // Mode bits set_file_info leaves alone.
+    MC_MODE_KIND_MASK = MC_ATTRIBUTE_EXISTS | MC_ATTRIBUTE_DIRECTORY | MC_ATTRIBUTE_FILE,
 };
 
 static u8 input_buffer[MC_DMA_PACKET_LIMIT * MC_DMA_BUFFER_SIZE] ALIGN(16);
 static u8 output_buffer[MC_DMA_PACKET_LIMIT * MC_DMA_BUFFER_SIZE] ALIGN(16);
 static u8 page_buffer[MC_PAGE_SIZE] ALIGN(16);
-static u8 cluster_buffer[1024] ALIGN(16);
-static u8 indirect_fat_buffer[1024] ALIGN(16);
-static u8 fat_buffer[1024] ALIGN(16);
+static u8 cluster_buffer[MC_CLUSTER_SIZE] ALIGN(16);
+static u8 directory_buffer[MC_CLUSTER_SIZE] ALIGN(16);
+static u8 write_buffer[MC_CLUSTER_SIZE] ALIGN(16);
+static u8 indirect_fat_buffer[MC_CLUSTER_SIZE] ALIGN(16);
+static u8 fat_buffer[MC_CLUSTER_SIZE] ALIGN(16);
 static int fat_cache_valid;
 static int fat_cache_port;
-static int fat_cache_slot;
 static u32 fat_cache_index;
-static int card_type[2];
-static int card_format[2];
-static u16 card_page_size[2];
-static u16 card_block_size[2];
-static u32 card_size_pages[2];
-static u8 card_flags[2];
+static u32 fat_cache_cluster;
+static int card_type[MC_PORTS];
+static int card_format[MC_PORTS];
+static u16 card_page_size[MC_PORTS];
+static u16 card_block_size[MC_PORTS];
+static u32 card_size_pages[MC_PORTS];
+static u8 card_flags[MC_PORTS];
+static u16 card_cluster_pages[MC_PORTS];
+static u32 card_allocation_offset[MC_PORTS];
+static u32 card_allocation_end[MC_PORTS];
+static u32 card_root_cluster[MC_PORTS];
+static u32 card_indirect_fat[MC_PORTS][MC_INDIRECT_FAT_LIMIT];
+static u32 card_free_hint[MC_PORTS];
 static int ps1_card_enabled = 1;
-static u32 directory_cursor[2];
-static u32 subdirectory_cursor[2];
+static u32 directory_cursor[MC_PORTS];
+static u32 subdirectory_cursor[MC_PORTS];
+
+struct mc_block_cache
+{
+    int used;
+    int dirty;
+    int port;
+    u32 block;
+    u32 last_use;
+    u8 pages[MC_BLOCK_PAGES * MC_PAGE_SIZE];
+};
+
+static struct mc_block_cache block_cache[MC_BLOCK_CACHE_SLOTS] ALIGN(16);
+static u32 block_cache_clock;
 
 struct mc_file_descriptor
 {
     int used;
     int port;
     int slot;
+    int writable;
+    int changed;
     u32 first_cluster;
     u32 size;
     u32 offset;
+    // Where the file's entry is: its directory's first cluster and index.
+    u32 directory_cluster;
+    u32 entry_index;
+    // The last cluster reached, so sequential access need not walk the chain.
+    u32 cursor_index;
+    u32 cursor_cluster;
 };
 
 static struct mc_file_descriptor file_descriptors[MC_DESCRIPTOR_LIMIT];
+
+// Where an entry is, and its directory's size.
+struct mc_place
+{
+    u32 directory_cluster;
+    u32 entry_index;
+};
+
+// A directory, and the entry whose length holds its entry count.
+struct mc_directory
+{
+    u32 first_cluster;
+    u32 entries;
+    struct mc_place count_holder;
+};
 
 struct mc_datetime
 {
@@ -106,6 +206,10 @@ struct mc_directory_result
 
 STATIC_ASSERT(sizeof(struct mc_directory_result) == 64,
               "MCMAN directory result ABI changed");
+
+// Entries for the write paths, kept off the caller's stack.
+static u8 entry_scratch[MC_ENTRY_SIZE] ALIGN(16);
+static u8 parent_scratch[MC_ENTRY_SIZE] ALIGN(16);
 
 struct iop_module_identity _irx_id =
 {
@@ -178,12 +282,17 @@ int mc_unsupported()
     return MC_RESULT_DENIED;
 }
 
+static bool valid_port(int port, int slot)
+{
+    return (u32)port < MC_PORTS && slot == 0;
+}
+
 static int probe_ps2_card(int port, int slot)
 {
     struct iop_sio2_transfer transfer;
-    int attempt;
+    u32 attempt;
 
-    if ((u32)port >= 2 || slot != 0)
+    if (!valid_port(port, slot))
     {
         return MC_RESULT_FAIL_DETECT;
     }
@@ -205,9 +314,9 @@ static int probe_ps2_card(int port, int slot)
 static int check_ps2_card_changed(int port, int slot)
 {
     struct iop_sio2_transfer transfer;
-    int attempt;
+    u32 attempt;
 
-    if ((u32)port >= 2 || slot != 0)
+    if (!valid_port(port, slot))
     {
         return MC_RESULT_FAIL_DETECT;
     }
@@ -246,9 +355,9 @@ static u8 checksum(const u8 *data, u32 size)
 static int set_card_terminator(int port, int slot)
 {
     struct iop_sio2_transfer transfer;
-    int attempt;
+    u32 attempt;
 
-    if ((u32)port >= 2 || slot != 0)
+    if (!valid_port(port, slot))
     {
         return MC_RESULT_FAIL_DETECT;
     }
@@ -271,9 +380,9 @@ static int set_card_terminator(int port, int slot)
 static int query_card_specification(int port, int slot)
 {
     struct iop_sio2_transfer transfer;
-    int attempt;
+    u32 attempt;
 
-    if ((u32)port >= 2 || slot != 0)
+    if (!valid_port(port, slot))
     {
         return MC_RESULT_FAIL_DETECT;
     }
@@ -313,43 +422,50 @@ static int query_card_specification(int port, int slot)
     return MC_RESULT_FAIL_DETECT;
 }
 
-static int read_page(int port, int slot, u32 page, u8 *destination)
+static u32 spare_size(int port)
+{
+    return (card_page_size[port] + 31u) >> 5;
+}
+
+// Writes a page address and its checksum after the command bytes.
+static void put_page_address(u8 *input, u32 page)
+{
+    input[2] = (u8)page;
+    input[3] = (u8)(page >> 8);
+    input[4] = (u8)(page >> 16);
+    input[5] = (u8)(page >> 24);
+    input[6] = checksum(&input[2], 4);
+}
+
+static int read_card_page(int port, int slot, u32 page, u8 *destination)
 {
     struct iop_sio2_transfer transfer;
     u32 packet;
     u32 chunk;
-    u32 spare_size;
     u32 failure = 0;
-    int attempt;
+    u32 attempt;
 
-    if ((u32)port >= 2 || slot != 0 || destination == 0 || card_page_size[port] != MC_PAGE_SIZE)
+    if (!valid_port(port, slot) || destination == 0 || card_page_size[port] != MC_PAGE_SIZE)
     {
         return MC_RESULT_FAIL_DETECT;
     }
-
-    spare_size = (card_page_size[port] + 31) >> 5;
 
     for (attempt = 0; attempt < MC_TRANSFER_ATTEMPTS; ++attempt)
     {
         begin_transfer(&transfer, port);
         packet = 0;
         prepare_packet(&transfer, port, packet, 9, MC_COMMAND_SET_READ_ADDRESS);
-        u8 *input = packet_buffer(input_buffer, packet++);
-        input[2] = (u8)page;
-        input[3] = (u8)(page >> 8);
-        input[4] = (u8)(page >> 16);
-        input[5] = (u8)(page >> 24);
-        input[6] = checksum(&input[2], 4);
+        put_page_address(packet_buffer(input_buffer, packet++), page);
 
-        for (chunk = 0; chunk < MC_READ_CHUNKS; ++chunk)
+        for (chunk = 0; chunk < MC_DATA_CHUNKS; ++chunk)
         {
-            prepare_packet(&transfer, port, packet, 6 + MC_READ_CHUNK_SIZE, MC_COMMAND_READ_DATA);
-            packet_buffer(input_buffer, packet)[2] = MC_READ_CHUNK_SIZE;
+            prepare_packet(&transfer, port, packet, 6 + MC_DATA_CHUNK_SIZE, MC_COMMAND_READ_DATA);
+            packet_buffer(input_buffer, packet)[2] = MC_DATA_CHUNK_SIZE;
             ++packet;
         }
 
-        prepare_packet(&transfer, port, packet, 6 + spare_size, MC_COMMAND_READ_DATA);
-        packet_buffer(input_buffer, packet)[2] = (u8)spare_size;
+        prepare_packet(&transfer, port, packet, 6 + spare_size(port), MC_COMMAND_READ_DATA);
+        packet_buffer(input_buffer, packet)[2] = (u8)spare_size(port);
         ++packet;
         prepare_packet(&transfer, port, packet, 4, MC_COMMAND_END_TRANSFER);
         ++packet;
@@ -366,26 +482,26 @@ static int read_page(int port, int slot, u32 page, u8 *destination)
             continue;
         }
 
-        for (chunk = 0; chunk < MC_READ_CHUNKS; ++chunk)
+        for (chunk = 0; chunk < MC_DATA_CHUNKS; ++chunk)
         {
             const u8 *output = packet_buffer(output_buffer, chunk + 1);
 
-            if (checksum(&output[4], MC_READ_CHUNK_SIZE) != output[4 + MC_READ_CHUNK_SIZE])
+            if (checksum(&output[4], MC_DATA_CHUNK_SIZE) != output[4 + MC_DATA_CHUNK_SIZE])
             {
                 break;
             }
         }
 
-        if (chunk != MC_READ_CHUNKS)
+        if (chunk != MC_DATA_CHUNKS)
         {
             failure = 2 + chunk;
             continue;
         }
 
-        for (chunk = 0; chunk < MC_READ_CHUNKS; ++chunk)
+        for (chunk = 0; chunk < MC_DATA_CHUNKS; ++chunk)
         {
             const u8 *output = packet_buffer(output_buffer, chunk + 1);
-            memcpy(&destination[chunk * MC_READ_CHUNK_SIZE], &output[4], MC_READ_CHUNK_SIZE);
+            memcpy(&destination[chunk * MC_DATA_CHUNK_SIZE], &output[4], MC_DATA_CHUNK_SIZE);
         }
 
         return MC_RESULT_SUCCESS;
@@ -398,6 +514,272 @@ static int read_page(int port, int slot, u32 page, u8 *destination)
         packet_buffer(output_buffer, 0)[8],
         packet_buffer(output_buffer, packet - 1)[3]);
     return MC_RESULT_FAIL_DETECT;
+}
+
+// Programs one page and its spare area. The page must be erased.
+static int write_card_page(int port, int slot, u32 page, const u8 *data, const u8 *spare)
+{
+    struct iop_sio2_transfer transfer;
+    const bool with_spare = (card_flags[port] & MC_CARD_FLAG_ECC) != 0;
+    const u32 spare_bytes = spare_size(port);
+    u32 attempt;
+
+    if (!valid_port(port, slot) || card_page_size[port] != MC_PAGE_SIZE)
+    {
+        return MC_RESULT_FAIL_DETECT;
+    }
+
+    for (attempt = 0; attempt < MC_TRANSFER_ATTEMPTS; ++attempt)
+    {
+        u32 packet = 0;
+        begin_transfer(&transfer, port);
+        prepare_packet(&transfer, port, packet, 9, MC_COMMAND_SET_WRITE_ADDRESS);
+        put_page_address(packet_buffer(input_buffer, packet++), page);
+
+        for (u32 chunk = 0; chunk < MC_DATA_CHUNKS; ++chunk)
+        {
+            u8 *input = packet_buffer(input_buffer, packet);
+            prepare_packet(&transfer, port, packet, 6 + MC_DATA_CHUNK_SIZE, MC_COMMAND_WRITE_DATA);
+            input[2] = MC_DATA_CHUNK_SIZE;
+            memcpy(&input[3], &data[chunk * MC_DATA_CHUNK_SIZE], MC_DATA_CHUNK_SIZE);
+            input[3 + MC_DATA_CHUNK_SIZE] = checksum(&input[3], MC_DATA_CHUNK_SIZE);
+            ++packet;
+        }
+
+        if (with_spare)
+        {
+            u8 *input = packet_buffer(input_buffer, packet);
+            prepare_packet(&transfer, port, packet, 6 + spare_bytes, MC_COMMAND_WRITE_DATA);
+            input[2] = (u8)spare_bytes;
+            memcpy(&input[3], spare, spare_bytes);
+            input[3 + spare_bytes] = checksum(&input[3], spare_bytes);
+            ++packet;
+        }
+
+        if (!run_transfer(&transfer, packet) || packet_buffer(output_buffer, 0)[8] != IOP_SIO2_ACKNOWLEDGE)
+        {
+            continue;
+        }
+
+        u32 chunk = 0;
+
+        while (chunk < MC_DATA_CHUNKS && packet_buffer(output_buffer, chunk + 1)[5 + MC_DATA_CHUNK_SIZE] == IOP_SIO2_ACKNOWLEDGE)
+        {
+            ++chunk;
+        }
+
+        if (chunk != MC_DATA_CHUNKS)
+        {
+            continue;
+        }
+
+        if (with_spare && packet_buffer(output_buffer, MC_DATA_CHUNKS + 1)[5 + spare_bytes] != IOP_SIO2_ACKNOWLEDGE)
+        {
+            continue;
+        }
+
+        begin_transfer(&transfer, port);
+        prepare_packet(&transfer, port, 0, 4, MC_COMMAND_END_TRANSFER);
+
+        if (run_transfer(&transfer, 1) && output_buffer[3] == IOP_SIO2_ACKNOWLEDGE)
+        {
+            return MC_RESULT_SUCCESS;
+        }
+    }
+
+    iop_kernel_printf("TealBios MCMAN page write failed: page=%u stat=%08x\n", page, transfer.status_6c);
+    return MC_RESULT_FAIL_DETECT;
+}
+
+// Erases the block that starts at page `first_page`, then waits for the card.
+static int erase_card_block(int port, int slot, u32 first_page)
+{
+    struct iop_sio2_transfer transfer;
+    u32 attempt;
+
+    if (!valid_port(port, slot))
+    {
+        return MC_RESULT_FAIL_DETECT;
+    }
+
+    for (attempt = 0; attempt < MC_TRANSFER_ATTEMPTS; ++attempt)
+    {
+        begin_transfer(&transfer, port);
+        prepare_packet(&transfer, port, 0, 9, MC_COMMAND_SET_ERASE_ADDRESS);
+        put_page_address(packet_buffer(input_buffer, 0), first_page);
+        prepare_packet(&transfer, port, 1, 4, MC_COMMAND_ERASE);
+
+        const bool sent = run_transfer(&transfer, 2);
+        const bool acknowledged = packet_buffer(output_buffer, 0)[8] == IOP_SIO2_ACKNOWLEDGE
+            && packet_buffer(output_buffer, 1)[3] == IOP_SIO2_ACKNOWLEDGE;
+        if (sent && acknowledged)
+        {
+            break;
+        }
+    }
+
+    if (attempt == MC_TRANSFER_ATTEMPTS)
+    {
+        iop_kernel_printf("TealBios MCMAN erase failed: page=%u stat=%08x\n", first_page, transfer.status_6c);
+        return MC_RESULT_FAIL_DETECT;
+    }
+
+    for (attempt = 0; attempt < MC_ERASE_WAIT_ATTEMPTS; ++attempt)
+    {
+        begin_transfer(&transfer, port);
+        prepare_packet(&transfer, port, 0, 4, MC_COMMAND_WAIT_READY);
+
+        if (run_transfer(&transfer, 1) && output_buffer[3] == IOP_SIO2_ACKNOWLEDGE)
+        {
+            return MC_RESULT_SUCCESS;
+        }
+    }
+
+    iop_kernel_printf("TealBios MCMAN erase wait timed out: page=%u\n", first_page);
+    return MC_RESULT_FAIL_DETECT;
+}
+
+static void drop_cached_blocks(int port)
+{
+    for (u32 index = 0; index < MC_BLOCK_CACHE_SLOTS; ++index)
+    {
+        if (block_cache[index].port == port)
+        {
+            block_cache[index].used = 0;
+            block_cache[index].dirty = 0;
+        }
+    }
+
+    if (fat_cache_port == port)
+    {
+        fat_cache_valid = 0;
+    }
+}
+
+// Erases a cached block and programs its pages back with fresh ECC.
+static int flush_cached_block(struct mc_block_cache *cache)
+{
+    u8 spare[MC_ECC_SPARE_SIZE];
+
+    if (!cache->used || !cache->dirty)
+    {
+        return MC_RESULT_SUCCESS;
+    }
+
+    const u32 first_page = cache->block * MC_BLOCK_PAGES;
+    int result = erase_card_block(cache->port, 0, first_page);
+
+    for (u32 page = 0; page < MC_BLOCK_PAGES && result == MC_RESULT_SUCCESS; ++page)
+    {
+        const u8 *data = &cache->pages[page * MC_PAGE_SIZE];
+        mc_ecc_page(data, spare);
+        result = write_card_page(cache->port, 0, first_page + page, data, spare);
+    }
+
+    cache->dirty = 0;
+
+    if (result != MC_RESULT_SUCCESS)
+    {
+        // The block's contents on the card are unknown now.
+        cache->used = 0;
+    }
+
+    return result;
+}
+
+static int flush_cache()
+{
+    int result = MC_RESULT_SUCCESS;
+
+    for (u32 index = 0; index < MC_BLOCK_CACHE_SLOTS; ++index)
+    {
+        const int flushed = flush_cached_block(&block_cache[index]);
+
+        if (flushed != MC_RESULT_SUCCESS)
+        {
+            result = flushed;
+        }
+    }
+
+    return result;
+}
+
+static struct mc_block_cache *find_cached_block(int port, u32 block)
+{
+    for (u32 index = 0; index < MC_BLOCK_CACHE_SLOTS; ++index)
+    {
+        struct mc_block_cache *cache = &block_cache[index];
+
+        if (cache->used && cache->port == port && cache->block == block)
+        {
+            return cache;
+        }
+    }
+
+    return nullptr;
+}
+
+// Returns the cache slot holding a block, reading it in if needed.
+static int load_cached_block(int port, int slot, u32 block, struct mc_block_cache **loaded)
+{
+    struct mc_block_cache *cache = find_cached_block(port, block);
+
+    if (cache == nullptr)
+    {
+        cache = &block_cache[0];
+
+        for (u32 index = 1; index < MC_BLOCK_CACHE_SLOTS; ++index)
+        {
+            const bool older = block_cache[index].last_use < cache->last_use;
+
+            if (!block_cache[index].used || (cache->used && older))
+            {
+                cache = &block_cache[index];
+            }
+        }
+
+        int result = flush_cached_block(cache);
+
+        if (result != MC_RESULT_SUCCESS)
+        {
+            return result;
+        }
+
+        cache->used = 0;
+
+        for (u32 page = 0; page < MC_BLOCK_PAGES; ++page)
+        {
+            result = read_card_page(port, slot, block * MC_BLOCK_PAGES + page, &cache->pages[page * MC_PAGE_SIZE]);
+
+            if (result != MC_RESULT_SUCCESS)
+            {
+                return result;
+            }
+        }
+
+        cache->used = 1;
+        cache->dirty = 0;
+        cache->port = port;
+        cache->block = block;
+    }
+
+    cache->last_use = ++block_cache_clock;
+    *loaded = cache;
+    return MC_RESULT_SUCCESS;
+}
+
+// Reads a page, preferring a cached copy that may not be on the card yet.
+static int read_page(int port, int slot, u32 page, u8 *destination)
+{
+    const struct mc_block_cache *cache = find_cached_block(port, page / MC_BLOCK_PAGES);
+
+    if (cache != nullptr && destination != 0)
+    {
+        memcpy(destination, &cache->pages[(page % MC_BLOCK_PAGES) * MC_PAGE_SIZE], MC_PAGE_SIZE);
+        return MC_RESULT_SUCCESS;
+    }
+
+    return read_card_page(port, slot, page, destination);
 }
 
 static int has_superblock_magic(const u8 *page)
@@ -417,27 +799,72 @@ static u32 read_u32(const u8 *data)
          | ((u32)data[2] << 16) | ((u32)data[3] << 24);
 }
 
-static int names_equal(const u8 *entry_name, const char *name, u32 length)
+static void write_u16(u8 *data, u16 value)
 {
-    if (length > 32 || memcmp(entry_name, name, length) != 0)
+    data[0] = (u8)value;
+    data[1] = (u8)(value >> 8);
+}
+
+static void write_u32(u8 *data, u32 value)
+{
+    data[0] = (u8)value;
+    data[1] = (u8)(value >> 8);
+    data[2] = (u8)(value >> 16);
+    data[3] = (u8)(value >> 24);
+}
+
+// Keeps the superblock fields the file system needs, for each port.
+static int load_superblock(int port, const u8 *superblock)
+{
+    const u32 cluster_pages = read_u16(&superblock[MC_SUPERBLOCK_CLUSTER_PAGES]);
+
+    if (!has_superblock_magic(superblock) || cluster_pages == 0 || cluster_pages * card_page_size[port] > MC_CLUSTER_SIZE)
     {
         return 0;
     }
 
-    return length == 32 || entry_name[length] == 0;
+    card_cluster_pages[port] = (u16)cluster_pages;
+    card_allocation_offset[port] = read_u32(&superblock[MC_SUPERBLOCK_ALLOCATION_OFFSET]);
+    card_allocation_end[port] = read_u32(&superblock[MC_SUPERBLOCK_ALLOCATION_END]);
+    card_root_cluster[port] = read_u32(&superblock[MC_SUPERBLOCK_ROOT_CLUSTER]);
+    card_free_hint[port] = 0;
+
+    for (u32 index = 0; index < MC_INDIRECT_FAT_LIMIT; ++index)
+    {
+        card_indirect_fat[port][index] = read_u32(&superblock[MC_SUPERBLOCK_INDIRECT_FAT + index * 4]);
+    }
+
+    return 1;
+}
+
+// Whether writes can work on this card: 512-byte pages, 16-page blocks and
+// 1 KB clusters, the layout of every standard card.
+static bool writable_card(int port)
+{
+    const bool pages = card_page_size[port] == MC_PAGE_SIZE && card_block_size[port] == MC_BLOCK_PAGES;
+    return pages && card_cluster_pages[port] * MC_PAGE_SIZE == MC_CLUSTER_SIZE;
+}
+
+static int names_equal(const u8 *entry_name, const char *name, u32 length)
+{
+    if (length > MC_NAME_SIZE || memcmp(entry_name, name, length) != 0)
+    {
+        return 0;
+    }
+
+    return length == MC_NAME_SIZE || entry_name[length] == 0;
 }
 
 static int read_cluster(int port, int slot, u32 cluster, u8 *destination)
 {
-    const u32 pages_per_cluster = read_u16(&page_buffer[0x2a]);
-    u32 page;
+    const u32 pages_per_cluster = card_cluster_pages[port];
 
-    if (pages_per_cluster == 0 || pages_per_cluster * card_page_size[port] > 1024)
+    if (pages_per_cluster == 0 || pages_per_cluster * card_page_size[port] > MC_CLUSTER_SIZE)
     {
         return MC_RESULT_FAIL_DETECT;
     }
 
-    for (page = 0; page < pages_per_cluster; ++page)
+    for (u32 page = 0; page < pages_per_cluster; ++page)
     {
         int result = read_page(port, slot,
                                cluster * pages_per_cluster + page,
@@ -452,27 +879,47 @@ static int read_cluster(int port, int slot, u32 cluster, u8 *destination)
     return MC_RESULT_SUCCESS;
 }
 
-static int next_allocated_cluster(int port, int slot, u32 cluster,
-                                  u32 *next)
+// Stores a whole cluster in the block cache; the card sees it on a flush.
+static int write_cluster(int port, int slot, u32 cluster, const u8 *source)
 {
-    const u32 entries_per_cluster = 1024 / 4;
-    const u32 fat_cluster_index = cluster / entries_per_cluster;
-    const u32 indirect_index = fat_cluster_index / entries_per_cluster;
-    const u32 indirect_entry = fat_cluster_index % entries_per_cluster;
-    u32 indirect_cluster;
-    u32 fat_cluster;
+    const u32 pages_per_cluster = card_cluster_pages[port];
+
+    for (u32 page = 0; page < pages_per_cluster; ++page)
+    {
+        const u32 card_page = cluster * pages_per_cluster + page;
+        struct mc_block_cache *cache;
+        const int result = load_cached_block(port, slot, card_page / MC_BLOCK_PAGES, &cache);
+
+        if (result != MC_RESULT_SUCCESS)
+        {
+            return result;
+        }
+
+        memcpy(&cache->pages[(card_page % MC_BLOCK_PAGES) * MC_PAGE_SIZE], &source[page * MC_PAGE_SIZE], MC_PAGE_SIZE);
+        cache->dirty = 1;
+    }
+
+    return MC_RESULT_SUCCESS;
+}
+
+// Loads the FAT cluster holding the entry for relative cluster `cluster`
+// into fat_buffer, and returns the entry's byte offset there.
+static int load_fat_cluster(int port, int slot, u32 cluster, u32 *offset)
+{
+    const u32 fat_cluster_index = cluster / MC_FAT_ENTRIES_PER_CLUSTER;
+    const u32 indirect_index = fat_cluster_index / MC_FAT_ENTRIES_PER_CLUSTER;
+    const u32 indirect_entry = fat_cluster_index % MC_FAT_ENTRIES_PER_CLUSTER;
     int result;
 
-    if (indirect_index >= 32)
+    if (indirect_index >= MC_INDIRECT_FAT_LIMIT)
     {
         return MC_RESULT_FAIL_DETECT;
     }
 
-    if (!fat_cache_valid || fat_cache_port != port || fat_cache_slot != slot || fat_cache_index != fat_cluster_index)
+    if (!fat_cache_valid || fat_cache_port != port || fat_cache_index != fat_cluster_index)
     {
-        indirect_cluster = read_u32(&page_buffer[0x50 + indirect_index * 4]);
-        result = read_cluster(port, slot, indirect_cluster,
-                              indirect_fat_buffer);
+        const u32 indirect_cluster = card_indirect_fat[port][indirect_index];
+        result = read_cluster(port, slot, indirect_cluster, indirect_fat_buffer);
 
         if (result != MC_RESULT_SUCCESS)
         {
@@ -483,7 +930,8 @@ static int next_allocated_cluster(int port, int slot, u32 cluster,
             return result;
         }
 
-        fat_cluster = read_u32(&indirect_fat_buffer[indirect_entry * 4]);
+        const u32 fat_cluster = read_u32(&indirect_fat_buffer[indirect_entry * 4]);
+        fat_cache_valid = 0;
         result = read_cluster(port, slot, fat_cluster, fat_buffer);
 
         if (result != MC_RESULT_SUCCESS)
@@ -496,27 +944,155 @@ static int next_allocated_cluster(int port, int slot, u32 cluster,
 
         fat_cache_valid = 1;
         fat_cache_port = port;
-        fat_cache_slot = slot;
         fat_cache_index = fat_cluster_index;
+        fat_cache_cluster = fat_cluster;
     }
 
-    *next = read_u32(&fat_buffer[(cluster % entries_per_cluster) * 4])
-          & 0x7fffffff;
+    *offset = (cluster % MC_FAT_ENTRIES_PER_CLUSTER) * 4;
     return MC_RESULT_SUCCESS;
 }
 
-static int read_directory_entry(int port, int slot, u32 first_cluster,
-                                u32 entry_index, u8 *entry)
+static int read_fat_entry(int port, int slot, u32 cluster, u32 *value)
 {
-    const u32 alloc_offset = read_u32(&page_buffer[0x34]);
-    u32 relative_cluster = first_cluster;
-    u32 cluster_index;
-    int result;
+    u32 offset;
+    const int result = load_fat_cluster(port, slot, cluster, &offset);
 
-    for (cluster_index = 0; cluster_index < entry_index / 2; ++cluster_index)
+    if (result == MC_RESULT_SUCCESS)
     {
-        result = next_allocated_cluster(port, slot, relative_cluster,
-                                        &relative_cluster);
+        *value = read_u32(&fat_buffer[offset]);
+    }
+
+    return result;
+}
+
+static int write_fat_entry(int port, int slot, u32 cluster, u32 value)
+{
+    u32 offset;
+    const int result = load_fat_cluster(port, slot, cluster, &offset);
+
+    if (result != MC_RESULT_SUCCESS)
+    {
+        return result;
+    }
+
+    write_u32(&fat_buffer[offset], value);
+    return write_cluster(port, slot, fat_cache_cluster, fat_buffer);
+}
+
+static int next_allocated_cluster(int port, int slot, u32 cluster,
+                                  u32 *next)
+{
+    u32 value;
+    const int result = read_fat_entry(port, slot, cluster, &value);
+
+    if (result == MC_RESULT_SUCCESS)
+    {
+        *next = value & MC_FAT_LINK_MASK;
+    }
+
+    return result;
+}
+
+// Claims a free cluster as the end of a chain.
+static int allocate_cluster(int port, int slot, u32 *cluster)
+{
+    const u32 end = card_allocation_end[port];
+    u32 candidate = card_free_hint[port];
+
+    for (u32 checked = 0; checked < end; ++checked)
+    {
+        if (candidate >= end)
+        {
+            candidate = 0;
+        }
+
+        u32 value;
+        int result = read_fat_entry(port, slot, candidate, &value);
+
+        if (result != MC_RESULT_SUCCESS)
+        {
+            return result;
+        }
+
+        if ((value & MC_FAT_ALLOCATED) == 0)
+        {
+            result = write_fat_entry(port, slot, candidate, MC_FAT_END);
+
+            if (result == MC_RESULT_SUCCESS)
+            {
+                *cluster = candidate;
+                card_free_hint[port] = candidate + 1;
+            }
+
+            return result;
+        }
+
+        ++candidate;
+    }
+
+    return MC_RESULT_FULL;
+}
+
+// Frees a chain, keeping its links as stock MCMAN does.
+static int free_chain(int port, int slot, u32 cluster)
+{
+    for (u32 count = 0; count < card_allocation_end[port]; ++count)
+    {
+        u32 value;
+        int result = read_fat_entry(port, slot, cluster, &value);
+
+        if (result != MC_RESULT_SUCCESS)
+        {
+            return result;
+        }
+
+        if ((value & MC_FAT_ALLOCATED) == 0)
+        {
+            return MC_RESULT_SUCCESS;
+        }
+
+        result = write_fat_entry(port, slot, cluster, value & MC_FAT_LINK_MASK);
+
+        if (result != MC_RESULT_SUCCESS || value == MC_FAT_END)
+        {
+            return result;
+        }
+
+        cluster = value & MC_FAT_LINK_MASK;
+    }
+
+    return MC_RESULT_SUCCESS;
+}
+
+static int count_free_clusters(int port, int slot)
+{
+    int count = 0;
+
+    for (u32 cluster = 0; cluster < card_allocation_end[port]; ++cluster)
+    {
+        u32 value;
+        const int result = read_fat_entry(port, slot, cluster, &value);
+
+        if (result != MC_RESULT_SUCCESS)
+        {
+            return result;
+        }
+
+        if ((value & MC_FAT_ALLOCATED) == 0)
+        {
+            ++count;
+        }
+    }
+
+    return count;
+}
+
+// Follows a chain `steps` links from `cluster`.
+static int walk_chain(int port, int slot, u32 cluster, u32 steps, u32 *result_cluster)
+{
+    for (u32 step = 0; step < steps; ++step)
+    {
+        const int result = next_allocated_cluster(port, slot, cluster, &cluster);
 
         if (result != MC_RESULT_SUCCESS)
         {
@@ -524,7 +1100,22 @@ static int read_directory_entry(int port, int slot, u32 first_cluster,
         }
     }
 
-    result = read_cluster(port, slot, alloc_offset + relative_cluster,
+    *result_cluster = cluster;
+    return MC_RESULT_SUCCESS;
+}
+
+static int read_directory_entry(int port, int slot, u32 first_cluster,
+                                u32 entry_index, u8 *entry)
+{
+    u32 relative_cluster = 0;
+    int result = walk_chain(port, slot, first_cluster, entry_index / MC_ENTRIES_PER_CLUSTER, &relative_cluster);
+
+    if (result != MC_RESULT_SUCCESS)
+    {
+        return result;
+    }
+
+    result = read_cluster(port, slot, card_allocation_offset[port] + relative_cluster,
                           cluster_buffer);
 
     if (result != MC_RESULT_SUCCESS)
@@ -532,18 +1123,41 @@ static int read_directory_entry(int port, int slot, u32 first_cluster,
         return result;
     }
 
-    memcpy(entry, &cluster_buffer[(entry_index & 1) * 512], 512);
+    memcpy(entry, &cluster_buffer[(entry_index % MC_ENTRIES_PER_CLUSTER) * MC_ENTRY_SIZE], MC_ENTRY_SIZE);
     return MC_RESULT_SUCCESS;
+}
+
+static int write_directory_entry(int port, int slot, const struct mc_place *place, const u8 *entry)
+{
+    u32 relative_cluster = 0;
+    int result = walk_chain(port, slot, place->directory_cluster,
+                            place->entry_index / MC_ENTRIES_PER_CLUSTER, &relative_cluster);
+
+    if (result != MC_RESULT_SUCCESS)
+    {
+        return result;
+    }
+
+    const u32 cluster = card_allocation_offset[port] + relative_cluster;
+    result = read_cluster(port, slot, cluster, directory_buffer);
+
+    if (result != MC_RESULT_SUCCESS)
+    {
+        return result;
+    }
+
+    memcpy(&directory_buffer[(place->entry_index % MC_ENTRIES_PER_CLUSTER) * MC_ENTRY_SIZE], entry, MC_ENTRY_SIZE);
+    return write_cluster(port, slot, cluster, directory_buffer);
 }
 
 static int find_directory_entry(int port, int slot, u32 first_cluster,
                                 u32 entry_count, const char *name,
-                                u32 name_length, u8 *entry)
+                                u32 name_length, u8 *entry, u32 *found_index)
 {
     u32 entry_index;
     int result;
 
-    for (entry_index = 2; entry_index < entry_count; ++entry_index)
+    for (entry_index = MC_FIRST_ENTRY; entry_index < entry_count; ++entry_index)
     {
         result = read_directory_entry(port, slot, first_cluster,
                                       entry_index, entry);
@@ -553,8 +1167,9 @@ static int find_directory_entry(int port, int slot, u32 first_cluster,
             return result;
         }
 
-        if ((read_u16(entry) & MC_ATTRIBUTE_EXISTS) != 0 && names_equal(&entry[64], name, name_length))
+        if ((read_u16(entry) & MC_ATTRIBUTE_EXISTS) != 0 && names_equal(&entry[MC_ENTRY_NAME], name, name_length))
         {
+            *found_index = entry_index;
             return MC_RESULT_SUCCESS;
         }
     }
@@ -562,11 +1177,11 @@ static int find_directory_entry(int port, int slot, u32 first_cluster,
     return MC_RESULT_DENIED;
 }
 
-// The exact match with stock MCMAN at the end of this
-// function is the compiled callee-saved register restore and return.
-static int resolve_path(int port, int slot, const char *path, u8 *entry)
+// Finds the entry a path names. `place`, when given, receives where the
+// entry is.
+static int resolve_path(int port, int slot, const char *path, u8 *entry, struct mc_place *place)
 {
-    u32 directory_cluster = read_u32(&page_buffer[0x3c]);
+    u32 directory_cluster = card_root_cluster[port];
     u32 directory_entries;
     const char *component;
     int result;
@@ -583,13 +1198,14 @@ static int resolve_path(int port, int slot, const char *path, u8 *entry)
         return result;
     }
 
-    directory_entries = read_u32(&entry[4]);
+    directory_entries = read_u32(&entry[MC_ENTRY_LENGTH]);
     component = path + 1;
 
     while (*component != 0)
     {
         const char *end = component;
         u32 length;
+        u32 index;
 
         while (*end != 0 && *end != '/')
         {
@@ -605,7 +1221,7 @@ static int resolve_path(int port, int slot, const char *path, u8 *entry)
 
         result = find_directory_entry(port, slot, directory_cluster,
                                       directory_entries, component, length,
-                                      entry);
+                                      entry, &index);
 
         if (result != MC_RESULT_SUCCESS)
         {
@@ -614,6 +1230,12 @@ static int resolve_path(int port, int slot, const char *path, u8 *entry)
 
         if (*end == 0)
         {
+            if (place != nullptr)
+            {
+                place->directory_cluster = directory_cluster;
+                place->entry_index = index;
+            }
+
             return MC_RESULT_SUCCESS;
         }
 
@@ -622,12 +1244,317 @@ static int resolve_path(int port, int slot, const char *path, u8 *entry)
             return MC_RESULT_DENIED;
         }
 
-        directory_cluster = read_u32(&entry[16]);
-        directory_entries = read_u32(&entry[4]);
+        directory_cluster = read_u32(&entry[MC_ENTRY_CLUSTER]);
+        directory_entries = read_u32(&entry[MC_ENTRY_LENGTH]);
         component = end + 1;
     }
 
     return MC_RESULT_DENIED;
+}
+
+// Splits "/A/B" into its parent path "/A" and the name "B". The parent of a
+// root entry is "/".
+static int split_path(const char *path, char *parent, u32 parent_size, const char **name)
+{
+    u32 length = 0;
+    u32 last_slash = 0;
+
+    if (path == 0 || path[0] != '/')
+    {
+        return MC_RESULT_DENIED;
+    }
+
+    while (path[length] != 0)
+    {
+        if (path[length] == '/')
+        {
+            last_slash = length;
+        }
+
+        ++length;
+
+        if (length >= parent_size)
+        {
+            return MC_RESULT_DENIED;
+        }
+    }
+
+    const u32 name_length = length - last_slash - 1;
+
+    if (name_length == 0 || name_length > MC_NAME_SIZE)
+    {
+        return MC_RESULT_DENIED;
+    }
+
+    u32 parent_length = last_slash;
+
+    if (parent_length == 0)
+    {
+        parent_length = 1;
+    }
+
+    memcpy(parent, path, parent_length);
+    parent[parent_length] = 0;
+    *name = &path[last_slash + 1];
+    return MC_RESULT_SUCCESS;
+}
+
+static int open_directory(int port, int slot, const char *path, struct mc_directory *directory)
+{
+    int result;
+
+    if (path[0] == '/' && path[1] == 0)
+    {
+        directory->first_cluster = card_root_cluster[port];
+        directory->count_holder.directory_cluster = card_root_cluster[port];
+        directory->count_holder.entry_index = 0;
+        result = read_directory_entry(port, slot, card_root_cluster[port], 0, parent_scratch);
+    }
+    else
+    {
+        result = resolve_path(port, slot, path, parent_scratch, &directory->count_holder);
+
+        if (result == MC_RESULT_SUCCESS && (read_u16(parent_scratch) & MC_ATTRIBUTE_DIRECTORY) == 0)
+        {
+            result = MC_RESULT_NO_ENTRY;
+        }
+
+        directory->first_cluster = read_u32(&parent_scratch[MC_ENTRY_CLUSTER]);
+    }
+
+    directory->entries = read_u32(&parent_scratch[MC_ENTRY_LENGTH]);
+    return result;
+}
+
+// Finds where a new entry goes: a deleted entry's place, or the end.
+static int find_free_entry(int port, int slot, const struct mc_directory *directory, u32 *index)
+{
+    for (u32 entry_index = MC_FIRST_ENTRY; entry_index < directory->entries; ++entry_index)
+    {
+        const int result = read_directory_entry(port, slot, directory->first_cluster, entry_index, entry_scratch);
+
+        if (result != MC_RESULT_SUCCESS)
+        {
+            return result;
+        }
+
+        if ((read_u16(entry_scratch) & MC_ATTRIBUTE_EXISTS) == 0)
+        {
+            *index = entry_index;
+            return MC_RESULT_SUCCESS;
+        }
+    }
+
+    *index = directory->entries;
+    return MC_RESULT_SUCCESS;
+}
+
+// Grows a directory's chain by one zeroed cluster when `index` starts one.
+static int prepare_entry_cluster(int port, int slot, const struct mc_directory *directory, u32 index)
+{
+    if (index < directory->entries || index % MC_ENTRIES_PER_CLUSTER != 0)
+    {
+        return MC_RESULT_SUCCESS;
+    }
+
+    u32 last = 0;
+    int result = walk_chain(port, slot, directory->first_cluster, index / MC_ENTRIES_PER_CLUSTER - 1, &last);
+    u32 added = 0;
+
+    if (result == MC_RESULT_SUCCESS)
+    {
+        result = allocate_cluster(port, slot, &added);
+    }
+
+    if (result == MC_RESULT_SUCCESS)
+    {
+        memset(directory_buffer, 0, sizeof(directory_buffer));
+        result = write_cluster(port, slot, card_allocation_offset[port] + added, directory_buffer);
+    }
+
+    if (result == MC_RESULT_SUCCESS)
+    {
+        result = write_fat_entry(port, slot, last, MC_FAT_ALLOCATED | added);
+    }
+
+    return result;
+}
+
+// Writes `entry` at `index`, then counts it if it is past the old end.
+static int add_entry(int port, int slot, const struct mc_directory *directory, u32 index, const u8 *entry)
+{
+    const struct mc_place place = {directory->first_cluster, index};
+    int result = flush_cache();
+
+    if (result == MC_RESULT_SUCCESS)
+    {
+        result = write_directory_entry(port, slot, &place, entry);
+    }
+
+    if (result == MC_RESULT_SUCCESS)
+    {
+        result = flush_cache();
+    }
+
+    if (result != MC_RESULT_SUCCESS || index < directory->entries)
+    {
+        return result;
+    }
+
+    result = read_directory_entry(port, slot, directory->count_holder.directory_cluster,
+                                  directory->count_holder.entry_index, parent_scratch);
+
+    if (result == MC_RESULT_SUCCESS)
+    {
+        write_u32(&parent_scratch[MC_ENTRY_LENGTH], index + 1);
+        result = write_directory_entry(port, slot, &directory->count_holder, parent_scratch);
+    }
+
+    if (result == MC_RESULT_SUCCESS)
+    {
+        result = flush_cache();
+    }
+
+    return result;
+}
+
+static void build_entry(u8 *entry, u16 mode, u32 length, u32 cluster, const char *name, u32 name_length)
+{
+    memset(entry, 0, MC_ENTRY_SIZE);
+    write_u16(&entry[MC_ENTRY_MODE], mode);
+    write_u32(&entry[MC_ENTRY_LENGTH], length);
+    write_u32(&entry[MC_ENTRY_CLUSTER], cluster);
+    memcpy(&entry[MC_ENTRY_NAME], name, name_length);
+}
+
+static u32 name_length(const char *name)
+{
+    u32 length = 0;
+
+    while (length < MC_NAME_SIZE && name[length] != 0)
+    {
+        ++length;
+    }
+
+    return length;
+}
+
+// Checks the card can take a write and splits the path. Leaves the parent
+// directory in `directory` and fails when the name already exists.
+static int begin_create(int port, int slot, const char *path, struct mc_directory *directory, const char **name)
+{
+    char parent[MC_ENTRY_SIZE];
+    int result = iop_mc_detect_card(port, slot);
+
+    if (result != MC_RESULT_SUCCESS)
+    {
+        return result;
+    }
+
+    if (!card_format[port])
+    {
+        return MC_RESULT_NO_FORMAT;
+    }
+
+    if (!writable_card(port))
+    {
+        return MC_RESULT_DENIED;
+    }
+
+    result = split_path(path, parent, sizeof(parent), name);
+
+    if (result == MC_RESULT_SUCCESS)
+    {
+        result = open_directory(port, slot, parent, directory);
+    }
+
+    if (result != MC_RESULT_SUCCESS)
+    {
+        return result;
+    }
+
+    u32 existing;
+    const bool exists = find_directory_entry(port, slot, directory->first_cluster, directory->entries, *name,
+                                             name_length(*name), entry_scratch, &existing) == MC_RESULT_SUCCESS;
+
+    if (exists)
+    {
+        return MC_RESULT_NO_ENTRY;
+    }
+
+    return MC_RESULT_SUCCESS;
+}
+
+static int make_directory(int port, int slot, const char *path)
+{
+    struct mc_directory parent;
+    const char *name;
+    u32 index;
+    u32 cluster;
+    int result = begin_create(port, slot, path, &parent, &name);
+
+    if (result == MC_RESULT_SUCCESS)
+    {
+        result = find_free_entry(port, slot, &parent, &index);
+    }
+
+    if (result == MC_RESULT_SUCCESS)
+    {
+        result = prepare_entry_cluster(port, slot, &parent, index);
+    }
+
+    if (result == MC_RESULT_SUCCESS)
+    {
+        result = allocate_cluster(port, slot, &cluster);
+    }
+
+    if (result == MC_RESULT_SUCCESS)
+    {
+        // "." records the directory's index in its parent; ".." is plain.
+        memset(directory_buffer, 0, sizeof(directory_buffer));
+        build_entry(directory_buffer, MC_MODE_NEW_DIRECTORY, 0, 0, ".", 1);
+        write_u32(&directory_buffer[MC_ENTRY_PARENT_INDEX], index);
+        build_entry(&directory_buffer[MC_ENTRY_SIZE], MC_MODE_NEW_DIRECTORY, 0, 0, "..", 2);
+        result = write_cluster(port, slot, card_allocation_offset[port] + cluster, directory_buffer);
+    }
+
+    if (result == MC_RESULT_SUCCESS)
+    {
+        build_entry(entry_scratch, MC_MODE_NEW_DIRECTORY, MC_FIRST_ENTRY, cluster, name, name_length(name));
+        result = add_entry(port, slot, &parent, index, entry_scratch);
+    }
+
+    flush_cache();
+    return result;
+}
+
+static int create_file(int port, int slot, const char *path, struct mc_place *place)
+{
+    struct mc_directory parent;
+    const char *name;
+    u32 index;
+    int result = begin_create(port, slot, path, &parent, &name);
+
+    if (result == MC_RESULT_SUCCESS)
+    {
+        result = find_free_entry(port, slot, &parent, &index);
+    }
+
+    if (result == MC_RESULT_SUCCESS)
+    {
+        result = prepare_entry_cluster(port, slot, &parent, index);
+    }
+
+    if (result == MC_RESULT_SUCCESS)
+    {
+        build_entry(entry_scratch, MC_MODE_NEW_FILE, 0, MC_NO_CLUSTER, name, name_length(name));
+        result = add_entry(port, slot, &parent, index, entry_scratch);
+        place->directory_cluster = parent.first_cluster;
+        place->entry_index = index;
+    }
+
+    flush_cache();
+    return result;
 }
 
 static void translate_directory_entry(struct mc_directory_result *result,
@@ -635,19 +1562,19 @@ static void translate_directory_entry(struct mc_directory_result *result,
 {
     u32 index;
     memset(result, 0, sizeof(*result));
-    memcpy(&result->created, &entry[8], sizeof(result->created));
-    memcpy(&result->modified, &entry[24], sizeof(result->modified));
-    result->attributes = read_u16(&entry[0]);
+    memcpy(&result->created, &entry[MC_ENTRY_CREATED], sizeof(result->created));
+    memcpy(&result->modified, &entry[MC_ENTRY_MODIFIED], sizeof(result->modified));
+    result->attributes = read_u16(&entry[MC_ENTRY_MODE]);
     result->reserved1 = read_u16(&entry[2]);
 
     if ((result->attributes & MC_ATTRIBUTE_DIRECTORY) == 0)
     {
-        result->size = read_u32(&entry[4]);
+        result->size = read_u32(&entry[MC_ENTRY_LENGTH]);
     }
 
     for (index = 0; index < sizeof(result->name); ++index)
     {
-        result->name[index] = (char)entry[64 + index];
+        result->name[index] = (char)entry[MC_ENTRY_NAME + index];
     }
 }
 
@@ -655,30 +1582,30 @@ static int get_directory_entries(int port, int slot, int maximum,
                                  struct mc_directory_result *results,
                                  u32 *cursor, u32 relative_cluster, u32 entry_count)
 {
-    const u32 alloc_offset = read_u32(&page_buffer[0x34]);
+    const u32 allocation_offset = card_allocation_offset[port];
     u32 entry_index;
     int written = 0;
     int result;
 
-    result = read_cluster(port, slot, alloc_offset + relative_cluster,
+    result = read_cluster(port, slot, allocation_offset + relative_cluster,
                           cluster_buffer);
 
     if (result != MC_RESULT_SUCCESS)
     {
         iop_kernel_printf(
             "TealBios MCMAN directory read failed: physical=%u result=%d\n",
-            alloc_offset + relative_cluster, result);
+            allocation_offset + relative_cluster, result);
         return result;
     }
 
     if (entry_count == 0)
     {
-        entry_count = read_u32(&cluster_buffer[4]);
+        entry_count = read_u32(&cluster_buffer[MC_ENTRY_LENGTH]);
     }
 
-    for (entry_index = 2; entry_index < entry_count && written < maximum; ++entry_index)
+    for (entry_index = MC_FIRST_ENTRY; entry_index < entry_count && written < maximum; ++entry_index)
     {
-        const u32 entry_in_cluster = entry_index & 1;
+        const u32 entry_in_cluster = entry_index % MC_ENTRIES_PER_CLUSTER;
         const u8 *entry;
 
         if (entry_in_cluster == 0)
@@ -691,7 +1618,7 @@ static int get_directory_entries(int port, int slot, int maximum,
                 return result;
             }
 
-            result = read_cluster(port, slot, alloc_offset + relative_cluster,
+            result = read_cluster(port, slot, allocation_offset + relative_cluster,
                                   cluster_buffer);
 
             if (result != MC_RESULT_SUCCESS)
@@ -699,13 +1626,13 @@ static int get_directory_entries(int port, int slot, int maximum,
                 iop_kernel_printf(
                     "TealBios MCMAN directory cluster read failed: "
                     "relative=%u physical=%u result=%d\n",
-                    relative_cluster, alloc_offset + relative_cluster,
+                    relative_cluster, allocation_offset + relative_cluster,
                     result);
                 return result;
             }
         }
 
-        entry = &cluster_buffer[entry_in_cluster * 512];
+        entry = &cluster_buffer[entry_in_cluster * MC_ENTRY_SIZE];
 
         if (entry_index < *cursor || (read_u16(entry) & MC_ATTRIBUTE_EXISTS) == 0)
         {
@@ -729,7 +1656,7 @@ int iop_mc_detect_card(int port, int slot)
 {
     int result;
 
-    if ((u32)port >= 2)
+    if ((u32)port >= MC_PORTS)
     {
         return MC_RESULT_FAIL_DETECT;
     }
@@ -745,7 +1672,7 @@ int iop_mc_detect_card(int port, int slot)
     }
 
     result = probe_ps2_card(port, slot);
-    fat_cache_valid = 0;
+    drop_cached_blocks(port);
 
     if (result == MC_RESULT_SUCCESS)
     {
@@ -760,9 +1687,9 @@ int iop_mc_detect_card(int port, int slot)
     if (result == MC_RESULT_SUCCESS)
     {
         card_type[port] = MC_TYPE_PS2;
-        result = read_page(port, slot, 0, page_buffer);
+        result = read_card_page(port, slot, 0, page_buffer);
         card_format[port] = result == MC_RESULT_SUCCESS
-                         && has_superblock_magic(page_buffer);
+                         && load_superblock(port, page_buffer);
     }
     else
     {
@@ -773,30 +1700,97 @@ int iop_mc_detect_card(int port, int slot)
     return result;
 }
 
+// Detects the card and checks that it is formatted.
+static int use_card(int port, int slot)
+{
+    const int result = iop_mc_detect_card(port, slot);
+
+    if (result != MC_RESULT_SUCCESS)
+    {
+        return result;
+    }
+
+    if (!card_format[port])
+    {
+        return MC_RESULT_NO_FORMAT;
+    }
+
+    return MC_RESULT_SUCCESS;
+}
+
+static int claim_descriptor(int port, int slot, const u8 *entry, const struct mc_place *place, int writable)
+{
+    for (u32 descriptor = 0; descriptor < MC_DESCRIPTOR_LIMIT; ++descriptor)
+    {
+        struct mc_file_descriptor *file = &file_descriptors[descriptor];
+
+        if (!file->used)
+        {
+            memset(file, 0, sizeof(*file));
+            file->used = 1;
+            file->port = port;
+            file->slot = slot;
+            file->writable = writable;
+            file->first_cluster = read_u32(&entry[MC_ENTRY_CLUSTER]);
+            file->size = read_u32(&entry[MC_ENTRY_LENGTH]);
+            file->directory_cluster = place->directory_cluster;
+            file->entry_index = place->entry_index;
+            file->cursor_cluster = MC_NO_CLUSTER;
+            return (int)descriptor;
+        }
+    }
+
+    return MC_RESULT_DESCRIPTORS;
+}
+
 int iop_mc_open(int port, int slot, const char *name, int flags)
 {
-    u8 entry[512];
-    int descriptor;
+    u8 entry[MC_ENTRY_SIZE];
+    struct mc_place place;
     int result;
 
-    if ((u32)port >= 2 || slot != 0 || name == 0 || flags != 1)
+    if (!valid_port(port, slot) || name == 0)
     {
         return MC_RESULT_DENIED;
     }
 
-    result = iop_mc_detect_card(port, slot);
-
-    if (result != MC_RESULT_SUCCESS || !card_format[port])
+    if (flags == MC_OPEN_CREATE_DIRECTORY)
     {
-        if (result != MC_RESULT_SUCCESS)
-        {
-            return result;
-        }
-
-        return MC_RESULT_NO_FORMAT;
+        return make_directory(port, slot, name);
     }
 
-    result = resolve_path(port, slot, name, entry);
+    const int access = flags & MC_OPEN_ACCESS_MASK;
+    const int known = MC_OPEN_ACCESS_MASK | MC_OPEN_CREATE | MC_OPEN_TRUNCATE;
+    const int writable = (access & MC_OPEN_WRITE) != 0;
+
+    if (access == 0 || (flags & ~known) != 0)
+    {
+        return MC_RESULT_DENIED;
+    }
+
+    result = use_card(port, slot);
+
+    if (result != MC_RESULT_SUCCESS)
+    {
+        return result;
+    }
+
+    if (writable && !writable_card(port))
+    {
+        return MC_RESULT_DENIED;
+    }
+
+    result = resolve_path(port, slot, name, entry, &place);
+
+    if (result != MC_RESULT_SUCCESS && writable && (flags & MC_OPEN_CREATE) != 0)
+    {
+        result = create_file(port, slot, name, &place);
+
+        if (result == MC_RESULT_SUCCESS)
+        {
+            result = read_directory_entry(port, slot, place.directory_cluster, place.entry_index, entry);
+        }
+    }
 
     if (result != MC_RESULT_SUCCESS)
     {
@@ -808,21 +1802,33 @@ int iop_mc_open(int port, int slot, const char *name, int flags)
         return MC_RESULT_DENIED;
     }
 
-    for (descriptor = 0; descriptor < MC_DESCRIPTOR_LIMIT; ++descriptor)
+    const int descriptor = claim_descriptor(port, slot, entry, &place, writable);
+    const bool truncate = writable && (flags & MC_OPEN_TRUNCATE) != 0;
+
+    if (descriptor < 0 || !truncate || file_descriptors[descriptor].first_cluster == MC_NO_CLUSTER)
     {
-        if (!file_descriptors[descriptor].used)
-        {
-            file_descriptors[descriptor].used = 1;
-            file_descriptors[descriptor].port = port;
-            file_descriptors[descriptor].slot = slot;
-            file_descriptors[descriptor].first_cluster = read_u32(&entry[16]);
-            file_descriptors[descriptor].size = read_u32(&entry[4]);
-            file_descriptors[descriptor].offset = 0;
-            return descriptor;
-        }
+        return descriptor;
     }
 
-    return MC_RESULT_DENIED;
+    // Truncating frees the clusters now; close records the empty entry.
+    struct mc_file_descriptor *file = &file_descriptors[descriptor];
+    result = free_chain(port, slot, file->first_cluster);
+    file->first_cluster = MC_NO_CLUSTER;
+    file->size = 0;
+    file->changed = 1;
+
+    if (result == MC_RESULT_SUCCESS)
+    {
+        result = flush_cache();
+    }
+
+    if (result != MC_RESULT_SUCCESS)
+    {
+        file->used = 0;
+        return result;
+    }
+
+    return descriptor;
 }
 
 int iop_mc_close(int descriptor)
@@ -832,7 +1838,113 @@ int iop_mc_close(int descriptor)
         return MC_RESULT_DENIED;
     }
 
-    file_descriptors[descriptor].used = 0;
+    struct mc_file_descriptor *file = &file_descriptors[descriptor];
+    file->used = 0;
+
+    if (!file->changed)
+    {
+        return MC_RESULT_SUCCESS;
+    }
+
+    // Data and FAT first, then the entry that points at them.
+    const struct mc_place place = {file->directory_cluster, file->entry_index};
+    int result = flush_cache();
+
+    if (result == MC_RESULT_SUCCESS)
+    {
+        result = read_directory_entry(file->port, file->slot, place.directory_cluster, place.entry_index, entry_scratch);
+    }
+
+    if (result == MC_RESULT_SUCCESS)
+    {
+        write_u32(&entry_scratch[MC_ENTRY_LENGTH], file->size);
+        write_u32(&entry_scratch[MC_ENTRY_CLUSTER], file->first_cluster);
+        result = write_directory_entry(file->port, file->slot, &place, entry_scratch);
+    }
+
+    const int flushed = flush_cache();
+
+    if (result == MC_RESULT_SUCCESS)
+    {
+        result = flushed;
+    }
+
+    return result;
+}
+
+// Finds the relative cluster holding byte `index * 1 KB` of a file. With
+// `allocate`, extends the chain to reach it.
+static int locate_file_cluster(struct mc_file_descriptor *file, u32 index, bool allocate, u32 *cluster)
+{
+    int result;
+
+    if (file->first_cluster == MC_NO_CLUSTER)
+    {
+        if (!allocate)
+        {
+            return MC_RESULT_DENIED;
+        }
+
+        result = allocate_cluster(file->port, file->slot, &file->first_cluster);
+
+        if (result != MC_RESULT_SUCCESS)
+        {
+            return result;
+        }
+
+        file->cursor_index = 0;
+        file->cursor_cluster = file->first_cluster;
+    }
+
+    u32 current_index = 0;
+    u32 current = file->first_cluster;
+
+    if (file->cursor_cluster != MC_NO_CLUSTER && file->cursor_index <= index)
+    {
+        current_index = file->cursor_index;
+        current = file->cursor_cluster;
+    }
+
+    while (current_index < index)
+    {
+        u32 value;
+        result = read_fat_entry(file->port, file->slot, current, &value);
+
+        if (result != MC_RESULT_SUCCESS)
+        {
+            return result;
+        }
+
+        if (value == MC_FAT_END || (value & MC_FAT_ALLOCATED) == 0)
+        {
+            if (!allocate)
+            {
+                return MC_RESULT_DENIED;
+            }
+
+            u32 added;
+            result = allocate_cluster(file->port, file->slot, &added);
+
+            if (result == MC_RESULT_SUCCESS)
+            {
+                result = write_fat_entry(file->port, file->slot, current, MC_FAT_ALLOCATED | added);
+            }
+
+            if (result != MC_RESULT_SUCCESS)
+            {
+                return result;
+            }
+
+            value = added;
+        }
+
+        current = value & MC_FAT_LINK_MASK;
+        ++current_index;
+    }
+
+    file->cursor_index = index;
+    file->cursor_cluster = current;
+    *cluster = current;
     return MC_RESULT_SUCCESS;
 }
 
@@ -841,8 +1953,6 @@ int iop_mc_read(int descriptor, void *data, int size)
     struct mc_file_descriptor *file;
     u8 *destination = data;
     u32 remaining;
-    u32 relative_cluster;
-    u32 cluster_index;
     int result;
 
     if ((u32)descriptor >= MC_DESCRIPTOR_LIMIT || !file_descriptors[descriptor].used || data == 0 || size < 0)
@@ -864,29 +1974,21 @@ int iop_mc_read(int descriptor, void *data, int size)
         remaining = file->size - file->offset;
     }
 
-    relative_cluster = file->first_cluster;
-
-    for (cluster_index = 0; cluster_index < file->offset / MC_CLUSTER_SIZE; ++cluster_index)
-    {
-        result = next_allocated_cluster(file->port, file->slot,
-                                        relative_cluster,
-                                        &relative_cluster);
-
-        if (result != MC_RESULT_SUCCESS)
-        {
-            return result;
-        }
-    }
-
     size = (int)remaining;
 
     while (remaining != 0)
     {
         const u32 cluster_offset = file->offset % MC_CLUSTER_SIZE;
         u32 amount = MC_CLUSTER_SIZE - cluster_offset;
-        result = read_cluster(file->port, file->slot,
-                              read_u32(&page_buffer[0x34]) + relative_cluster,
-                              cluster_buffer);
+        u32 relative_cluster = 0;
+        result = locate_file_cluster(file, file->offset / MC_CLUSTER_SIZE, false, &relative_cluster);
+
+        if (result == MC_RESULT_SUCCESS)
+        {
+            result = read_cluster(file->port, file->slot,
+                                  card_allocation_offset[file->port] + relative_cluster,
+                                  cluster_buffer);
+        }
 
         if (result != MC_RESULT_SUCCESS)
         {
@@ -902,26 +2004,76 @@ int iop_mc_read(int descriptor, void *data, int size)
         destination += amount;
         file->offset += amount;
         remaining -= amount;
-
-        if (remaining != 0)
-        {
-            result = next_allocated_cluster(file->port, file->slot,
-                                            relative_cluster,
-                                            &relative_cluster);
-
-            if (result != MC_RESULT_SUCCESS)
-            {
-                return result;
-            }
-        }
     }
 
     return size;
 }
 
-int iop_mc_write(MAYBE_UNUSED int descriptor, MAYBE_UNUSED void *data, MAYBE_UNUSED int size)
+int iop_mc_write(int descriptor, void *data, int size)
 {
-    return MC_RESULT_DENIED;
+    const u8 *source = data;
+
+    if ((u32)descriptor >= MC_DESCRIPTOR_LIMIT || !file_descriptors[descriptor].used || data == 0 || size < 0)
+    {
+        return MC_RESULT_DENIED;
+    }
+
+    struct mc_file_descriptor *file = &file_descriptors[descriptor];
+
+    if (!file->writable)
+    {
+        return MC_RESULT_DENIED;
+    }
+
+    u32 remaining = (u32)size;
+
+    while (remaining != 0)
+    {
+        const u32 cluster_offset = file->offset % MC_CLUSTER_SIZE;
+        u32 amount = MC_CLUSTER_SIZE - cluster_offset;
+
+        if (amount > remaining)
+        {
+            amount = remaining;
+        }
+
+        u32 relative_cluster = 0;
+        int result = locate_file_cluster(file, file->offset / MC_CLUSTER_SIZE, true, &relative_cluster);
+        const u32 cluster = card_allocation_offset[file->port] + relative_cluster;
+        const u32 cluster_start = file->offset - cluster_offset;
+        // Keep bytes the write leaves alone, if the file already has them.
+        const bool partial = amount != MC_CLUSTER_SIZE && cluster_start < file->size;
+
+        memset(write_buffer, 0, sizeof(write_buffer));
+
+        if (result == MC_RESULT_SUCCESS && partial)
+        {
+            result = read_cluster(file->port, file->slot, cluster, write_buffer);
+        }
+
+        if (result == MC_RESULT_SUCCESS)
+        {
+            memcpy(&write_buffer[cluster_offset], source, amount);
+            result = write_cluster(file->port, file->slot, cluster, write_buffer);
+        }
+
+        if (result != MC_RESULT_SUCCESS)
+        {
+            return result;
+        }
+
+        source += amount;
+        file->offset += amount;
+        remaining -= amount;
+        file->changed = 1;
+
+        if (file->offset > file->size)
+        {
+            file->size = file->offset;
+        }
+    }
+
+    return size;
 }
 
 int iop_mc_seek(int descriptor, int offset, int origin)
@@ -968,7 +2120,7 @@ int iop_mc_format(MAYBE_UNUSED int port, MAYBE_UNUSED int slot)
 int iop_mc_get_directory(int port, int slot, const char *name, int flags, int maximum,
              void *entries)
 {
-    u8 entry[512];
+    u8 entry[MC_ENTRY_SIZE];
     int detect_result;
     int wildcard;
     int result;
@@ -978,7 +2130,7 @@ int iop_mc_get_directory(int port, int slot, const char *name, int flags, int ma
         return MC_RESULT_DENIED;
     }
 
-    if ((u32)port >= 2 || slot != 0)
+    if (!valid_port(port, slot))
     {
         return MC_RESULT_FAIL_DETECT;
     }
@@ -987,7 +2139,7 @@ int iop_mc_get_directory(int port, int slot, const char *name, int flags, int ma
 
     if (flags == 0 && wildcard)
     {
-        directory_cursor[port] = 2;
+        directory_cursor[port] = MC_FIRST_ENTRY;
     }
 
     detect_result = iop_mc_detect_card(port, slot);
@@ -1021,7 +2173,7 @@ int iop_mc_get_directory(int port, int slot, const char *name, int flags, int ma
 
     if (length > 3 && length < 1024 && name[length - 2] == '/' && name[length - 1] == '*')
     {
-        char directory[512];
+        char directory[MC_ENTRY_SIZE];
 
         if (length - 2 >= sizeof(directory))
         {
@@ -1030,7 +2182,7 @@ int iop_mc_get_directory(int port, int slot, const char *name, int flags, int ma
 
         memcpy(directory, name, length - 2);
         directory[length - 2] = 0;
-        result = resolve_path(port, slot, directory, entry);
+        result = resolve_path(port, slot, directory, entry, nullptr);
 
         if (result != MC_RESULT_SUCCESS)
         {
@@ -1044,12 +2196,12 @@ int iop_mc_get_directory(int port, int slot, const char *name, int flags, int ma
 
         if (flags == 0)
         {
-            subdirectory_cursor[port] = 2;
+            subdirectory_cursor[port] = MC_FIRST_ENTRY;
         }
 
         return get_directory_entries(port, slot, maximum, entries,
-                                     &subdirectory_cursor[port], read_u32(&entry[16]),
-                                     read_u32(&entry[4]));
+                                     &subdirectory_cursor[port], read_u32(&entry[MC_ENTRY_CLUSTER]),
+                                     read_u32(&entry[MC_ENTRY_LENGTH]));
     }
 
     if (!wildcard)
@@ -1060,7 +2212,7 @@ int iop_mc_get_directory(int port, int slot, const char *name, int flags, int ma
         }
         else
         {
-            result = resolve_path(port, slot, name, entry);
+            result = resolve_path(port, slot, name, entry, nullptr);
 
             if (result == MC_RESULT_SUCCESS)
             {
@@ -1072,7 +2224,7 @@ int iop_mc_get_directory(int port, int slot, const char *name, int flags, int ma
     else
     {
         result = get_directory_entries(port, slot, maximum, entries,
-                                       &directory_cursor[port], read_u32(&page_buffer[0x3c]), 0);
+                                       &directory_cursor[port], card_root_cluster[port], 0);
     }
 
     if (result < 0)
@@ -1086,14 +2238,110 @@ int iop_mc_get_directory(int port, int slot, const char *name, int flags, int ma
     return result;
 }
 
-int iop_mc_delete(MAYBE_UNUSED int port, MAYBE_UNUSED int slot, MAYBE_UNUSED const char *name, MAYBE_UNUSED int flags)
+// Whether a directory has no entries besides "." and "..".
+static int directory_empty(int port, int slot, const u8 *directory_entry, bool *empty)
 {
-    return MC_RESULT_DENIED;
+    const u32 first_cluster = read_u32(&directory_entry[MC_ENTRY_CLUSTER]);
+    const u32 entries = read_u32(&directory_entry[MC_ENTRY_LENGTH]);
+    *empty = true;
+
+    for (u32 index = MC_FIRST_ENTRY; index < entries; ++index)
+    {
+        const int result = read_directory_entry(port, slot, first_cluster, index, parent_scratch);
+
+        if (result != MC_RESULT_SUCCESS)
+        {
+            return result;
+        }
+
+        if ((read_u16(parent_scratch) & MC_ATTRIBUTE_EXISTS) != 0)
+        {
+            *empty = false;
+            return MC_RESULT_SUCCESS;
+        }
+    }
+
+    return MC_RESULT_SUCCESS;
 }
 
-int iop_mc_flush(MAYBE_UNUSED int descriptor)
+int iop_mc_delete(int port, int slot, const char *name, int flags)
 {
-    return MC_RESULT_DENIED;
+    struct mc_place place;
+
+    if (!valid_port(port, slot) || name == 0 || flags != 0)
+    {
+        return MC_RESULT_DENIED;
+    }
+
+    int result = use_card(port, slot);
+
+    if (result == MC_RESULT_SUCCESS && !writable_card(port))
+    {
+        result = MC_RESULT_DENIED;
+    }
+
+    if (result == MC_RESULT_SUCCESS)
+    {
+        result = resolve_path(port, slot, name, entry_scratch, &place);
+    }
+
+    if (result != MC_RESULT_SUCCESS)
+    {
+        return result;
+    }
+
+    const u16 mode = read_u16(&entry_scratch[MC_ENTRY_MODE]);
+    const bool directory = (mode & MC_ATTRIBUTE_DIRECTORY) != 0;
+
+    if (directory)
+    {
+        bool empty;
+        result = directory_empty(port, slot, entry_scratch, &empty);
+
+        if (result != MC_RESULT_SUCCESS)
+        {
+            return result;
+        }
+
+        if (!empty)
+        {
+            return MC_RESULT_NOT_EMPTY;
+        }
+    }
+
+    // Hide the entry, then free what it pointed at.
+    const u32 first_cluster = read_u32(&entry_scratch[MC_ENTRY_CLUSTER]);
+    write_u16(&entry_scratch[MC_ENTRY_MODE], (u16)(mode & ~MC_ATTRIBUTE_EXISTS));
+    result = write_directory_entry(port, slot, &place, entry_scratch);
+
+    if (result == MC_RESULT_SUCCESS)
+    {
+        result = flush_cache();
+    }
+
+    if (result == MC_RESULT_SUCCESS && first_cluster != MC_NO_CLUSTER)
+    {
+        result = free_chain(port, slot, first_cluster);
+    }
+
+    const int flushed = flush_cache();
+
+    if (result == MC_RESULT_SUCCESS)
+    {
+        result = flushed;
+    }
+
+    return result;
+}
+
+int iop_mc_flush(int descriptor)
+{
+    if ((u32)descriptor >= MC_DESCRIPTOR_LIMIT || !file_descriptors[descriptor].used)
+    {
+        return MC_RESULT_DENIED;
+    }
+
+    return flush_cache();
 }
 
 int iop_mc_change_directory(MAYBE_UNUSED int port, MAYBE_UNUSED int slot,
@@ -1102,15 +2350,88 @@ int iop_mc_change_directory(MAYBE_UNUSED int port, MAYBE_UNUSED int slot,
     return MC_RESULT_DENIED;
 }
 
-int iop_mc_set_file_info(MAYBE_UNUSED int port, MAYBE_UNUSED int slot, MAYBE_UNUSED const char *name,
-                  MAYBE_UNUSED void *info, MAYBE_UNUSED int flags)
+int iop_mc_set_file_info(int port, int slot, const char *name, void *info, int flags)
 {
-    return MC_RESULT_DENIED;
+    const struct mc_directory_result *details = info;
+    struct mc_place place;
+    const int known = MC_INFO_CREATED | MC_INFO_MODIFIED | MC_INFO_ATTRIBUTES;
+
+    if (!valid_port(port, slot) || name == 0 || info == 0 || (flags & ~known) != 0)
+    {
+        return MC_RESULT_DENIED;
+    }
+
+    int result = use_card(port, slot);
+
+    if (result == MC_RESULT_SUCCESS && !writable_card(port))
+    {
+        result = MC_RESULT_DENIED;
+    }
+
+    if (result == MC_RESULT_SUCCESS)
+    {
+        result = resolve_path(port, slot, name, entry_scratch, &place);
+    }
+
+    if (result != MC_RESULT_SUCCESS)
+    {
+        return result;
+    }
+
+    if ((flags & MC_INFO_CREATED) != 0)
+    {
+        memcpy(&entry_scratch[MC_ENTRY_CREATED], &details->created, MC_TIME_SIZE);
+    }
+
+    if ((flags & MC_INFO_MODIFIED) != 0)
+    {
+        memcpy(&entry_scratch[MC_ENTRY_MODIFIED], &details->modified, MC_TIME_SIZE);
+    }
+
+    if ((flags & MC_INFO_ATTRIBUTES) != 0)
+    {
+        const u16 kind = read_u16(&entry_scratch[MC_ENTRY_MODE]) & MC_MODE_KIND_MASK;
+        write_u16(&entry_scratch[MC_ENTRY_MODE], (u16)((details->attributes & ~MC_MODE_KIND_MASK) | kind));
+    }
+
+    result = write_directory_entry(port, slot, &place, entry_scratch);
+    const int flushed = flush_cache();
+
+    if (result == MC_RESULT_SUCCESS)
+    {
+        result = flushed;
+    }
+
+    return result;
 }
 
-int iop_mc_erase_block(MAYBE_UNUSED int port, MAYBE_UNUSED int block, MAYBE_UNUSED void **pages, MAYBE_UNUSED void *ecc)
+int iop_mc_erase_block(int port, int block, void **pages, void *ecc)
 {
-    return MC_RESULT_DENIED;
+    if ((u32)port >= MC_PORTS || block < 0 || card_block_size[port] == 0)
+    {
+        return MC_RESULT_DENIED;
+    }
+
+    drop_cached_blocks(port);
+    const int result = erase_card_block(port, 0, (u32)block * card_block_size[port]);
+
+    if (result != MC_RESULT_SUCCESS || pages == 0 || ecc == 0)
+    {
+        return result;
+    }
+
+    // Callers that pass pages get the ECC for each one.
+    u8 *spare = ecc;
+
+    for (u32 page = 0; page < card_block_size[port]; ++page)
+    {
+        if (pages[page] != 0)
+        {
+            mc_ecc_page(pages[page], &spare[page * MC_ECC_SPARE_SIZE]);
+        }
+    }
+
+    return result;
 }
 
 int iop_mc_read_page(int port, int slot, int page, void *data)
@@ -1118,14 +2439,20 @@ int iop_mc_read_page(int port, int slot, int page, void *data)
     return read_page(port, slot, (u32)page, data);
 }
 
-int iop_mc_write_page(MAYBE_UNUSED int port, MAYBE_UNUSED int slot, MAYBE_UNUSED int page,
-                MAYBE_UNUSED void *data, MAYBE_UNUSED void *ecc)
+int iop_mc_write_page(int port, int slot, int page, void *data, void *ecc)
 {
-    return MC_RESULT_DENIED;
+    if (!valid_port(port, slot) || page < 0 || data == 0 || ecc == 0)
+    {
+        return MC_RESULT_DENIED;
+    }
+
+    drop_cached_blocks(port);
+    return write_card_page(port, slot, (u32)page, data, ecc);
 }
 
-void iop_mc_data_checksum(MAYBE_UNUSED void *data, MAYBE_UNUSED void *ecc)
+void iop_mc_data_checksum(void *data, void *ecc)
 {
+    mc_ecc_chunk(data, ecc);
 }
 
 int iop_mc_read_ps1_pda_card(MAYBE_UNUSED int port, MAYBE_UNUSED int slot,
@@ -1152,22 +2479,22 @@ int iop_mc_return_only(MAYBE_UNUSED int descriptor)
 
 int iop_mc_get_free_clusters(int port, int slot)
 {
-    if ((u32)port >= 2 || slot != 0 || card_type[port] != MC_TYPE_PS2)
+    if (!valid_port(port, slot) || card_type[port] != MC_TYPE_PS2)
     {
         return MC_RESULT_FAIL_DETECT;
     }
 
-    if (card_format[port])
+    if (!card_format[port])
     {
-        return 0;
+        return MC_RESULT_NO_FORMAT;
     }
 
-    return MC_RESULT_NO_FORMAT;
+    return count_free_clusters(port, slot);
 }
 
 int iop_mc_get_type(int port, MAYBE_UNUSED int slot)
 {
-    if ((u32)port < 2)
+    if ((u32)port < MC_PORTS)
     {
         return card_type[port];
     }
@@ -1182,6 +2509,8 @@ void iop_mc_set_ps1_card_flag(int enabled)
 
 int _start(MAYBE_UNUSED int argc, MAYBE_UNUSED char **argv)
 {
+    mc_ecc_initialize();
+
     if (iop_register_library_entries(iop_mcman_exports()) != 0)
     {
         return IOP_MODULE_NON_RESIDENT;

@@ -3,8 +3,8 @@
 
 // OSDMC is part of the TealBios menu, not the original BIOS. It does OSDSYS's
 // memory card work through MCMAN on its own thread, so the menu never waits on
-// the card: it lists saves with their icon.sys, reads icon files, and reports
-// card presence through the OSD status service.
+// the card: it lists saves with their icon.sys, reads icon files, deletes and
+// copies saves, and reports card presence through the OSD status service.
 
 #include <common/bit.h>
 #include <common/compiler.h>
@@ -31,7 +31,6 @@ enum
 {
     CARD_PORTS = 2,
     CARD_TYPE_PS2 = 2,
-    OPEN_READ = 1,
     DIRECTORY_FIRST = 0,
     DIRECTORY_NEXT = 1,
     READ_CHUNK = 8192,
@@ -41,7 +40,15 @@ enum
     // Idle polls between presence checks. Ports alternate.
     PRESENCE_POLLS = 25,
     FEED_INTERVAL_US = 16000,
-    WORKER_STACK_SIZE = 4096,
+    // MCMAN's write paths keep directory entries on the stack.
+    WORKER_STACK_SIZE = 8192,
+    // Files are created empty, or emptied if they exist.
+    OPEN_WRITE_NEW = MC_OPEN_WRITE | MC_OPEN_CREATE | MC_OPEN_TRUNCATE,
+    COPY_INFO = MC_INFO_CREATED | MC_INFO_MODIFIED | MC_INFO_ATTRIBUTES,
+    CARD_CLUSTER_SIZE = 1024,
+    CARD_ENTRIES_PER_CLUSTER = 2,
+    // "." and ".." come before a directory's files.
+    DIRECTORY_SPECIAL_ENTRIES = 2,
     WORKER_PRIORITY = 104,
     EE_MEMORY_LIMIT = 0x02000000,
     EE_DESTINATION_ALIGNMENT = 64,
@@ -78,10 +85,14 @@ typedef union job_request
 {
     osd_card_scan_request scan;
     osd_card_read_request read;
+    osd_card_delete_request remove;
+    osd_card_copy_request copy;
+    osd_card_free_request free;
 } job_request;
 
 static const char icon_system_magic[] = {'P', 'S', '2', 'D'};
 
+// Root entries while scanning; a save's files while deleting or copying.
 static card_entry root_entries[OSD_CARD_SAVE_LIMIT] ALIGN(16);
 static card_entry entry ALIGN(16);
 static osd_card_save_record record ALIGN(16);
@@ -156,11 +167,18 @@ static void save_path(char *path, const char *name, const char *file, u32 file_l
     append(path, length, file, file_limit);
 }
 
+// The path of the save itself: "/name".
+static void directory_path(char *path, const char *name)
+{
+    const u32 length = append(path, 0, "/", 1);
+    append(path, length, name, sizeof(entry.name));
+}
+
 static void read_icon_system(u32 port, const char *name)
 {
     char path[OSD_CARD_PATH_SIZE];
     save_path(path, name, "icon.sys", sizeof("icon.sys"));
-    const int descriptor = iop_mc_open((int)port, 0, path, OPEN_READ);
+    const int descriptor = iop_mc_open((int)port, 0, path, MC_OPEN_READ);
 
     if (descriptor < 0)
     {
@@ -321,7 +339,7 @@ static bool read_file(const osd_card_read_request *request, u32 *result)
     char path[OSD_CARD_PATH_SIZE];
     memcpy(path, request->path, sizeof(path));
     path[sizeof(path) - 1] = '\0';
-    const int descriptor = iop_mc_open((int)request->port, 0, path, OPEN_READ);
+    const int descriptor = iop_mc_open((int)request->port, 0, path, MC_OPEN_READ);
 
     if (descriptor < 0)
     {
@@ -387,6 +405,288 @@ static bool read_file(const osd_card_read_request *request, u32 *result)
     return succeeded;
 }
 
+// Terminates a directory name from a request.
+static void copy_name(char *name, const char *source)
+{
+    memcpy(name, source, sizeof(entry.name));
+    name[sizeof(entry.name)] = '\0';
+}
+
+// Maps a card's state to the reason a write request fails.
+static u32 card_error(u32 port)
+{
+    if (!check_card(port))
+    {
+        return OSD_CARD_ERROR_NO_CARD;
+    }
+
+    if (iop_mc_get_free_clusters((int)port, 0) == MC_RESULT_NO_FORMAT)
+    {
+        return OSD_CARD_ERROR_UNFORMATTED;
+    }
+
+    return 0;
+}
+
+// Lists a save's files, skipping "." and "..", into root_entries.
+static bool list_save_files(u32 port, const char *name, u32 *count)
+{
+    char path[OSD_CARD_PATH_SIZE];
+    save_path(path, name, "*", 1);
+    *count = 0;
+
+    for (int mode = DIRECTORY_FIRST;; mode = DIRECTORY_NEXT)
+    {
+        card_entry *file = &root_entries[*count];
+        const int listed = iop_mc_get_directory((int)port, 0, path, mode, 1, file);
+
+        if (listed < 0)
+        {
+            return false;
+        }
+
+        if (listed == 0)
+        {
+            return true;
+        }
+
+        if ((file->attributes & MC_ATTRIBUTE_DIRECTORY) != 0)
+        {
+            continue;
+        }
+
+        if (*count + 1 >= OSD_CARD_SAVE_LIMIT)
+        {
+            return false;
+        }
+
+        ++*count;
+    }
+}
+
+static bool file_path(char *path, const char *save, const card_entry *file)
+{
+    char file_name[sizeof(file->name) + 1];
+    memcpy(file_name, file->name, sizeof(file->name));
+    file_name[sizeof(file->name)] = '\0';
+    save_path(path, save, file_name, sizeof(file->name));
+    return true;
+}
+
+// Deletes a save's files, then the save. A root file is deleted alone.
+static bool remove_save(u32 port, const char *name)
+{
+    char path[OSD_CARD_PATH_SIZE];
+    directory_path(path, name);
+
+    if (iop_mc_get_directory((int)port, 0, path, DIRECTORY_FIRST, 1, &entry) != 1)
+    {
+        return false;
+    }
+
+    if ((entry.attributes & MC_ATTRIBUTE_DIRECTORY) != 0)
+    {
+        u32 count;
+
+        if (!list_save_files(port, name, &count))
+        {
+            return false;
+        }
+
+        for (u32 index = 0; index < count; ++index)
+        {
+            char file[OSD_CARD_PATH_SIZE];
+            file_path(file, name, &root_entries[index]);
+
+            if (iop_mc_delete((int)port, 0, file, 0) != MC_RESULT_SUCCESS)
+            {
+                return false;
+            }
+        }
+    }
+
+    return iop_mc_delete((int)port, 0, path, 0) == MC_RESULT_SUCCESS;
+}
+
+static bool delete_save(const osd_card_delete_request *request, u32 *result)
+{
+    char name[sizeof(entry.name) + 1];
+    copy_name(name, request->name);
+    *result = card_error(request->port);
+
+    if (*result != 0)
+    {
+        return false;
+    }
+
+    if (!remove_save(request->port, name))
+    {
+        *result = OSD_CARD_ERROR_FAILED;
+        return false;
+    }
+
+    return true;
+}
+
+static u32 clusters_for(u32 bytes)
+{
+    return (bytes + CARD_CLUSTER_SIZE - 1) / CARD_CLUSTER_SIZE;
+}
+
+static bool copy_file(const osd_card_copy_request *request, const char *name, const card_entry *file)
+{
+    char path[OSD_CARD_PATH_SIZE];
+    file_path(path, name, file);
+    const int source = iop_mc_open((int)request->source_port, 0, path, MC_OPEN_READ);
+
+    if (source < 0)
+    {
+        return false;
+    }
+
+    const int destination = iop_mc_open((int)request->destination_port, 0, path, OPEN_WRITE_NEW);
+    bool succeeded = destination >= 0;
+
+    for (u32 copied = 0; succeeded && copied < file->size;)
+    {
+        u32 amount = file->size - copied;
+
+        if (amount > READ_CHUNK)
+        {
+            amount = READ_CHUNK;
+        }
+
+        const int bytes = iop_mc_read(source, read_buffer, (int)amount);
+        succeeded = bytes == (int)amount && iop_mc_write(destination, read_buffer, bytes) == bytes;
+        copied += amount;
+    }
+
+    iop_mc_close(source);
+
+    if (destination >= 0 && iop_mc_close(destination) != MC_RESULT_SUCCESS)
+    {
+        succeeded = false;
+    }
+
+    if (!succeeded)
+    {
+        return false;
+    }
+
+    card_entry info = *file;
+    return iop_mc_set_file_info((int)request->destination_port, 0, path, &info, COPY_INFO) == MC_RESULT_SUCCESS;
+}
+
+static bool copy_save(const osd_card_copy_request *request, u32 *result)
+{
+    char name[sizeof(entry.name) + 1];
+    char path[OSD_CARD_PATH_SIZE];
+    card_entry save;
+    copy_name(name, request->name);
+    directory_path(path, name);
+
+    *result = card_error(request->source_port);
+
+    if (*result == 0)
+    {
+        *result = card_error(request->destination_port);
+    }
+
+    if (*result != 0)
+    {
+        return false;
+    }
+
+    *result = OSD_CARD_ERROR_FAILED;
+    const bool listed = iop_mc_get_directory((int)request->source_port, 0, path, DIRECTORY_FIRST, 1, &save) == 1;
+    if (!listed || (save.attributes & MC_ATTRIBUTE_DIRECTORY) == 0)
+    {
+        return false;
+    }
+
+    if (iop_mc_get_directory((int)request->destination_port, 0, path, DIRECTORY_FIRST, 1, &entry) == 1)
+    {
+        *result = OSD_CARD_ERROR_EXISTS;
+        return false;
+    }
+
+    u32 count;
+
+    if (!list_save_files(request->source_port, name, &count))
+    {
+        *result = OSD_CARD_ERROR_TOO_MANY_FILES;
+        return false;
+    }
+
+    // The files, the save's directory, and room for the root to grow.
+    u32 needed = clusters_for((count + DIRECTORY_SPECIAL_ENTRIES) * (CARD_CLUSTER_SIZE / CARD_ENTRIES_PER_CLUSTER)) + 1;
+
+    for (u32 index = 0; index < count; ++index)
+    {
+        needed += clusters_for(root_entries[index].size);
+    }
+
+    const int free_clusters = iop_mc_get_free_clusters((int)request->destination_port, 0);
+
+    if (free_clusters < 0)
+    {
+        return false;
+    }
+
+    if ((u32)free_clusters < needed)
+    {
+        *result = OSD_CARD_ERROR_FULL;
+        return false;
+    }
+
+    if (iop_mc_open((int)request->destination_port, 0, path, MC_OPEN_CREATE_DIRECTORY) != MC_RESULT_SUCCESS)
+    {
+        return false;
+    }
+
+    bool succeeded = true;
+
+    for (u32 index = 0; succeeded && index < count; ++index)
+    {
+        succeeded = copy_file(request, name, &root_entries[index]);
+    }
+
+    if (succeeded)
+    {
+        succeeded = iop_mc_set_file_info((int)request->destination_port, 0, path, &save, COPY_INFO) == MC_RESULT_SUCCESS;
+    }
+
+    if (!succeeded)
+    {
+        remove_save(request->destination_port, name);
+        return false;
+    }
+
+    *result = 0;
+    return true;
+}
+
+static bool count_free(const osd_card_free_request *request, u32 *result)
+{
+    *result = card_error(request->port);
+
+    if (*result != 0)
+    {
+        return false;
+    }
+
+    const int free_clusters = iop_mc_get_free_clusters((int)request->port, 0);
+
+    if (free_clusters < 0)
+    {
+        *result = OSD_CARD_ERROR_FAILED;
+        return false;
+    }
+
+    *result = (u32)free_clusters * (CARD_CLUSTER_SIZE / 1024);
+    return true;
+}
+
 static void run_job()
 {
     u32 result = 0;
@@ -399,6 +699,15 @@ static void run_job()
         break;
     case OSD_CARD_READ:
         succeeded = read_file(&job.read, &result);
+        break;
+    case OSD_CARD_DELETE:
+        succeeded = delete_save(&job.remove, &result);
+        break;
+    case OSD_CARD_COPY:
+        succeeded = copy_save(&job.copy, &result);
+        break;
+    case OSD_CARD_FREE:
+        succeeded = count_free(&job.free, &result);
         break;
     default:
         break;
@@ -506,6 +815,51 @@ static bool accept_read(const u32 *words, u32 size)
     return true;
 }
 
+static bool accept_delete(const u32 *words, u32 size)
+{
+    const osd_card_delete_request *request = (const osd_card_delete_request *)words;
+
+    if (size != sizeof(*request) || request->port >= CARD_PORTS || request->name[0] == '\0')
+    {
+        return false;
+    }
+
+    job.remove = *request;
+    return true;
+}
+
+static bool accept_copy(const u32 *words, u32 size)
+{
+    const osd_card_copy_request *request = (const osd_card_copy_request *)words;
+
+    if (size != sizeof(*request) || request->name[0] == '\0')
+    {
+        return false;
+    }
+
+    const bool ports_valid = request->source_port < CARD_PORTS && request->destination_port < CARD_PORTS;
+    if (!ports_valid || request->source_port == request->destination_port)
+    {
+        return false;
+    }
+
+    job.copy = *request;
+    return true;
+}
+
+static bool accept_free(const u32 *words, u32 size)
+{
+    const osd_card_free_request *request = (const osd_card_free_request *)words;
+
+    if (size != sizeof(*request) || request->port >= CARD_PORTS)
+    {
+        return false;
+    }
+
+    job.free = *request;
+    return true;
+}
+
 static u32 accept(int function, const u32 *words, u32 size)
 {
     if (stopping || job_pending || job_running)
@@ -515,13 +869,25 @@ static u32 accept(int function, const u32 *words, u32 size)
 
     bool accepted = false;
 
-    if (function == OSD_CARD_SCAN)
+    switch (function)
     {
+    case OSD_CARD_SCAN:
         accepted = accept_scan(words, size);
-    }
-    else
-    {
+        break;
+    case OSD_CARD_READ:
         accepted = accept_read(words, size);
+        break;
+    case OSD_CARD_DELETE:
+        accepted = accept_delete(words, size);
+        break;
+    case OSD_CARD_COPY:
+        accepted = accept_copy(words, size);
+        break;
+    case OSD_CARD_FREE:
+        accepted = accept_free(words, size);
+        break;
+    default:
+        break;
     }
 
     if (!accepted)
@@ -564,6 +930,9 @@ static u32 control_card(int function, const u32 *words, u32 size)
     {
     case OSD_CARD_SCAN:
     case OSD_CARD_READ:
+    case OSD_CARD_DELETE:
+    case OSD_CARD_COPY:
+    case OSD_CARD_FREE:
         return accept(function, words, size);
     case OSD_CARD_STOP:
         if (size != sizeof(u32))

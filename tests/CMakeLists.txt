@@ -39,6 +39,8 @@ tealbios_add_host_test(test_loadcore_core
 tealbios_add_host_test(test_loadcore_executable
     SOURCES "${iop_sources}/loadcore/executable.c" "${iop_shared}/irx_loader.c"
     ARGS ${iop_modules})
+tealbios_add_host_test(test_mcman_ecc
+    SOURCES "${iop_sources}/mcman/ecc.c")
 tealbios_add_host_test(test_sysmem_allocator
     SOURCES "${iop_sources}/sysmem/allocator.c")
 tealbios_add_host_test(test_shared_irx_loader

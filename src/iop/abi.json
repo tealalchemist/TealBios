@@ -105,8 +105,11 @@
         "iop_mc_open": 6,
         "iop_mc_close": 7,
         "iop_mc_read": 8,
+        "iop_mc_write": 9,
         "iop_mc_seek": 10,
         "iop_mc_get_directory": 12,
+        "iop_mc_delete": 13,
+        "iop_mc_set_file_info": 16,
         "iop_mc_get_free_clusters": 38,
         "iop_mc_get_type": 39
       }
@@ -1400,7 +1403,11 @@
           "iop_mc_open",
           "iop_mc_close",
           "iop_mc_read",
+          "iop_mc_write",
           "iop_mc_get_directory",
+          "iop_mc_delete",
+          "iop_mc_set_file_info",
+          "iop_mc_get_free_clusters",
           "iop_mc_get_type"
         ]
       }

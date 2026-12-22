@@ -69,11 +69,30 @@ enum class MemoryCardSlotState
     Saves,
 };
 
+// What the user can do to the selected save.
+enum class SaveAction : u8
+{
+    Delete,
+    // Copies to the card in the other slot.
+    Copy,
+};
+
+enum class SaveActionState : u8
+{
+    Idle,
+    Working,
+    Succeeded,
+    Failed,
+};
+
 enum class SaveDetailsView
 {
     Details,
-    ConfirmDelete,
-    DeleteUnavailable,
+    // Asks whether to go ahead with the action.
+    Confirm,
+    Working,
+    // How the action went.
+    Result,
 };
 
 class MemoryCardBrowser
@@ -105,8 +124,21 @@ public:
     bool IsCardPresent(u32 port) const;
     void Draw(float yaw, float pitch, float pulse_phase) const;
     void DrawScene(float yaw, float pitch, float pulse_phase, float icon_visibility) const;
+    // The selected save's action, which runs before any other card work.
+    // False when there is no save, or an action is already running.
+    bool StartAction(SaveAction action);
+    SaveActionState ActionState() const;
+    // Why a failed action failed: an OSD_CARD_ERROR value.
+    u32 ActionError() const;
+    void ClearAction();
+    // Free space on a card in KB, once it has been counted since the card's
+    // last scan.
+    bool FreeSpaceKnown(u32 port) const;
+    u32 FreeKilobytes(u32 port) const;
+    // view_selected is the highlighted choice of a confirmation: true for
+    // the action, false for Cancel.
     void DrawDetails(float pulse_phase, float opacity, SaveDetailsView view,
-                     bool delete_selected) const;
+                     SaveAction action, bool action_selected) const;
     // shift moves the title, list and hint right, for the submenu transition.
     void DrawTitles(float pulse_phase, float opacity, u16 shift = 0) const;
 
@@ -117,6 +149,8 @@ private:
         None,
         Scan,
         Icon,
+        Action,
+        Free,
     };
 
     void ShowSlot(u32 port);
@@ -127,6 +161,11 @@ private:
     void StartJob();
     void StartScan(u32 port);
     void StartIconRead(MemoryCardSave& save);
+    void StartActionJob();
+    void StartFreeCount(u32 port);
+    void FinishAction(u32 result, bool failed);
+    // Reads a slot again, after its card changed.
+    void Rescan(u32 port);
     void FinishScan(u32 count, bool failed);
     void FinishIconRead(u32 bytes, bool failed);
     void FreeJobBuffer();
@@ -139,6 +178,19 @@ private:
     bool m_scanned[2]{};
     bool m_scan_wanted[2]{};
     bool m_present[2]{};
+    bool m_free_wanted[2]{};
+    bool m_free_known[2]{};
+    u32 m_free_kilobytes[2]{};
+    // The action waiting to start, or running.
+    bool m_action_pending{};
+    SaveAction m_action{};
+    SaveActionState m_action_state{};
+    u32 m_action_port{};
+    u32 m_action_error{};
+    char m_action_name[33]{};
+    // The slot on screen is read again once its action's result is dismissed,
+    // so the details stay up meanwhile.
+    bool m_rescan_on_clear{};
     u32 m_port{};
     CardJob m_job{};
     u32 m_job_port{};
