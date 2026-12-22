@@ -5,6 +5,7 @@
 
 #include <ee/hw/addresses.h>
 
+#include <ee/osdsys/accessibility.hpp>
 #include <ee/osdsys/osd_scene.hpp>
 #include <ee/osdsys/renderer.hpp>
 #include <ee/osdsys/strings.hpp>
@@ -459,6 +460,12 @@ void MemoryCardBrowser::DrawScene(float yaw, float pitch, float pulse_phase, flo
         g_renderer->BeginDepthPass();
         float icon_yaw = yaw;
         float icon_pitch = default_icon_pitch;
+
+        // Under reduced motion the icon faces forward instead of turning.
+        if (OsdReducedMotion())
+        {
+            icon_yaw = 0.0f;
+        }
 
         if (m_preview.m_active)
         {

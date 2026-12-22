@@ -46,6 +46,9 @@ constexpr u32 FontDisplayCodepoint(u32 codepoint)
     return codepoint;
 }
 
+// Draws plain text brighter: colours move halfway to white and alpha rises
+// by half, up to full. Glows and additive text are left alone.
+void FontSetHighContrast(bool enabled);
 u32 FontMeasureText(const Font *font,
                          const char *text, usize length);
 bool FontDrawText(const gs_display_config *display,

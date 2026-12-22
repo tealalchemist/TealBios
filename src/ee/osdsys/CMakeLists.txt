@@ -39,6 +39,7 @@ endfunction()
 tealbios_add_osdsys(osdsys_elf OSDSYS
     start.S
     accent.cpp
+    accessibility.cpp
     cdvd.cpp
     disc_boot.cpp
     draw.cpp

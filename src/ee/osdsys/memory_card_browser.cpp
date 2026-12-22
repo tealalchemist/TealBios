@@ -10,6 +10,7 @@
 #include <ipc/memory_card.h>
 
 #include <ee/osdsys/memory_card_browser.hpp>
+#include <ee/osdsys/accessibility.hpp>
 #include <ee/osdsys/iop_module.hpp>
 #include <ee/osdsys/strings.hpp>
 
@@ -1158,7 +1159,7 @@ void MemoryCardBrowser::Update()
     }
     else
     {
-        m_menu_position += memory_card_menu_distance * 0.14f;
+        m_menu_position = OsdApproach(m_menu_position, static_cast<float>(m_selection), 0.14f);
     }
 }
 
@@ -1182,6 +1183,12 @@ static float PreviewStickAxis(float axis)
 void MemoryCardBrowser::UpdatePreview(float idle_yaw, float stick_x, float stick_y,
                                       int zoom_direction)
 {
+    // The icon rests facing forward under reduced motion.
+    if (OsdReducedMotion())
+    {
+        idle_yaw = 0.0f;
+    }
+
     if (!m_open || !HasSaves() || m_icon_selection != m_selection)
     {
         return;
@@ -1287,6 +1294,13 @@ void MemoryCardBrowser::UpdatePreview(float idle_yaw, float stick_x, float stick
 
 void MemoryCardBrowser::AdvanceAnimation()
 {
+    // Under reduced motion icons hold their pose and long titles stay at
+    // their start; Details shows the whole title.
+    if (OsdReducedMotion())
+    {
+        return;
+    }
+
     m_animation_time += 1.0f / 60.0f;
 
     if (m_animation_time >= 600.0f)

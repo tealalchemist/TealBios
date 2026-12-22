@@ -13,6 +13,7 @@
 #include <ee/shared/sif_command.h>
 
 #include <ee/osdsys/accent.hpp>
+#include <ee/osdsys/accessibility.hpp>
 #include <ee/osdsys/cdvd.hpp>
 #include <ee/osdsys/gamepad.hpp>
 #include <ee/osdsys/intro.hpp>
@@ -167,6 +168,7 @@ extern "C" void osdsys_main()
     SetOsdAccent(osd_setting_get(options, OSD_SETTING_ACCENT_MASK, OSD_SETTING_ACCENT_SHIFT));
     g_renderer->SetButtonStyle(
         osd_setting_get(options, OSD_SETTING_BUTTONS_MASK, OSD_SETTING_BUTTONS_SHIFT));
+    SetOsdAccessibility(options);
     const bool play_intro = (options & OSD_SETTING_PLAY_INTRO) != 0;
     IntroAudio intro_audio;
     OsdUi ui{ *g_gamepad, cdvd, memory_cards, intro_audio, sif_command_context,

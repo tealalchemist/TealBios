@@ -272,3 +272,11 @@ static void receive_bind(void *packet_data, MAYBE_UNUSED void *argument)
   compatibility case, a spec reference. Don't restate the code.
 - Don't commit guesses as comments. Investigate behavior that can't be
   explained yet, and comment it once it's understood.
+
+## OSD design
+
+- Never show a state with colour alone. Pair it with a shape, an icon, text
+  or brightness, so it still reads for colour-blind players and under High
+  Contrast.
+- Motion that isn't a direct response to input should check
+  `OsdReducedMotion()`, and eased movement should go through `OsdApproach`.

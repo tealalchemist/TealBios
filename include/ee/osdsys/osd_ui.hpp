@@ -77,6 +77,9 @@ private:
     void UpdateSaveAction(bool navigate_up, bool navigate_down);
     void UpdateSettings(bool navigate_up, bool navigate_down);
     void UpdateSystemInfo();
+    // Turns the cube and steps its glow pulse, or holds them still under
+    // reduced motion.
+    void AdvanceCube();
     void DrawSaveDetails() const;
     void DrawSettings() const;
     void DrawSystemInfo(const Font& font, float opacity) const;
@@ -127,12 +130,15 @@ private:
     u32 m_no_disc_frames{};
     u32 m_setting{};
     float m_settings_position{};
-    bool m_in_game_settings{};
+    // Whether a submenu is open, and which one; it stays set while the
+    // submenu fades out.
+    bool m_in_submenu{};
+    SettingId m_submenu{};
     u32 m_submenu_frame{};
     u32 m_settings_frame{};
     bool m_settings_closing{};
-    u32 m_game_setting{};
-    float m_game_settings_position{};
+    u32 m_submenu_setting{};
+    float m_submenu_position{};
     u32 m_choice{};
     float m_choice_position{};
     bool m_overlay_closing{};

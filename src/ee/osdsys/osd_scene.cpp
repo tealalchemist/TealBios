@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT-0
 
 #include <ee/osdsys/accent.hpp>
+#include <ee/osdsys/accessibility.hpp>
 #include <ee/osdsys/osd_scene.hpp>
 
 #include <ee/osdsys/renderer.hpp>
@@ -501,13 +502,24 @@ static void DrawPortSquare(const gs_display_config& display, u16 x, u16 y,
 
     if (!present)
     {
-        const Color empty =
+        Color empty =
         {
             .m_red = 0x78,
             .m_green = 0x96,
             .m_blue = 0xa0,
             .m_alpha = static_cast<u8>(0x3c * opacity),
         };
+
+        if (OsdHighContrast())
+        {
+            empty =
+            {
+                .m_red = 0xc0,
+                .m_green = 0xd0,
+                .m_blue = 0xd8,
+                .m_alpha = static_cast<u8>(0x78 * opacity),
+            };
+        }
 
         DrawRoundedOutline(display, x, y, size, empty);
         return;
@@ -595,11 +607,18 @@ OsdSubmenuFade OsdSubmenuTransition(u32 frame)
     const float progress = static_cast<float>(frame) / osd_submenu_frames;
     const float inner = OsdSmoothStep(Saturate(progress * 2.0f - 1.0f));
 
+    u16 shift = static_cast<u16>(slide * (1.0f - inner));
+
+    if (OsdReducedMotion())
+    {
+        shift = 0;
+    }
+
     return
     {
         .m_outer = OsdSmoothStep(Saturate(1.0f - progress * 2.0f)),
         .m_inner = inner,
-        .m_shift = static_cast<u16>(slide * (1.0f - inner)),
+        .m_shift = shift,
     };
 }
 

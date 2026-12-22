@@ -30,7 +30,8 @@ enum
     SETTINGS_DAYLIGHT_SAVING = 11,
     SETTINGS_ACCENT = 12,
     SETTINGS_BUTTONS = 13,
-    SETTINGS_PADDING = 14,
+    SETTINGS_ACCESSIBILITY = 14,
+    SETTINGS_PADDING = 15,
     SETTINGS_AUTO = 0xff,
 
     // Each version added settings; older blocks get the new ones turned on.
@@ -42,7 +43,8 @@ enum
     SETTINGS_VERSION_GAME_CLOCK = 6,
     SETTINGS_VERSION_ACCENT = 7,
     SETTINGS_VERSION_BUTTONS = 8,
-    SETTINGS_VERSION_CURRENT = SETTINGS_VERSION_BUTTONS,
+    SETTINGS_VERSION_ACCESSIBILITY = 9,
+    SETTINGS_VERSION_CURRENT = SETTINGS_VERSION_ACCESSIBILITY,
 };
 
 static const char settings_tag[4] = {'T', 'B', 'O', 'S'};
@@ -144,6 +146,11 @@ static bool is_button_style(u32 style)
     return style < OSD_BUTTONS_COUNT;
 }
 
+static bool is_accessibility(u32 value)
+{
+    return value <= OSD_ACCESSIBILITY_LIMIT;
+}
+
 static bool is_switch(u32 value)
 {
     return value <= 1;
@@ -179,6 +186,8 @@ static const settings_field settings_fields[] =
      0, OSD_SETTING_ACCENT_MASK, is_accent},
     {SETTINGS_BUTTONS, SETTINGS_VERSION_BUTTONS, OSD_SETTING_BUTTONS_SHIFT,
      0, OSD_SETTING_BUTTONS_MASK, is_button_style},
+    {SETTINGS_ACCESSIBILITY, SETTINGS_VERSION_ACCESSIBILITY, OSD_SETTING_ACCESSIBILITY_SHIFT,
+     0, OSD_SETTING_ACCESSIBILITY_MASK, is_accessibility},
 };
 
 static bool field_accepts(const settings_field* field, u32 value)

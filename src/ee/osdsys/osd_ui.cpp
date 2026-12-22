@@ -12,6 +12,7 @@
 #include <ee/osdsys/intro_audio.hpp>
 #include <ee/osdsys/build_revision.h>
 #include <ee/osdsys/accent.hpp>
+#include <ee/osdsys/accessibility.hpp>
 #include <ee/osdsys/draw.hpp>
 #include <ee/osdsys/game_config.hpp>
 #include <ee/osdsys/osd_scene.hpp>
@@ -53,6 +54,7 @@ enum class SettingId : u8
     MenuEffects,
     AccentColor,
     ButtonPrompts,
+    Accessibility,
     GameSettings,
     SystemInfo,
     Language,
@@ -61,6 +63,8 @@ enum class SettingId : u8
     DateFormat,
     TimeZone,
     DaylightSaving,
+    ReducedMotion,
+    HighContrast,
 };
 
 static constexpr StringView setting_names[] =
@@ -71,6 +75,7 @@ static constexpr StringView setting_names[] =
     "Menu Sound Effects",
     "Accent Color",
     "Button Prompts",
+    "Accessibility",
     "Game Settings",
     "System Info",
     "Language",
@@ -79,8 +84,10 @@ static constexpr StringView setting_names[] =
     "Date Format",
     "Time Zone",
     "Daylight Saving",
+    "Reduced Motion",
+    "High Contrast",
 };
-static_assert(ARRAY_SIZE(setting_names) == static_cast<u32>(SettingId::DaylightSaving) + 1);
+static_assert(ARRAY_SIZE(setting_names) == static_cast<u32>(SettingId::HighContrast) + 1);
 
 // Shown under the ring and the choices: one or two lines per setting.
 static constexpr StringView setting_descriptions[][2] =
@@ -92,6 +99,7 @@ static constexpr StringView setting_descriptions[][2] =
     { "Play sounds when moving and selecting in the menus.", "" },
     { "The color of the cube, its lights and the menu", "highlights." },
     { "The controller buttons shown in the menu hints.", "" },
+    { "Motion and contrast options for the menus.", "" },
     { "Language, display and clock settings that games", "may read." },
     { "Version, build and licence details.", "" },
     { "Games that offer more than one language may use",
@@ -102,20 +110,32 @@ static constexpr StringView setting_descriptions[][2] =
     { "Games that show the time may use this to show", "your local time." },
     { "Turn on while daylight saving time is in effect.",
       "Games may use this to show your local time." },
+    { "Keep the cube still and fade menus in place", "instead of sliding them." },
+    { "Draw menu text, hints and the connection", "indicator brighter." },
 };
 static_assert(ARRAY_SIZE(setting_descriptions) == ARRAY_SIZE(setting_names));
 
 static constexpr SettingId main_settings[] =
 {
     SettingId::AutoBoot, SettingId::PlayIntro, SettingId::AmbientSound, SettingId::MenuEffects,
-    SettingId::AccentColor, SettingId::ButtonPrompts, SettingId::GameSettings,
-    SettingId::SystemInfo,
+    SettingId::AccentColor, SettingId::ButtonPrompts, SettingId::Accessibility,
+    SettingId::GameSettings, SettingId::SystemInfo,
 };
 static constexpr SettingId game_settings[] =
 {
     SettingId::Language, SettingId::Aspect, SettingId::TimeFormat, SettingId::DateFormat,
     SettingId::TimeZone, SettingId::DaylightSaving,
 };
+static constexpr SettingId accessibility_settings[] =
+{
+    SettingId::ReducedMotion, SettingId::HighContrast,
+};
+// The cube's resting angle and glow phase under reduced motion. The phase
+// puts the cube at the middle of its bob.
+static constexpr float still_yaw = 0.6f;
+static constexpr float still_pitch = 0.45f;
+static constexpr float still_pulse_phase = 0.25f;
+static constexpr float idle_yaw_velocity = 0.012f;
 static constexpr StringView aspect_names[] = { "Standard (4:3)", "Widescreen (16:9)" };
 static constexpr StringView button_prompt_names[] = { "PlayStation", "Xbox" };
 static_assert(ARRAY_SIZE(button_prompt_names) == OSD_BUTTONS_COUNT);
@@ -123,6 +143,24 @@ static_assert(ARRAY_SIZE(button_prompt_names) == OSD_BUTTONS_COUNT);
 static StringView SettingName(SettingId id)
 {
     return setting_names[static_cast<u32>(id)];
+}
+
+// The settings of the submenu that entry opens.
+static const SettingId* SubmenuSettings(SettingId entry, u32& count)
+{
+    if (entry == SettingId::Accessibility)
+    {
+        count = ARRAY_SIZE(accessibility_settings);
+        return accessibility_settings;
+    }
+
+    count = ARRAY_SIZE(game_settings);
+    return game_settings;
+}
+
+static bool IsSubmenu(SettingId id)
+{
+    return id == SettingId::GameSettings || id == SettingId::Accessibility;
 }
 
 // The settings word flag a switch setting turns on, or 0 for other settings.
@@ -140,6 +178,10 @@ static u32 SettingFlag(SettingId id)
         return OSD_SETTING_MENU_EFFECTS;
     case SettingId::DaylightSaving:
         return OSD_SETTING_DAYLIGHT_SAVING;
+    case SettingId::ReducedMotion:
+        return OSD_SETTING_REDUCED_MOTION;
+    case SettingId::HighContrast:
+        return OSD_SETTING_HIGH_CONTRAST;
     default:
         return 0;
     }
@@ -296,7 +338,7 @@ void OsdUi::Update()
     }
     else
     {
-        m_menu_position += distance * 0.14f;
+        m_menu_position = OsdApproach(m_menu_position, static_cast<float>(m_selection), 0.14f);
     }
 }
 
@@ -402,7 +444,7 @@ void OsdUi::UpdateMainMenu(bool navigate_up, bool navigate_down)
         m_screen = OsdScreen::Settings;
         m_setting = 0;
         m_settings_position = 0.0f;
-        m_in_game_settings = false;
+        m_in_submenu = false;
         m_submenu_frame = 0;
         m_settings_frame = 0;
         m_settings_closing = false;
@@ -561,9 +603,10 @@ void OsdUi::UpdateSaveAction(bool navigate_up, bool navigate_down)
 
 SettingId OsdUi::ActiveSetting() const
 {
-    if (m_in_game_settings)
+    if (m_in_submenu)
     {
-        return game_settings[m_game_setting];
+        u32 count;
+        return SubmenuSettings(m_submenu, count)[m_submenu_setting];
     }
 
     return main_settings[m_setting];
@@ -571,9 +614,9 @@ SettingId OsdUi::ActiveSetting() const
 
 void OsdUi::UpdateSettings(bool navigate_up, bool navigate_down)
 {
-    m_settings_position += (static_cast<float>(m_setting) - m_settings_position) * 0.2f;
-    m_game_settings_position +=
-        (static_cast<float>(m_game_setting) - m_game_settings_position) * 0.2f;
+    m_settings_position = OsdApproach(m_settings_position, static_cast<float>(m_setting), 0.2f);
+    m_submenu_position =
+        OsdApproach(m_submenu_position, static_cast<float>(m_submenu_setting), 0.2f);
 
     // Entering from the main menu, or leaving back to it.
     if (m_settings_closing)
@@ -591,11 +634,11 @@ void OsdUi::UpdateSettings(bool navigate_up, bool navigate_down)
         ++m_settings_frame;
     }
 
-    if (m_in_game_settings && m_submenu_frame < osd_submenu_frames)
+    if (m_in_submenu && m_submenu_frame < osd_submenu_frames)
     {
         ++m_submenu_frame;
     }
-    else if (!m_in_game_settings && m_submenu_frame > 0)
+    else if (!m_in_submenu && m_submenu_frame > 0)
     {
         --m_submenu_frame;
     }
@@ -607,16 +650,21 @@ void OsdUi::UpdateSettings(bool navigate_up, bool navigate_down)
 
     if (m_screen == OsdScreen::Settings)
     {
-        u32& selection = m_in_game_settings ? m_game_setting : m_setting;
-        const u32 count = m_in_game_settings ? ARRAY_SIZE(game_settings) : ARRAY_SIZE(main_settings);
+        u32& selection = m_in_submenu ? m_submenu_setting : m_setting;
+        u32 count = ARRAY_SIZE(main_settings);
+
+        if (m_in_submenu)
+        {
+            SubmenuSettings(m_submenu, count);
+        }
 
         if (m_gamepad.WasPressed(Button::Circle))
         {
             Back();
 
-            if (m_in_game_settings)
+            if (m_in_submenu)
             {
-                m_in_game_settings = false;
+                m_in_submenu = false;
             }
             else
             {
@@ -645,11 +693,12 @@ void OsdUi::UpdateSettings(bool navigate_up, bool navigate_down)
             Confirm();
             const SettingId setting = ActiveSetting();
 
-            if (setting == SettingId::GameSettings)
+            if (IsSubmenu(setting))
             {
-                m_in_game_settings = true;
-                m_game_setting = 0;
-                m_game_settings_position = 0.0f;
+                m_in_submenu = true;
+                m_submenu = setting;
+                m_submenu_setting = 0;
+                m_submenu_position = 0.0f;
                 return;
             }
 
@@ -691,7 +740,7 @@ void OsdUi::UpdateSettings(bool navigate_up, bool navigate_down)
         ++m_overlay_frame;
     }
 
-    m_choice_position += (static_cast<float>(m_choice) - m_choice_position) * 0.2f;
+    m_choice_position = OsdApproach(m_choice_position, static_cast<float>(m_choice), 0.2f);
 
     if (navigate_up && m_choice > 0)
     {
@@ -705,9 +754,12 @@ void OsdUi::UpdateSettings(bool navigate_up, bool navigate_down)
         m_move_sound = true;
     }
 
-    // The accent and the button prompts preview as you move through them.
+    // The accent, button prompts and accessibility options preview as you
+    // move through them.
     const bool accent = ActiveSetting() == SettingId::AccentColor;
     const bool prompts = ActiveSetting() == SettingId::ButtonPrompts;
+    const bool accessibility = ActiveSetting() == SettingId::ReducedMotion
+        || ActiveSetting() == SettingId::HighContrast;
 
     if (accent)
     {
@@ -717,6 +769,11 @@ void OsdUi::UpdateSettings(bool navigate_up, bool navigate_down)
     if (prompts)
     {
         g_renderer->SetButtonStyle(m_choice);
+    }
+
+    if (accessibility)
+    {
+        SetOsdAccessibility(OptionsWithChoice());
     }
 
     if (m_gamepad.WasPressed(Button::Circle))
@@ -734,6 +791,11 @@ void OsdUi::UpdateSettings(bool navigate_up, bool navigate_down)
         {
             g_renderer->SetButtonStyle(osd_setting_get(m_options, OSD_SETTING_BUTTONS_MASK,
                                                        OSD_SETTING_BUTTONS_SHIFT));
+        }
+
+        if (accessibility)
+        {
+            SetOsdAccessibility(m_options);
         }
     }
     else if (m_gamepad.WasPressed(Button::Cross))
@@ -900,8 +962,32 @@ void OsdUi::AfterPresent(bool menu_audio)
         break;
     }
 
+    AdvanceCube();
+
+    if (m_screen == OsdScreen::MemoryCards || m_screen == OsdScreen::SaveDetails)
+    {
+        const int zoom_direction = static_cast<int>(m_gamepad.IsDown(Button::R2))
+                                 - static_cast<int>(m_gamepad.IsDown(Button::L2));
+        m_memory_cards.UpdatePreview(m_yaw, m_gamepad.GetX(Stick::Right),
+                                     m_gamepad.GetY(Stick::Right), zoom_direction);
+    }
+
+    m_memory_cards.AdvanceAnimation();
+}
+
+void OsdUi::AdvanceCube()
+{
+    if (OsdReducedMotion())
+    {
+        m_yaw = still_yaw;
+        m_pitch = still_pitch;
+        m_pulse_phase = still_pulse_phase;
+        m_yaw_velocity = idle_yaw_velocity;
+        return;
+    }
+
     m_yaw += m_yaw_velocity;
-    m_yaw_velocity += (0.012f - m_yaw_velocity) * 0.06f;
+    m_yaw_velocity += (idle_yaw_velocity - m_yaw_velocity) * 0.06f;
     constexpr float full_rotation = 6.28318530717958647692f;
 
     if (m_yaw > full_rotation)
@@ -922,16 +1008,6 @@ void OsdUi::AfterPresent(bool menu_audio)
     {
         m_pulse_phase -= 1.0f;
     }
-
-    if (m_screen == OsdScreen::MemoryCards || m_screen == OsdScreen::SaveDetails)
-    {
-        const int zoom_direction = static_cast<int>(m_gamepad.IsDown(Button::R2))
-                                 - static_cast<int>(m_gamepad.IsDown(Button::L2));
-        m_memory_cards.UpdatePreview(m_yaw, m_gamepad.GetX(Stick::Right),
-                                     m_gamepad.GetY(Stick::Right), zoom_direction);
-    }
-
-    m_memory_cards.AdvanceAnimation();
 }
 
 static void DrawMenu(const gs_display_config& display, const Font& font,
@@ -1136,6 +1212,12 @@ static void DrawLaunchMessage(const gs_display_config& display, const Font& font
 // glide runs from 0 with the cube in its menu spot to 1 at the centre.
 void OsdUi::DrawLaunchCube(float glide, float glow) const
 {
+    // Under reduced motion the cube stays in its menu spot.
+    if (OsdReducedMotion())
+    {
+        glide = 0.0f;
+    }
+
     const float x = osd_object_x * (1.0f - glide);
     DrawOsdBackdrop(g_renderer->Display(), m_yaw, m_pitch, OsdBobOffset(m_pulse_phase), 0.0f, x, glow);
 }
@@ -1310,12 +1392,14 @@ void OsdUi::DrawSettings() const
     const float opacity = OsdSmoothStep(static_cast<float>(m_overlay_frame) / overlay_frames);
     const Font font = UploadOsdFont(m_pulse_phase);
     float ring_opacity = 1.0f - opacity;
-    // The settings rings slide in from the main menu, and Game Settings from
+    // The settings rings slide in from the main menu, and the submenus from
     // the main settings ring.
     const OsdSubmenuFade entry = OsdSubmenuTransition(m_settings_frame);
     const OsdSubmenuFade submenu = OsdSubmenuTransition(m_submenu_frame);
     const float main_fade = submenu.m_outer;
-    const float game_fade = submenu.m_inner;
+    const float submenu_fade = submenu.m_inner;
+    u32 submenu_count;
+    const SettingId* submenu_settings = SubmenuSettings(m_submenu, submenu_count);
     const u16 entry_shift = entry.m_shift;
 
     if (entry.m_outer > 0.0f)
@@ -1334,13 +1418,13 @@ void OsdUi::DrawSettings() const
                          m_settings_position, entry_shift, ring_opacity * main_fade);
     }
 
-    if (ring_opacity > 0.0f && game_fade > 0.0f)
+    if (ring_opacity > 0.0f && submenu_fade > 0.0f)
     {
-        const float game_opacity = ring_opacity * game_fade;
+        const float submenu_opacity = ring_opacity * submenu_fade;
         const u16 shift = submenu.m_shift + entry_shift;
-        DrawScreenTitle(display, font, SettingName(SettingId::GameSettings), game_opacity, shift);
-        DrawSettingsRing(display, font, game_settings, ARRAY_SIZE(game_settings), m_game_setting,
-                         m_game_settings_position, shift, game_opacity);
+        DrawScreenTitle(display, font, SettingName(m_submenu), submenu_opacity, shift);
+        DrawSettingsRing(display, font, submenu_settings, submenu_count, m_submenu_setting,
+                         m_submenu_position, shift, submenu_opacity);
     }
 
     if (ring_opacity > 0.0f)
@@ -1366,10 +1450,10 @@ void OsdUi::DrawSettings() const
                 DrawDescription(display, font, main_settings[m_setting], ring_opacity * main_fade);
             }
 
-            if (game_fade > 0.0f)
+            if (submenu_fade > 0.0f)
             {
-                DrawDescription(display, font, game_settings[m_game_setting],
-                                ring_opacity * game_fade);
+                DrawDescription(display, font, submenu_settings[m_submenu_setting],
+                                ring_opacity * submenu_fade);
             }
         }
     }

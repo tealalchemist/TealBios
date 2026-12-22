@@ -557,11 +557,49 @@ static bool DrawTextFaded(const gs_display_config *display,
     return true;
 }
 
+static bool g_high_contrast;
+
+void FontSetHighContrast(bool enabled)
+{
+    g_high_contrast = enabled;
+}
+
+static u8 Brighten(u8 channel)
+{
+    return static_cast<u8>(channel + (0xff - channel) / 2);
+}
+
+static Color ContrastColor(Color color)
+{
+    constexpr u32 full_alpha = 0x80;
+
+    if (!g_high_contrast)
+    {
+        return color;
+    }
+
+    u32 alpha = color.m_alpha * 3u / 2u;
+
+    if (alpha > full_alpha)
+    {
+        alpha = full_alpha;
+    }
+
+    return Color
+    {
+        .m_red = Brighten(color.m_red),
+        .m_green = Brighten(color.m_green),
+        .m_blue = Brighten(color.m_blue),
+        .m_alpha = static_cast<u8>(alpha),
+    };
+}
+
 bool FontDrawText(const gs_display_config *display,
                        const Font *font,
                        const char *text, usize length,
                        s16 x, u16 y, Color color, u8 scale_percent)
 {
+    color = ContrastColor(color);
     return DrawText(display, font, text, length, x, y, color,
                      false, true, false, scale_percent);
 }
@@ -590,6 +628,7 @@ bool FontDrawTextFaded(const gs_display_config *display,
                              s16 x, u16 y, u16 left, u16 right,
                              u16 fade_width, Color color)
 {
+    color = ContrastColor(color);
     return DrawTextFaded(display, font, text, length, x, y,
                            left, right, fade_width, color, false);
 }
