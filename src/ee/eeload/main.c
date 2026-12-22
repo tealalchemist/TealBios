@@ -15,11 +15,6 @@ enum
     BOOT_ATTEMPTS = 8000000,
     BIND_ATTEMPTS = 100000,
     BIND_RETRIES = 32,
-    // LOADFILE replies after reading every segment and transferring it to
-    // EE memory. A CD executable can exceed the boot handshake budget.
-    // Theme Park Roller Coaster's PCSX2 boot log showed the handshake
-    // budget expiring while LOADFILE was still reading a 2.49 MiB segment.
-    ELF_LOAD_ATTEMPTS = 128000000,
     MAX_ARGUMENTS = 16,
 };
 
@@ -106,7 +101,7 @@ void eeload_main(int argc, const u32 *kernel_argv)
         return;
     }
 
-    if (!ee_loadfile_load_elf(&command, &loader, request, (const char *)(uptr)arguments[0], &elf, ELF_LOAD_ATTEMPTS))
+    if (!ee_loadfile_load_elf(&command, &loader, request, (const char *)(uptr)arguments[0], &elf, BOOT_ATTEMPTS))
     {
         ee_kernel_print("TealBios EELOAD: executable load failed\n");
         ee_sif_command_shutdown(&command);

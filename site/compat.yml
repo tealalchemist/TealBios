@@ -696,8 +696,8 @@ games:
 
   - game: "SNK vs. Capcom"
     region: PAL
-    status: Title
-    version: "00.18"
+    status: In-Game
+    version: "00.40"
     notes: "Tested in 60 Hz mode."
 
   - game: "Sonic Heroes"

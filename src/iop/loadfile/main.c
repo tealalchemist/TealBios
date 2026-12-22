@@ -126,11 +126,15 @@ static int load_segment(int descriptor,
 
         if (!read_exact(descriptor, read_buffer, amount))
         {
+            iop_kernel_printf("TealBios LOADFILE: segment read failed at EE address %08x size=%u\n",
+                              destination, amount);
             return LOADFILE_ERROR_IO;
         }
 
         if (!sif_transfer_to_ee(read_buffer, destination, amount))
         {
+            iop_kernel_printf("TealBios LOADFILE: segment DMA failed at EE address %08x size=%u\n",
+                              destination, amount);
             return LOADFILE_ERROR_IO;
         }
 
@@ -215,6 +219,14 @@ static int load_elf(const char *path, u32 *entry, u32 *global_pointer)
 
 finish:
     iop_close(descriptor);
+    if (result < 0)
+    {
+        iop_kernel_printf("TealBios LOADFILE: ELF load failed result=%d\n", result);
+    }
+    else
+    {
+        iop_kernel_printf("TealBios LOADFILE: ELF loaded entry=%08x\n", *entry);
+    }
     return result;
 }
 
