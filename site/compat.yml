@@ -516,8 +516,8 @@ games:
 
   - game: "The Operative"
     region: US
-    status: Title
-    version: "00.12"
+    status: In-Game
+    version: "00.39"
 
   - game: "OutRun 2006"
     region: US
@@ -538,9 +538,8 @@ games:
 
   - game: "Pool Master"
     region: PAL
-    status: Title
-    version: "00.37"
-    notes: "Major graphical issues after the title screen."
+    status: In-Game
+    version: "00.39"
 
   - game: "Powerdrome"
     region: US
@@ -580,13 +579,13 @@ games:
 
   - game: "Red Faction"
     region: US
-    status: Title
-    version: "00.28"
+    status: In-Game
+    version: "00.39"
 
   - game: "Red Ninja"
     region: US
-    status: Title
-    version: "00.18"
+    status: In-Game
+    version: "00.39"
 
   - game: "Resident Evil 4"
     region: US
@@ -625,8 +624,8 @@ games:
 
   - game: "Sakurazaka Shouboutai"
     region: JP
-    status: Title
-    version: "00.18"
+    status: In-Game
+    version: "00.39"
 
   - game: "Scarface"
     region: US
@@ -703,13 +702,13 @@ games:
 
   - game: "Sonic Heroes"
     region: US
-    status: Title
-    version: "00.18"
+    status: In-Game
+    version: "00.39"
 
   - game: "Sonic Unleashed"
     region: US
-    status: Title
-    version: "00.18"
+    status: In-Game
+    version: "00.39"
 
   - game: "Soulcalibur III"
     region: US
@@ -725,18 +724,18 @@ games:
 
   - game: "Spider-Man 2"
     region: US
-    status: Title
-    version: "00.18"
+    status: In-Game
+    version: "00.39"
 
   - game: "Spider-Man 3"
     region: US
-    status: Title
-    version: "00.18"
+    status: In-Game
+    version: "00.39"
 
   - game: "SpongeBob SquarePants: The Movie"
     region: US
-    status: Title
-    version: "00.17"
+    status: In-Game
+    version: "00.39"
 
   - game: "SSX On Tour"
     region: US
@@ -745,8 +744,8 @@ games:
 
   - game: "Star Ocean 3"
     region: JP
-    status: Title
-    version: "00.26"
+    status: In-Game
+    version: "00.39"
 
   - game: "Theme Park Roller Coaster"
     region: US
