@@ -23,5 +23,9 @@ full CP932 double-byte mapping independently of glyph coverage.
 
 The controller sprites are from [Kenney Input Prompts](https://kenney.nl/assets/input-prompts)
 (CC0 1.0). The generator adds their alpha masks at U+F000 (Square),
-U+F001 (Circle), and U+F002 (Cross), outside the private-use range
-produced by the card-title decoder.
+U+F001 (Circle), U+F002 (Cross), and U+F00A (Triangle), outside the
+private-use range produced by the card-title decoder.
+The other controller sprites are TealBios's own drawings: L1, R1, L2 and
+R2 (U+F005 to U+F008) and the right stick (U+F009), with labels cut out in
+Zen Maru Gothic, and the controller and memory card indicators (U+F003,
+U+F004).
