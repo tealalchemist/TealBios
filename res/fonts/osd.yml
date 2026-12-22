@@ -12,14 +12,35 @@ format: indexed8
 glow_radius: 2
 glow_padding: 2
 sprite_glyphs:
-  "\uF000": controller/square.png
-  "\uF001": controller/circle.png
-  "\uF002": controller/cross.png
   "\uF003": controller/pad.png
   "\uF004": controller/card.png
-  "\uF005": controller/l1.png
-  "\uF006": controller/r1.png
-  "\uF007": controller/l2.png
-  "\uF008": controller/r2.png
-  "\uF009": controller/rstick.png
-  "\uF00A": controller/triangle.png
+icon_fonts:
+  playstation:
+    font: kenney-input-prompts/kenney_input_playstation_series.ttf
+    map: kenney-input-prompts/kenney_input_playstation_series_map.txt
+    size: 36
+  xbox:
+    font: kenney-input-prompts/kenney_input_xbox_series.ttf
+    map: kenney-input-prompts/kenney_input_xbox_series_map.txt
+    size: 36
+# PlayStation prompts at U+F0xx. OSDSYS swaps in the Xbox prompt at U+F1xx
+# for the same button position when the Xbox button style is chosen.
+icon_glyphs:
+  "\uF000": playstation/playstation_button_square_outline
+  "\uF001": playstation/playstation_button_circle_outline
+  "\uF002": playstation/playstation_button_cross_outline
+  "\uF005": playstation/playstation_trigger_l1_alternative_outline
+  "\uF006": playstation/playstation_trigger_r1_alternative_outline
+  "\uF007": playstation/playstation_trigger_l2_alternative_outline
+  "\uF008": playstation/playstation_trigger_r2_alternative_outline
+  "\uF009": playstation/playstation_stick_r
+  "\uF00A": playstation/playstation_button_triangle_outline
+  "\uF100": xbox/xbox_button_x_outline
+  "\uF101": xbox/xbox_button_b_outline
+  "\uF102": xbox/xbox_button_a_outline
+  "\uF105": xbox/xbox_lb_outline
+  "\uF106": xbox/xbox_rb_outline
+  "\uF107": xbox/xbox_lt_outline
+  "\uF108": xbox/xbox_rt_outline
+  "\uF109": xbox/xbox_stick_r
+  "\uF10A": xbox/xbox_button_y_outline

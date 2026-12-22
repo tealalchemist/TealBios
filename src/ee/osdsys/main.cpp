@@ -165,6 +165,8 @@ extern "C" void osdsys_main()
     u32 options = OSD_SETTING_DEFAULTS;
     cdvd.ReadSettings(sif_command_context, options);
     SetOsdAccent(osd_setting_get(options, OSD_SETTING_ACCENT_MASK, OSD_SETTING_ACCENT_SHIFT));
+    g_renderer->SetButtonStyle(
+        osd_setting_get(options, OSD_SETTING_BUTTONS_MASK, OSD_SETTING_BUTTONS_SHIFT));
     const bool play_intro = (options & OSD_SETTING_PLAY_INTRO) != 0;
     IntroAudio intro_audio;
     OsdUi ui{ *g_gamepad, cdvd, memory_cards, intro_audio, sif_command_context,

@@ -15,6 +15,8 @@ public:
     void LoadFont(const u8* asset);
     bool CacheFontGlyphs(StringView text);
     void ClearFontCache();
+    // OSD_BUTTONS_PLAYSTATION or OSD_BUTTONS_XBOX prompts in hint text.
+    void SetButtonStyle(u32 style);
     void Initialize();
     void BeginFrame();
     const gs_display_config& Display() const;

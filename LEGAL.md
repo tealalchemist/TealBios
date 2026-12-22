@@ -67,10 +67,10 @@ Third-party material remains under its own license:
   [license](res/audio/VSCO-2-CE-CC0.txt).
 - **Retractable Pen Click In Out** by dslrguide is licensed under CC0 1.0 and
   used for menu cues. See the [audio sources](res/audio/README.md).
-- **Kenney Input Prompts:** CC0 1.0. The Square, Circle, and Cross button
-  sprites in `res/fonts/controller/` come from
-  [Input Prompts](https://kenney.nl/assets/input-prompts) and are added to the
-  OSD font. See the [font notes](res/fonts/BUILDING.md).
+- **Kenney Input Prompts:** CC0 1.0. The PlayStation and Xbox button prompt
+  fonts in `res/fonts/kenney-input-prompts/` come from
+  [Input Prompts](https://kenney.nl/assets/input-prompts), and their glyphs
+  are rasterized into the OSD font. See the [font notes](res/fonts/BUILDING.md).
 
 ## Contributions
 

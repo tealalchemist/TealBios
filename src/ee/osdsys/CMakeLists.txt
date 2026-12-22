@@ -7,19 +7,15 @@ include("${TEALBIOS_SOURCE_ROOT}/cmake/FontAtlas.cmake")
 set(OSDSYS_FONT_CONFIG "${TEALBIOS_SOURCE_ROOT}/res/fonts/osd.yml")
 set(OSDSYS_FONT_FILE
     "${TEALBIOS_SOURCE_ROOT}/res/fonts/zen-maru-gothic/ZenMaruGothic-Regular.ttf")
+set(OSDSYS_PROMPTS "${TEALBIOS_SOURCE_ROOT}/res/fonts/kenney-input-prompts")
 tealbios_add_font_atlas(osd_font "${OSDSYS_FONT_CONFIG}" "${OSDSYS_FONT_FILE}"
-    EXTERNAL_PIXELS INCLUDE_PREFIX ee/osdsys SPRITES
-    "${TEALBIOS_SOURCE_ROOT}/res/fonts/controller/square.png"
-    "${TEALBIOS_SOURCE_ROOT}/res/fonts/controller/circle.png"
-    "${TEALBIOS_SOURCE_ROOT}/res/fonts/controller/cross.png"
+    EXTERNAL_PIXELS INCLUDE_PREFIX ee/osdsys ASSETS
     "${TEALBIOS_SOURCE_ROOT}/res/fonts/controller/pad.png"
     "${TEALBIOS_SOURCE_ROOT}/res/fonts/controller/card.png"
-    "${TEALBIOS_SOURCE_ROOT}/res/fonts/controller/l1.png"
-    "${TEALBIOS_SOURCE_ROOT}/res/fonts/controller/r1.png"
-    "${TEALBIOS_SOURCE_ROOT}/res/fonts/controller/l2.png"
-    "${TEALBIOS_SOURCE_ROOT}/res/fonts/controller/r2.png"
-    "${TEALBIOS_SOURCE_ROOT}/res/fonts/controller/rstick.png"
-    "${TEALBIOS_SOURCE_ROOT}/res/fonts/controller/triangle.png")
+    "${OSDSYS_PROMPTS}/kenney_input_playstation_series.ttf"
+    "${OSDSYS_PROMPTS}/kenney_input_playstation_series_map.txt"
+    "${OSDSYS_PROMPTS}/kenney_input_xbox_series.ttf"
+    "${OSDSYS_PROMPTS}/kenney_input_xbox_series_map.txt")
 
 # Both OSDSYS executables share the startup code, flags and linker script.
 function(tealbios_add_osdsys target output_name)

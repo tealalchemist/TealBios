@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT-0
 
 function(tealbios_add_font_atlas target config font_file)
-    cmake_parse_arguments(FONT "EXTERNAL_PIXELS" "INCLUDE_PREFIX" "SPRITES" ${ARGN})
+    cmake_parse_arguments(FONT "EXTERNAL_PIXELS" "INCLUDE_PREFIX" "ASSETS" ${ARGN})
     if(NOT FONT_INCLUDE_PREFIX)
         message(FATAL_ERROR "${target}: INCLUDE_PREFIX is required")
     endif()
@@ -27,7 +27,7 @@ function(tealbios_add_font_atlas target config font_file)
                 --symbol "${target}_pixels"
                 --include-name "${include_name}"
                 ${generator_options}
-        DEPENDS "${TEALBIOS_SOURCE_ROOT}/tools/font" "${config}" "${font_file}" ${FONT_SPRITES}
+        DEPENDS "${TEALBIOS_SOURCE_ROOT}/tools/font" "${config}" "${font_file}" ${FONT_ASSETS}
         COMMENT "Rasterizing ${target} font atlas"
         VERBATIM
     )

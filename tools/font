@@ -34,11 +34,61 @@ def parse_characters(value):
     return value
 
 
+# Icon glyphs sit on the text baseline, lowered by the same two pixels as the
+# sprite glyphs, and keep three pixels of space after them.
+ICON_DROP = 2
+ICON_SPACING = 3
+
+
+def load_glyph_map(path):
+    """Read a Kenney glyph map: one 'name: U+XXXX' line per glyph."""
+    glyphs = {}
+    for line in path.read_text().splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        name, separator, code = line.partition(':')
+        code = code.strip()
+        if not separator or not code.startswith('U+'):
+            raise ValueError(f'{path.name}: bad map line {line!r}')
+        glyphs[name.strip()] = chr(int(code[2:], 16))
+    return glyphs
+
+
+def load_icon_glyphs(config, path, characters):
+    """Resolve icon_glyphs entries ('font/glyph name') to fonts and glyphs."""
+    icon_fonts = config.get('icon_fonts', {})
+    icon_glyphs = config.get('icon_glyphs', {})
+    if not isinstance(icon_fonts, dict) or not isinstance(icon_glyphs, dict):
+        raise ValueError('icon_fonts and icon_glyphs must be mappings')
+    fonts = {}
+    for name, entry in icon_fonts.items():
+        if not isinstance(entry, dict) or set(entry) != {'font', 'map', 'size'}:
+            raise ValueError(f'icon font {name!r} needs font, map, and size')
+        if not isinstance(entry['size'], int) or entry['size'] <= 0:
+            raise ValueError(f'icon font {name!r} size must be a positive integer')
+        fonts[name] = (ImageFont.truetype(path.parent / entry['font'], entry['size']),
+                       load_glyph_map(path.parent / entry['map']))
+    resolved = {}
+    for character, reference in icon_glyphs.items():
+        if not isinstance(character, str) or len(character) != 1 or character in characters:
+            raise ValueError('icon_glyphs must map unused characters to font glyphs')
+        font_name, separator, glyph_name = str(reference).partition('/')
+        if not separator or font_name not in fonts:
+            raise ValueError(f'icon glyph {reference!r} must name an icon font')
+        font, glyphs = fonts[font_name]
+        if glyph_name not in glyphs:
+            raise ValueError(f'{font_name} has no glyph named {glyph_name!r}')
+        resolved[character] = (font, glyphs[glyph_name])
+    return resolved
+
+
 def load_config(path):
     config = yaml.safe_load(path.read_text())
     required = {'font', 'size', 'characters', 'atlas_width'}
     optional = {'antialias', 'format', 'glow_radius', 'glow_padding',
-                'extra_characters', 'shift_jis_titles', 'sprite_glyphs'}
+                'extra_characters', 'shift_jis_titles', 'sprite_glyphs',
+                'icon_fonts', 'icon_glyphs'}
     if not isinstance(config, dict) or set(config) - required - optional or not required <= set(config):
         raise ValueError(f'font config requires {sorted(required)} and optionally {sorted(optional)}')
     font_path = Path(config['font'])
@@ -73,9 +123,12 @@ def load_config(path):
     sprite_glyphs = {character: path.parent / image
                      for character, image in sprite_glyphs.items()}
     characters += ''.join(sprite_glyphs)
+    icon_glyphs = load_icon_glyphs(config, path, characters)
+    characters += ''.join(icon_glyphs)
     return (font_path, size, characters, width,
             config.get('antialias', True), pixel_format,
-            glow_radius, glow_padding, config.get('shift_jis_titles', False), sprite_glyphs)
+            glow_radius, glow_padding, config.get('shift_jis_titles', False), sprite_glyphs,
+            icon_glyphs)
 
 
 def align(value, alignment):
@@ -85,7 +138,8 @@ def align(value, alignment):
 def generate(config_path, output_bin, output_header, output_source=None,
              symbol='font_atlas_pixels', external_pixels=False, include_name=None):
     (font_path, size, characters, atlas_width, antialias, pixel_format,
-     glow_radius, glow_padding, shift_jis_titles, sprite_glyphs) = load_config(config_path)
+     glow_radius, glow_padding, shift_jis_titles, sprite_glyphs,
+     icon_glyphs) = load_config(config_path)
     font = ImageFont.truetype(font_path, size)
     ascent, descent = font.getmetrics()
     leads = (*range(0x81, 0xa0), *range(0xe0, 0xfd))
@@ -106,14 +160,28 @@ def generate(config_path, output_bin, output_header, output_source=None,
             if bytes(font.getmask(chr(code))) != missing
         ]
     slots = 256 if shift_jis_titles else 0
-    advances = [size + 3 if character in sprite_glyphs
-                else max(1, int(font.getlength(character) + 0.5))
-                for character in characters]
-    if any(advance > 255 for advance in advances):
+
+    def advance(character):
+        if character in sprite_glyphs:
+            return size + ICON_SPACING
+        if character in icon_glyphs:
+            icon_font, glyph = icon_glyphs[character]
+            return int(icon_font.getlength(glyph) + 0.5) + ICON_SPACING
+        return max(1, int(font.getlength(character) + 0.5))
+
+    def box(character):
+        if character in sprite_glyphs:
+            return (0, -size, size, 0)
+        if character in icon_glyphs:
+            icon_font, glyph = icon_glyphs[character]
+            left, top, right, bottom = icon_font.getbbox(glyph, anchor='ls')
+            return (left, top + ICON_DROP, right, bottom + ICON_DROP)
+        return font.getbbox(character, anchor='ls')
+
+    advances = [advance(character) for character in characters]
+    if any(value > 255 for value in advances):
         raise ValueError('glyph advance exceeds generated u8 metric range')
-    boxes = [(0, -size, size, 0) if character in sprite_glyphs
-             else font.getbbox(character, anchor='ls')
-             for character in characters + ''.join(supplemental)]
+    boxes = [box(character) for character in characters + ''.join(supplemental)]
     left = min(box[0] for box in boxes)
     right = max(box[2] for box in boxes)
     top = min(box[1] for box in boxes)
@@ -135,7 +203,10 @@ def generate(config_path, output_bin, output_header, output_source=None,
                 sprite = source.convert('RGBA').getchannel('A')
                 sprite = sprite.crop(sprite.getbbox())
                 sprite.thumbnail((size, size), Image.Resampling.LANCZOS)
-                mask.paste(sprite, (x, baseline - sprite.height + 2))
+                mask.paste(sprite, (x, baseline - sprite.height + ICON_DROP))
+        elif character in icon_glyphs:
+            icon_font, glyph = icon_glyphs[character]
+            draw.text((x, baseline + ICON_DROP), glyph, font=icon_font, fill=255, anchor='ls')
         else:
             draw.text((x, baseline), character, font=font, fill=255, anchor='ls',
                       stroke_width=0)
@@ -211,9 +282,7 @@ def generate(config_path, output_bin, output_header, output_source=None,
     output_bin.write_bytes(packed_atlas + bank)
     codepoints = [ord(character) for character in characters]
     supplemental_codes = [ord(character) for character in supplemental]
-    supplemental_advances = [size + 3 if character in sprite_glyphs
-                else max(1, int(font.getlength(character) + 0.5))
-                             for character in supplemental]
+    supplemental_advances = [advance(character) for character in supplemental]
     tables = ''
     for name, kind, values in (
         ('shift_jis', 'u16', mapping),

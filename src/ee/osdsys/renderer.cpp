@@ -13,8 +13,15 @@
 #include <ee/osdsys/panic.hpp>
 #include <ee/osdsys/texture.hpp>
 #include <ee/osdsys/strings.hpp>
+#include <ipc/osd_status.h>
 
 Renderer* g_renderer = nullptr;
+
+// The font holds the PlayStation button prompts at U+F000 to U+F0FF and the
+// Xbox prompt for the same button 0x100 higher.
+static constexpr u32 prompt_first = 0xf000;
+static constexpr u32 prompt_end = 0xf200;
+static constexpr u32 prompt_alternate = 0x100;
 
 static void LogVramAllocation([[maybe_unused]] const char *name,
                        [[maybe_unused]] const VramAllocation& allocation)
@@ -155,6 +162,39 @@ void Renderer::LoadFont(const u8* asset)
     }
 
     ClearFontCache();
+}
+
+static bool HasBaseGlyph(u32 codepoint)
+{
+    for (u32 glyph = 0; glyph < FONT_GLYPH_COUNT; ++glyph)
+    {
+        if (osd_font_pixels_codepoints[glyph] == codepoint)
+        {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+void Renderer::SetButtonStyle(u32 style)
+{
+    const bool xbox = style == OSD_BUTTONS_XBOX;
+
+    // Swap the labels of each prompt pair, so the hint text keeps naming
+    // U+F0xx and draws the chosen style. Glyphs without a pair stay put.
+    for (u32 glyph = 0; glyph < FONT_GLYPH_COUNT; ++glyph)
+    {
+        const u32 codepoint = osd_font_pixels_codepoints[glyph];
+        const u32 partner = codepoint ^ prompt_alternate;
+        const bool prompt = codepoint >= prompt_first && codepoint < prompt_end;
+        m_font_codepoints[glyph] = codepoint;
+
+        if (xbox && prompt && HasBaseGlyph(partner))
+        {
+            m_font_codepoints[glyph] = partner;
+        }
+    }
 }
 
 void Renderer::ClearFontCache()

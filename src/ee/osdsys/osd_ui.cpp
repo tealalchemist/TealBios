@@ -52,6 +52,7 @@ enum class SettingId : u8
     AmbientSound,
     MenuEffects,
     AccentColor,
+    ButtonPrompts,
     GameSettings,
     SystemInfo,
     Language,
@@ -69,6 +70,7 @@ static constexpr StringView setting_names[] =
     "Ambient Sound",
     "Menu Sound Effects",
     "Accent Color",
+    "Button Prompts",
     "Game Settings",
     "System Info",
     "Language",
@@ -89,6 +91,7 @@ static constexpr StringView setting_descriptions[][2] =
     { "Play the background ambience in the menus.", "" },
     { "Play sounds when moving and selecting in the menus.", "" },
     { "The color of the cube, its lights and the menu", "highlights." },
+    { "The controller buttons shown in the menu hints.", "" },
     { "Language, display and clock settings that games", "may read." },
     { "Version, build and licence details.", "" },
     { "Games that offer more than one language may use",
@@ -105,7 +108,8 @@ static_assert(ARRAY_SIZE(setting_descriptions) == ARRAY_SIZE(setting_names));
 static constexpr SettingId main_settings[] =
 {
     SettingId::AutoBoot, SettingId::PlayIntro, SettingId::AmbientSound, SettingId::MenuEffects,
-    SettingId::AccentColor, SettingId::GameSettings, SettingId::SystemInfo,
+    SettingId::AccentColor, SettingId::ButtonPrompts, SettingId::GameSettings,
+    SettingId::SystemInfo,
 };
 static constexpr SettingId game_settings[] =
 {
@@ -113,6 +117,8 @@ static constexpr SettingId game_settings[] =
     SettingId::TimeZone, SettingId::DaylightSaving,
 };
 static constexpr StringView aspect_names[] = { "Standard (4:3)", "Widescreen (16:9)" };
+static constexpr StringView button_prompt_names[] = { "PlayStation", "Xbox" };
+static_assert(ARRAY_SIZE(button_prompt_names) == OSD_BUTTONS_COUNT);
 
 static StringView SettingName(SettingId id)
 {
@@ -699,12 +705,18 @@ void OsdUi::UpdateSettings(bool navigate_up, bool navigate_down)
         m_move_sound = true;
     }
 
-    // The accent previews as you move through the colours.
+    // The accent and the button prompts preview as you move through them.
     const bool accent = ActiveSetting() == SettingId::AccentColor;
+    const bool prompts = ActiveSetting() == SettingId::ButtonPrompts;
 
     if (accent)
     {
         SetOsdAccent(m_choice);
+    }
+
+    if (prompts)
+    {
+        g_renderer->SetButtonStyle(m_choice);
     }
 
     if (m_gamepad.WasPressed(Button::Circle))
@@ -716,6 +728,12 @@ void OsdUi::UpdateSettings(bool navigate_up, bool navigate_down)
         {
             SetOsdAccent(osd_setting_get(m_options, OSD_SETTING_ACCENT_MASK,
                                          OSD_SETTING_ACCENT_SHIFT));
+        }
+
+        if (prompts)
+        {
+            g_renderer->SetButtonStyle(osd_setting_get(m_options, OSD_SETTING_BUTTONS_MASK,
+                                                       OSD_SETTING_BUTTONS_SHIFT));
         }
     }
     else if (m_gamepad.WasPressed(Button::Cross))
@@ -762,6 +780,8 @@ u32 OsdUi::CurrentChoice() const
         return TimeZoneIndex(game.m_time_zone);
     case SettingId::AccentColor:
         return osd_setting_get(m_options, OSD_SETTING_ACCENT_MASK, OSD_SETTING_ACCENT_SHIFT);
+    case SettingId::ButtonPrompts:
+        return osd_setting_get(m_options, OSD_SETTING_BUTTONS_MASK, OSD_SETTING_BUTTONS_SHIFT);
     default:
         return (m_options & SettingFlag(ActiveSetting())) != 0;
     }
@@ -788,6 +808,9 @@ u32 OsdUi::OptionsWithChoice() const
                                TimeZoneAt(m_choice));
     case SettingId::AccentColor:
         return osd_setting_set(m_options, OSD_SETTING_ACCENT_MASK, OSD_SETTING_ACCENT_SHIFT,
+                               m_choice);
+    case SettingId::ButtonPrompts:
+        return osd_setting_set(m_options, OSD_SETTING_BUTTONS_MASK, OSD_SETTING_BUTTONS_SHIFT,
                                m_choice);
     default:
     {
@@ -1436,6 +1459,8 @@ u32 OsdUi::ChoiceCount() const
         return TimeZoneCount();
     case SettingId::AccentColor:
         return OSD_ACCENT_COUNT;
+    case SettingId::ButtonPrompts:
+        return OSD_BUTTONS_COUNT;
     default:
         return 2;
     }
@@ -1455,6 +1480,8 @@ StringView OsdUi::ChoiceName(u32 index, char* buffer, usize capacity) const
         return TimeZoneName(TimeZoneAt(index), buffer, capacity);
     case SettingId::AccentColor:
         return OsdAccentName(index);
+    case SettingId::ButtonPrompts:
+        return button_prompt_names[index];
     case SettingId::Language:
         break;
     default:
