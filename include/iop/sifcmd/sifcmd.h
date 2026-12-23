@@ -44,6 +44,12 @@ u32 iop_sif_send_command_interrupt(int command, void *packet,
 
 typedef void *(*iop_sif_rpc_function)(int function, void *buffer, int size);
 
+// iop_sif_get_other_data result when its request can't be sent.
+enum
+{
+    IOP_SIF_OTHER_DATA_SEND_FAILED = -2,
+};
+
 struct iop_sif_rpc_server;
 struct iop_sif_rpc_client;
 struct iop_sif_rpc_queue;
@@ -121,6 +127,8 @@ struct iop_sif_rpc_server *iop_sif_get_next_request(
     struct iop_sif_rpc_queue *queue);
 void iop_sif_execute_request(struct iop_sif_rpc_server *server);
 void iop_sif_rpc_loop(struct iop_sif_rpc_queue *queue);
+// Returns -1 for bad arguments or a request already running, and
+// IOP_SIF_OTHER_DATA_SEND_FAILED when the request can't be sent.
 int iop_sif_get_other_data(void *receive, void *source, void *destination,
                            int size, int mode);
 struct iop_sif_rpc_server *iop_sif_remove_rpc(

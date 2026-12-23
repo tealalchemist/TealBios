@@ -759,7 +759,7 @@ int iop_sif_get_other_data(void *receive, void *source, void *destination,
     {
         client->packet_address = 0;
         data_request_active = 0;
-        return -2;
+        return IOP_SIF_OTHER_DATA_SEND_FAILED;
     }
 
     while (!data_request_complete)

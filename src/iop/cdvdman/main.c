@@ -17,8 +17,44 @@
 
 enum
 {
-    MAX_FILES = 8, ISO_DIRECTORY = 2, ISO_MULTI_EXTENT = 0x80
+    MAX_FILES = 8,
 };
+
+// ISO 9660 layout. The primary volume descriptor holds the root directory's
+// record; each directory record locates one file or directory.
+enum
+{
+    ISO_VOLUME_DESCRIPTOR_SECTOR = 16,
+    ISO_DESCRIPTOR_TYPE = 0,
+    ISO_DESCRIPTOR_IDENTIFIER = 1,
+    ISO_DESCRIPTOR_VERSION = 6,
+    ISO_DESCRIPTOR_ROOT_RECORD = 156,
+    ISO_DESCRIPTOR_PRIMARY = 1,
+    ISO_DESCRIPTOR_CURRENT_VERSION = 1,
+
+    ISO_RECORD_LENGTH = 0,
+    ISO_RECORD_EXTENDED_LENGTH = 1,
+    // Both-endian fields; TealBios reads the little-endian half.
+    ISO_RECORD_SECTOR = 2,
+    ISO_RECORD_SIZE = 10,
+    ISO_RECORD_YEAR = 18,
+    ISO_RECORD_MONTH = 19,
+    ISO_RECORD_DAY = 20,
+    ISO_RECORD_HOUR = 21,
+    ISO_RECORD_MINUTE = 22,
+    ISO_RECORD_SECOND = 23,
+    ISO_RECORD_FLAGS = 25,
+    ISO_RECORD_NAME_LENGTH = 32,
+    ISO_RECORD_NAME = 33,
+    // A record with a one-byte name.
+    ISO_RECORD_MINIMUM_LENGTH = 34,
+    ISO_YEAR_BASE = 1900,
+
+    ISO_DIRECTORY = 2,
+    ISO_MULTI_EXTENT = 0x80,
+};
+
+static const char iso_identifier[] = "CD001";
 
 struct iso_extent
 {
@@ -55,9 +91,9 @@ static struct iso_extent read_extent(const u8 *record)
 {
     return (struct iso_extent)
     {
-        .sector = read_le32(record + 2) + record[1],
-        .size = read_le32(record + 10),
-        .flags = record[25],
+        .sector = read_le32(record + ISO_RECORD_SECTOR) + record[ISO_RECORD_EXTENDED_LENGTH],
+        .size = read_le32(record + ISO_RECORD_SIZE),
+        .flags = record[ISO_RECORD_FLAGS],
     };
 }
 
@@ -110,7 +146,7 @@ static int find_child(struct iso_extent directory, const char *name,
     {
         if (!cdvd_read_sectors(directory.sector + offset / CDVD_SECTOR_SIZE, 1, sector_buffer))
         {
-            return -5;
+            return IOMAN_ERROR_IO;
         }
 
         u32 remaining = directory.size - offset;
@@ -128,25 +164,29 @@ static int find_child(struct iso_extent directory, const char *name,
         for (u32 cursor = 0; cursor < limit;)
         {
             const u8 *record = sector_buffer + cursor;
-            u32 size = record[0];
+            u32 size = record[ISO_RECORD_LENGTH];
 
             if (size == 0)
             {
                 break;
             }
 
-            if (size < 34 || size > limit - cursor || record[32] > size - 33)
+            const u32 name_size = record[ISO_RECORD_NAME_LENGTH];
+            const bool record_valid = size >= ISO_RECORD_MINIMUM_LENGTH && size <= limit - cursor
+                                      && name_size <= size - ISO_RECORD_NAME;
+
+            if (!record_valid)
             {
-                return -5;
+                return IOMAN_ERROR_IO;
             }
 
-            if (name_matches(record + 33, record[32], name, length))
+            if (name_matches(record + ISO_RECORD_NAME, name_size, name, length))
             {
                 *child = read_extent(record);
 
                 if (child->flags & ISO_MULTI_EXTENT)
                 {
-                    return -5;
+                    return IOMAN_ERROR_IO;
                 }
 
                 if (file != 0 && !(child->flags & ISO_DIRECTORY))
@@ -155,7 +195,7 @@ static int find_child(struct iso_extent directory, const char *name,
                     file->size = child->size;
 
                     // Copy the name, cut to fit with room for its terminator.
-                    u32 name_length = record[32];
+                    u32 name_length = name_size;
 
                     if (name_length > sizeof(file->name) - 1)
                     {
@@ -168,19 +208,19 @@ static int find_child(struct iso_extent directory, const char *name,
 
                         if (index < name_length)
                         {
-                            file->name[index] = (char)record[33 + index];
+                            file->name[index] = (char)record[ISO_RECORD_NAME + index];
                         }
                     }
 
                     // SCPH-39001's ordinal 10 returns a 32-byte record.
                     // Its date stores minute before second and a full LE year.
-                    u32 year = 1900u + record[18];
+                    u32 year = ISO_YEAR_BASE + record[ISO_RECORD_YEAR];
                     file->date[0] = 0;
-                    file->date[1] = record[22];
-                    file->date[2] = record[23];
-                    file->date[3] = record[21];
-                    file->date[4] = record[20];
-                    file->date[5] = record[19];
+                    file->date[1] = record[ISO_RECORD_MINUTE];
+                    file->date[2] = record[ISO_RECORD_SECOND];
+                    file->date[3] = record[ISO_RECORD_HOUR];
+                    file->date[4] = record[ISO_RECORD_DAY];
+                    file->date[5] = record[ISO_RECORD_MONTH];
                     file->date[6] = (u8)year;
                     file->date[7] = (u8)(year >> 8);
                 }
@@ -194,33 +234,35 @@ static int find_child(struct iso_extent directory, const char *name,
         offset += limit;
     }
 
-    return -2;
+    return IOMAN_ERROR_NO_ENTRY;
 }
 
 static int find_file(const char *path, struct iso_extent *extent,
                      struct iop_cdvd_file *file)
 {
-    if (!cdvd_read_sectors(16, 1, sector_buffer))
+    if (!cdvd_read_sectors(ISO_VOLUME_DESCRIPTOR_SECTOR, 1, sector_buffer))
     {
-        return -5;
+        return IOMAN_ERROR_IO;
     }
 
-    if (sector_buffer[0] != 1 || sector_buffer[1] != 'C' || sector_buffer[2] != 'D')
+    for (u32 index = 0; index < sizeof(iso_identifier) - 1; ++index)
     {
-        return -5;
+        if (sector_buffer[ISO_DESCRIPTOR_IDENTIFIER + index] != (u8)iso_identifier[index])
+        {
+            return IOMAN_ERROR_IO;
+        }
     }
 
-    if (sector_buffer[3] != '0' || sector_buffer[4] != '0' || sector_buffer[5] != '1')
+    const u8 *root = sector_buffer + ISO_DESCRIPTOR_ROOT_RECORD;
+    const bool primary = sector_buffer[ISO_DESCRIPTOR_TYPE] == ISO_DESCRIPTOR_PRIMARY
+                         && sector_buffer[ISO_DESCRIPTOR_VERSION] == ISO_DESCRIPTOR_CURRENT_VERSION;
+
+    if (!primary || root[ISO_RECORD_LENGTH] < ISO_RECORD_MINIMUM_LENGTH)
     {
-        return -5;
+        return IOMAN_ERROR_IO;
     }
 
-    if (sector_buffer[6] != 1 || sector_buffer[156] < 34)
-    {
-        return -5;
-    }
-
-    *extent = read_extent(sector_buffer + 156);
+    *extent = read_extent(root);
 
     while (separator(*path))
     {
@@ -238,7 +280,7 @@ static int find_file(const char *path, struct iso_extent *extent,
 
         if (!(extent->flags & ISO_DIRECTORY))
         {
-            return -2;
+            return IOMAN_ERROR_NO_ENTRY;
         }
 
         int result = find_child(*extent, start, (u32)(path - start), extent, file);
@@ -256,7 +298,7 @@ static int find_file(const char *path, struct iso_extent *extent,
 
     if ((extent->flags & ISO_DIRECTORY) || extent->size > 0x7fffffff)
     {
-        return -22;
+        return IOMAN_ERROR_INVALID;
     }
 
     return 0;
@@ -288,17 +330,17 @@ int iop_cdvd_search_file(struct iop_cdvd_file *file, const char *path)
 static int cdrom_open(struct iop_file *file, const char *name,
                       int flags, MAYBE_UNUSED int mode)
 {
-    if (file->unit != 0 || (flags & 3) != IOP_OPEN_READ_ONLY)
+    if (file->unit != 0 || (flags & IOP_OPEN_ACCESS_MASK) != IOP_OPEN_READ_ONLY)
     {
-        return -22;
+        return IOMAN_ERROR_INVALID;
     }
 
     if (iop_wait_semaphore(filesystem_lock) < 0)
     {
-        return -5;
+        return IOMAN_ERROR_IO;
     }
 
-    int result = -24;
+    int result = IOMAN_ERROR_TOO_MANY_FILES;
 
     for (u32 index = 0; index < MAX_FILES; ++index)
     {
@@ -331,7 +373,7 @@ static int cdrom_close(struct iop_file *file)
 
     if (iop_wait_semaphore(filesystem_lock) < 0)
     {
-        return -5;
+        return IOMAN_ERROR_IO;
     }
 
     handle->used = false;
@@ -347,12 +389,12 @@ static int cdrom_read(struct iop_file *file, void *buffer, int size)
 
     if (size < 0 || (size != 0 && !buffer))
     {
-        return -22;
+        return IOMAN_ERROR_INVALID;
     }
 
     if (iop_wait_semaphore(filesystem_lock) < 0)
     {
-        return -5;
+        return IOMAN_ERROR_IO;
     }
 
     u32 remaining;
@@ -391,7 +433,7 @@ static int cdrom_read(struct iop_file *file, void *buffer, int size)
             {
                 if (total == 0)
                 {
-                    total = -5;
+                    total = IOMAN_ERROR_IO;
                 }
 
                 break;
@@ -409,7 +451,7 @@ static int cdrom_read(struct iop_file *file, void *buffer, int size)
         {
             if (total == 0)
             {
-                total = -5;
+                total = IOMAN_ERROR_IO;
             }
 
             break;
@@ -443,7 +485,7 @@ static int cdrom_seek(struct iop_file *file, int offset, int origin)
 
     if (iop_wait_semaphore(filesystem_lock) < 0)
     {
-        return -5;
+        return IOMAN_ERROR_IO;
     }
 
     s64 position = offset;
@@ -463,7 +505,7 @@ static int cdrom_seek(struct iop_file *file, int offset, int origin)
         break;
     }
 
-    int result = -22;
+    int result = IOMAN_ERROR_INVALID;
 
     if (position >= 0 && position <= 0x7fffffff)
     {

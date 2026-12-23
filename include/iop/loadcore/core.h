@@ -12,6 +12,14 @@ enum
     LOADCORE_BOOT_MODE_WORDS = 32,
 };
 
+// loadcore_register_library results.
+enum
+{
+    LOADCORE_LIBRARY_INVALID = -1,
+    // A same-or-newer compatible version is already registered.
+    LOADCORE_LIBRARY_REGISTERED = -2,
+};
+
 struct loadcore_library_table
 {
     u32 link;

@@ -457,7 +457,7 @@ int iop_free_heap_memory(void *handle, void *memory)
 
     if (!valid_heap(heap))
     {
-        return -4;
+        return IOP_HEAP_ERROR_INVALID;
     }
 
     struct heap_arena *arena = &heap->arenas;
@@ -494,7 +494,7 @@ int iop_heap_total_free_size(void *handle)
 
     if (!valid_heap(heap))
     {
-        return -4;
+        return IOP_HEAP_ERROR_INVALID;
     }
 
     int total = 0;

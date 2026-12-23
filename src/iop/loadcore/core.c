@@ -145,7 +145,7 @@ int loadcore_register_library(struct loadcore_state *state,
 
     if (library == 0 || library->link != EXPORT_MAGIC)
     {
-        return -1;
+        return LOADCORE_LIBRARY_INVALID;
     }
 
     current = state->libraries;
@@ -156,7 +156,7 @@ int loadcore_register_library(struct loadcore_state *state,
         {
             if ((current->version >> 8) == (library->version >> 8) && current->version >= library->version)
             {
-                return -2;
+                return LOADCORE_LIBRARY_REGISTERED;
             }
         }
 

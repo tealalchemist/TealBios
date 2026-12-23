@@ -13,6 +13,7 @@
 #include <iop/intrman/interrupt_context.h>
 #include <iop/intrman/intrman.h>
 #include <iop/intrman/syscall.h>
+#include <iop/irx/errors.h>
 #include <iop/loadcore/loadcore.h>
 #include <iop/irx/module.h>
 #include <iop/hw/config.h>
@@ -158,7 +159,7 @@ int iop_catch_nested_interrupt()
 
     if (!iop_query_interrupt_context() || stack < (uptr)intrman_stack + 512)
     {
-        return -100;
+        return IOP_ERROR_ILLEGAL_CONTEXT;
     }
 
     u32 status = iop_cop0_read_status();

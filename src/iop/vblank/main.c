@@ -6,6 +6,7 @@
 
 #include <common/compiler.h>
 #include <iop/intrman/intrman.h>
+#include <iop/irx/errors.h>
 #include <iop/loadcore/loadcore.h>
 #include <iop/irx/module.h>
 #include <iop/threadman/thevent.h>
@@ -81,12 +82,12 @@ int vblank_register(int end, int priority, vblank_callback function,
 {
     if (iop_query_interrupt_context())
     {
-        return -100;
+        return IOP_ERROR_ILLEGAL_CONTEXT;
     }
 
     if (!function)
     {
-        return -104;
+        return IOP_ERROR_HANDLER_ALREADY_REGISTERED;
     }
 
     int interrupts;
@@ -102,7 +103,7 @@ int vblank_register(int end, int priority, vblank_callback function,
         head = &state.start;
     }
 
-    int result = -400;
+    int result = IOP_ERROR_NO_MEMORY;
 
     if (state.free.next != &state.free)
     {
@@ -115,7 +116,7 @@ int vblank_register(int end, int priority, vblank_callback function,
 
             if (entry->function == function)
             {
-                result = -104;
+                result = IOP_ERROR_HANDLER_ALREADY_REGISTERED;
                 break;
             }
 
@@ -145,7 +146,7 @@ int vblank_release(int end, vblank_callback function)
 {
     if (iop_query_interrupt_context())
     {
-        return -100;
+        return IOP_ERROR_ILLEGAL_CONTEXT;
     }
 
     int interrupts;
@@ -161,7 +162,7 @@ int vblank_release(int end, vblank_callback function)
         head = &state.start;
     }
 
-    int result = -105;
+    int result = IOP_ERROR_HANDLER_NOT_FOUND;
 
     for (struct list *node = head->next; node != head; node = node->next)
     {

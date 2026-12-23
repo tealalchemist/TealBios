@@ -6,7 +6,20 @@
 enum
 {
     IOP_OPEN_READ_ONLY = 1,
+    // The read/write bits of an open's flags.
+    IOP_OPEN_ACCESS_MASK = 3,
     IOP_DEVICE_FILESYSTEM = 0x10,
+};
+
+// Errors returned by IOMAN and its devices: negated errno values.
+enum
+{
+    IOMAN_ERROR_NO_ENTRY = -2,
+    IOMAN_ERROR_IO = -5,
+    IOMAN_ERROR_BAD_FILE = -9,
+    IOMAN_ERROR_NO_DEVICE = -19,
+    IOMAN_ERROR_INVALID = -22,
+    IOMAN_ERROR_TOO_MANY_FILES = -24,
 };
 
 enum iop_seek_origin

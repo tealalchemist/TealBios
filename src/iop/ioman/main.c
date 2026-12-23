@@ -18,10 +18,6 @@ enum
 {
     IOMAN_DEVICE_LIMIT = 16,
     IOMAN_FILE_LIMIT = 16,
-    IOMAN_ERROR_BAD_FILE = -9,
-    IOMAN_ERROR_NO_DEVICE = -19,
-    IOMAN_ERROR_INVALID = -22,
-    IOMAN_ERROR_TOO_MANY_FILES = -24,
 };
 
 // Device calls that take a path instead of an open file.
