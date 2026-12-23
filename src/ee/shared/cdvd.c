@@ -5,16 +5,6 @@
 #include <ee/shared/memory.h>
 #include <ee/hw/addresses.h>
 
-enum
-{
-    EE_CDVD_TYPE_NO_DISC = 0x00,
-    EE_CDVD_TYPE_DETECT = 0x01,
-    EE_CDVD_TYPE_DETECT_DUAL_LAYER_DVD = 0x04,
-    EE_CDVD_TYPE_PS2_CD = 0x12,
-    EE_CDVD_TYPE_PS2_CDDA = 0x13,
-    EE_CDVD_TYPE_PS2_DVD = 0x14,
-};
-
 bool ee_cdvd_bind(ee_sif_command_context *command,
                   ee_sif_rpc_client *client, u32 attempts)
 {

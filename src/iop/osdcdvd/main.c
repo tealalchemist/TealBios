@@ -25,7 +25,13 @@ enum { CDVD_MAN_READY = 2 };
 static bool sample_disc(u32 *first, u32 *second)
 {
     *first = iop_cdvd_get_disk_type();
-    *second = iop_cdvd_disk_ready(1) == CDVD_MAN_READY ? OSD_DISC_READY : 0;
+    *second = 0;
+
+    if (iop_cdvd_disk_ready(1) == CDVD_MAN_READY)
+    {
+        *second = OSD_DISC_READY;
+    }
+
     return true;
 }
 

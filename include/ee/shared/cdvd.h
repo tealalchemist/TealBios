@@ -11,6 +11,21 @@
 
 EXTERN_C_BEGIN
 
+// Disc types reported by the CDVD get-disk-type command.
+enum
+{
+    EE_CDVD_TYPE_NO_DISC = 0x00,
+    EE_CDVD_TYPE_DETECT = 0x01,
+    EE_CDVD_TYPE_DETECT_DUAL_LAYER_DVD = 0x04,
+    EE_CDVD_TYPE_PS1_CD = 0x10,
+    EE_CDVD_TYPE_PS1_CDDA = 0x11,
+    EE_CDVD_TYPE_PS2_CD = 0x12,
+    EE_CDVD_TYPE_PS2_CDDA = 0x13,
+    EE_CDVD_TYPE_PS2_DVD = 0x14,
+    EE_CDVD_TYPE_AUDIO_CD = 0xfd,
+    EE_CDVD_TYPE_VIDEO_DVD = 0xfe,
+};
+
 typedef enum ee_cdvd_media_state
 {
     EE_CDVD_MEDIA_ERROR,

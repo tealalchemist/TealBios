@@ -338,9 +338,11 @@ static void *handle_search_file(int function, void *buffer, int size)
     struct cdvd_search_file_request *request = buffer;
     search_file_result[0] = 0;
 
-    if (function != 0 || size < (int)sizeof(*request) ||
-        request->destination == 0 ||
-        !ee_ram_range(request->destination, sizeof(request->file)))
+    const bool request_valid = function == 0 && size >= (int)sizeof(*request);
+    const bool destination_valid = request_valid && request->destination != 0
+        && ee_ram_range(request->destination, sizeof(request->file));
+
+    if (!destination_valid)
     {
         return search_file_result;
     }

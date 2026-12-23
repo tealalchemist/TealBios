@@ -154,10 +154,22 @@ static int find_child(struct iso_extent directory, const char *name,
                     file->sector = child->sector;
                     file->size = child->size;
 
+                    // Copy the name, cut to fit with room for its terminator.
+                    u32 name_length = record[32];
+
+                    if (name_length > sizeof(file->name) - 1)
+                    {
+                        name_length = sizeof(file->name) - 1;
+                    }
+
                     for (u32 index = 0; index < sizeof(file->name); ++index)
                     {
-                        file->name[index] = index < record[32] && index < sizeof(file->name) - 1
-                                          ? (char)record[33 + index] : '\0';
+                        file->name[index] = '\0';
+
+                        if (index < name_length)
+                        {
+                            file->name[index] = (char)record[33 + index];
+                        }
                     }
 
                     // SCPH-39001's ordinal 10 returns a 32-byte record.
@@ -252,8 +264,9 @@ static int find_file(const char *path, struct iso_extent *extent,
 
 int iop_cdvd_search_file(struct iop_cdvd_file *file, const char *path)
 {
-    if (file == 0 || path == 0 || *path != '\\' ||
-        iop_wait_semaphore(filesystem_lock) < 0)
+    const bool valid_path = file != 0 && path != 0 && *path == '\\';
+
+    if (!valid_path || iop_wait_semaphore(filesystem_lock) < 0)
     {
         return 0;
     }
