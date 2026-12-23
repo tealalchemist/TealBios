@@ -2814,8 +2814,14 @@ int iop_create_fixed_pool(struct iop_fixed_pool_parameters *parameters)
         return IOP_ERROR_NO_MEMORY;
     }
 
-    pool->memory = iop_allocate_system_memory(
-        (parameters->attributes & IOP_POOL_MEMORY_HIGH) != 0 ? IOP_ALLOCATE_HIGH : IOP_ALLOCATE_LOW, size, 0);
+    int placement = IOP_ALLOCATE_LOW;
+
+    if ((parameters->attributes & IOP_POOL_MEMORY_HIGH) != 0)
+    {
+        placement = IOP_ALLOCATE_HIGH;
+    }
+
+    pool->memory = iop_allocate_system_memory(placement, size, 0);
 
     if (pool->memory == 0)
     {
