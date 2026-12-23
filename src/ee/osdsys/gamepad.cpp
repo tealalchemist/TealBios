@@ -105,11 +105,6 @@ bool Gamepad::WasPressed(Button button) const
     return IsDown(button) && (m_previous_buttons & ButtonMask(button)) == 0;
 }
 
-bool Gamepad::WasReleased(Button button) const
-{
-    return !IsDown(button) && (m_previous_buttons & ButtonMask(button)) != 0;
-}
-
 bool Gamepad::IsConnected(u32 port) const
 {
     if (port == 0)
@@ -118,14 +113,4 @@ bool Gamepad::IsConnected(u32 port) const
     }
 
     return port == 1 && m_port2_connected;
-}
-
-u8 Gamepad::GetPressure(Button button) const
-{
-    if (IsDown(button))
-    {
-        return 255;
-    }
-
-    return 0;
 }

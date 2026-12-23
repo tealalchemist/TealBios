@@ -52,7 +52,6 @@ void MemoryResource::Deallocate(void* memory, usize size, usize alignment)
 
 FreeListMemoryResource::FreeListMemoryResource(void* memory, usize size)
   : m_freeBlocks{nullptr}
-  , m_capacity{0}
   , m_available{0}
 {
     const usize begin = reinterpret_cast<usize>(memory);
@@ -74,13 +73,7 @@ FreeListMemoryResource::FreeListMemoryResource(void* memory, usize size)
     m_freeBlocks = reinterpret_cast<FreeBlock*>(alignedBegin);
     m_freeBlocks->size = alignedSize;
     m_freeBlocks->next = nullptr;
-    m_capacity = alignedSize;
     m_available = alignedSize;
-}
-
-usize FreeListMemoryResource::Capacity() const noexcept
-{
-    return m_capacity;
 }
 
 usize FreeListMemoryResource::Available() const noexcept

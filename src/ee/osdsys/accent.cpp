@@ -44,11 +44,6 @@ void SetOsdAccent(u32 index)
     }
 }
 
-u32 OsdAccentIndex()
-{
-    return g_accent;
-}
-
 StringView OsdAccentName(u32 index)
 {
     return accent_names[index];

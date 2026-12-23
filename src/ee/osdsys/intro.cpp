@@ -706,7 +706,7 @@ void IntroLighting::DrawLight(u32 texture, const IntroCamera& camera, const Intr
 
     u32 depth = 0;
 
-    // The depth buffer is 16-bit; scale like DrawSolidTriangles does for the
+    // The depth buffer is 16-bit; scale like DrawShadedTriangles does for the
     // columns, or every mote would pass the test as the nearest point.
     if (depth_tested)
     {

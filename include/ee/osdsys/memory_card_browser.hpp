@@ -111,15 +111,12 @@ public:
     void Close();
     // L1 (direction -1) shows slot 1 and R1 (+1) slot 2. False when already there.
     bool SwitchSlot(int direction);
-    // The slot on screen: 0 or 1.
-    u32 Slot() const;
     MemoryCardSlotState SlotState() const;
     int MoveSelection(int direction);
     void Update();
     void AdvanceAnimation();
     void UpdatePreview(float idle_yaw, float stick_x, float stick_y, int zoom_direction);
     bool HasSaves() const;
-    bool IsOpen() const;
     // Whether a PS2 memory card is in port 0 or 1, as OSDMC last reported.
     bool IsCardPresent(u32 port) const;
     void Draw(float yaw, float pitch, float pulse_phase) const;
@@ -128,13 +125,7 @@ public:
     // False when there is no save, or an action is already running.
     bool StartAction(SaveAction action);
     SaveActionState ActionState() const;
-    // Why a failed action failed: an OSD_CARD_ERROR value.
-    u32 ActionError() const;
     void ClearAction();
-    // Free space on a card in KB, once it has been counted since the card's
-    // last scan.
-    bool FreeSpaceKnown(u32 port) const;
-    u32 FreeKilobytes(u32 port) const;
     // view_selected is the highlighted choice of a confirmation: true for
     // the action, false for Cancel.
     void DrawDetails(float pulse_phase, float opacity, SaveDetailsView view,

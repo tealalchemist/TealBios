@@ -33,7 +33,6 @@ public:
     FreeListMemoryResource(const FreeListMemoryResource&) = delete;
     FreeListMemoryResource& operator=(const FreeListMemoryResource&) = delete;
 
-    [[nodiscard]] usize Capacity() const noexcept;
     [[nodiscard]] usize Available() const noexcept;
 
 private:
@@ -56,7 +55,6 @@ private:
     void InsertFreeBlock(FreeBlock* block);
 
     FreeBlock* m_freeBlocks;
-    usize m_capacity;
     usize m_available;
 };
 

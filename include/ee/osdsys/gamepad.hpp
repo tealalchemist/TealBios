@@ -31,8 +31,6 @@ public:
     f32 GetY(Stick stick) const;
     bool IsDown(Button button) const;
     bool WasPressed(Button button) const;
-    bool WasReleased(Button button) const;
-    u8 GetPressure(Button button) const;
     // Whether a controller is in port 0 or 1.
     bool IsConnected(u32 port) const;
 

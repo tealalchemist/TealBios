@@ -797,11 +797,6 @@ SaveActionState MemoryCardBrowser::ActionState() const
     return m_action_state;
 }
 
-u32 MemoryCardBrowser::ActionError() const
-{
-    return m_action_error;
-}
-
 void MemoryCardBrowser::ClearAction()
 {
     if (m_action_state == SaveActionState::Working)
@@ -816,16 +811,6 @@ void MemoryCardBrowser::ClearAction()
         m_rescan_on_clear = false;
         Rescan(m_port);
     }
-}
-
-bool MemoryCardBrowser::FreeSpaceKnown(u32 port) const
-{
-    return m_free_known[port];
-}
-
-u32 MemoryCardBrowser::FreeKilobytes(u32 port) const
-{
-    return m_free_kilobytes[port];
 }
 
 void MemoryCardBrowser::StartIconRead(MemoryCardSave& save)
@@ -1329,11 +1314,6 @@ const DynamicArray<MemoryCardSave>& MemoryCardBrowser::Saves() const
     return m_card_saves[m_port];
 }
 
-u32 MemoryCardBrowser::Slot() const
-{
-    return m_port;
-}
-
 MemoryCardSlotState MemoryCardBrowser::SlotState() const
 {
     if (!m_scanned[m_port])
@@ -1352,11 +1332,6 @@ MemoryCardSlotState MemoryCardBrowser::SlotState() const
     }
 
     return MemoryCardSlotState::Saves;
-}
-
-bool MemoryCardBrowser::IsOpen() const
-{
-    return m_open;
 }
 
 bool MemoryCardBrowser::IsCardPresent(u32 port) const

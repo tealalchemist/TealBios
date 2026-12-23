@@ -116,15 +116,6 @@ struct alignas(16) SolidVertex
     u32 m_z;
 };
 
-struct SolidTriangle
-{
-    SolidVertex m_vertices[3];
-    Color m_color;
-};
-
-void DrawSolidTriangles(const gs_display_config& display,
-                        const SolidTriangle* triangles, usize count, bool alpha_blend);
-
 // A triangle with a colour and a fog coefficient at each vertex, both
 // blended across it. Fog runs from 255, clear, to 0, all fog colour.
 struct ShadedTriangle

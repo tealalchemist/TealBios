@@ -354,56 +354,6 @@ void DrawGradientTriangle(const gs_display_config& display,
     gif_path3_submit(packet, GS_GRADIENT_TRIANGLE_PACKET_QWORDS);
 }
 
-void DrawSolidTriangles(const gs_display_config& display,
-                        const SolidTriangle* triangles, usize count, bool alpha_blend)
-{
-    constexpr usize batch_size = 64;
-    qword packet[2 + batch_size * 4] ALIGN(16);
-    gs_prim primitive{};
-    primitive.primitive = GS_PRIMITIVE_TRIANGLE;
-    primitive.alpha_blend = alpha_blend;
-    packet[1] = gif_ad(primitive.value, GS_REG_PRIM);
-
-    while (count != 0)
-    {
-        usize batch = batch_size;
-
-        if (count < batch_size)
-        {
-            batch = count;
-        }
-
-        packet[0] = gif_tag(1 + batch * 4, true, false, 0,
-                            GIF_FORMAT_PACKED, 1, GIF_REG_A_D);
-        usize next = 2;
-
-        for (usize index = 0; index < batch; ++index)
-        {
-            const SolidTriangle& triangle = triangles[index];
-            gs_rgbaq color{};
-            color.red = triangle.m_color.m_red;
-            color.green = triangle.m_color.m_green;
-            color.blue = triangle.m_color.m_blue;
-            color.alpha = triangle.m_color.m_alpha;
-            color.q = 0x3f800000;
-            packet[next++] = gif_ad(color.value, GS_REG_RGBAQ);
-
-            for (const SolidVertex& vertex : triangle.m_vertices)
-            {
-                gs_xyz position{};
-                position.x = static_cast<u16>(display.draw_x + vertex.m_x);
-                position.y = OsdDrawY(display, vertex.m_y);
-                position.z = vertex.m_z >> 16;
-                packet[next++] = gif_ad(position.value, GS_REG_XYZ2);
-            }
-        }
-
-        gif_path3_submit(packet, next);
-        triangles += batch;
-        count -= batch;
-    }
-}
-
 void SetFogColor(Color color)
 {
     qword packet[2] ALIGN(16);

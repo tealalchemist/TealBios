@@ -10,7 +10,6 @@
 // The menu accent colour: the cube, its lights, the startup animation's
 // lights, the selected-text glow and the connection indicator.
 void SetOsdAccent(u32 index);
-u32 OsdAccentIndex();
 StringView OsdAccentName(u32 index);
 // The accent at full intensity scaled by intensity (0-255), with this alpha.
 Color OsdAccent(u8 intensity, u8 alpha);

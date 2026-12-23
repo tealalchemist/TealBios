@@ -604,15 +604,6 @@ bool FontDrawText(const gs_display_config *display,
                      false, true, false, scale_percent);
 }
 
-bool FontDrawTextAdditive(const gs_display_config *display,
-                                const Font *font,
-                                const char *text, usize length,
-                                s16 x, u16 y, Color color)
-{
-    return DrawText(display, font, text, length, x, y, color,
-                     true, false, false);
-}
-
 bool FontDrawTextGlow(const gs_display_config *display,
                             const Font *font,
                             const char *text, usize length,
