@@ -257,6 +257,17 @@ static u32 block_start(const struct sysmem_allocator *allocator, u32 page)
     return page;
 }
 
+// IOP_SYSMEM_FREE_FLAG for a free block, which the query results carry.
+static u32 free_flag(const struct sysmem_allocator *allocator, u32 page)
+{
+    if (get_page(allocator, page) == PAGE_FREE)
+    {
+        return IOP_SYSMEM_FREE_FLAG;
+    }
+
+    return 0;
+}
+
 u32 sysmem_allocator_block_address(const struct sysmem_allocator *allocator, u32 address)
 {
     if (address >= allocator->memory_size)
@@ -265,7 +276,7 @@ u32 sysmem_allocator_block_address(const struct sysmem_allocator *allocator, u32
     }
 
     u32 page = block_start(allocator, address / 256);
-    return page * 256 | (get_page(allocator, page) == PAGE_FREE ? IOP_SYSMEM_FREE_FLAG : 0);
+    return page * 256 | free_flag(allocator, page);
 }
 
 u32 sysmem_allocator_block_size(const struct sysmem_allocator *allocator, u32 address)
@@ -277,5 +288,5 @@ u32 sysmem_allocator_block_size(const struct sysmem_allocator *allocator, u32 ad
 
     u32 page = block_start(allocator, address / 256);
     u32 size = (block_end(allocator, page) - page) * 256;
-    return size | (get_page(allocator, page) == PAGE_FREE ? IOP_SYSMEM_FREE_FLAG : 0);
+    return size | free_flag(allocator, page);
 }
