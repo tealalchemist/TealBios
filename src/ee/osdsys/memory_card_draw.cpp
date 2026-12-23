@@ -501,7 +501,19 @@ static void DrawSlotTitle(const gs_display_config& display, const Font& font, u3
 
     const StringView parts[] = { "Memory Card", "1", "/", "2" };
     constexpr u16 gap = 7;
-    const Color colors[] = { bright, port == 0 ? bright : dim, dim, port == 1 ? bright : dim };
+    // The number of the slot on screen is bright.
+    Color colors[] = { bright, dim, dim, dim };
+
+    if (port == 0)
+    {
+        colors[1] = bright;
+    }
+
+    if (port == 1)
+    {
+        colors[3] = bright;
+    }
+
     u16 x = osd_ring_left + shift;
 
     for (u32 index = 0; index < ARRAY_SIZE(parts); ++index)
@@ -546,7 +558,7 @@ void MemoryCardBrowser::DrawTitles(float pulse_phase, float opacity, u16 shift) 
     DrawSlotTitle(display, font, m_port, opacity, shift);
 
     // After a slot switch the list slides in from the side it came from.
-    const float slide = m_slot_slide < 0.0f ? -m_slot_slide : m_slot_slide;
+    const float slide = Absolute(m_slot_slide);
     const float list_opacity = opacity * (1.0f - slide);
     const s16 list_shift = static_cast<s16>(m_slot_slide * 48.0f + shift);
     const MemoryCardSlotState state = SlotState();

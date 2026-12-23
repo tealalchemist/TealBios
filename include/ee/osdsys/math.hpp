@@ -110,6 +110,44 @@ constexpr Vector3 Matrix4::TransformPoint(const Vector3& point) const noexcept
     };
 }
 
+template <typename T>
+constexpr T Absolute(T value) noexcept
+{
+    if (value < 0)
+    {
+        return -value;
+    }
+
+    return value;
+}
+
+template <typename T>
+constexpr T Minimum(T first, T second) noexcept
+{
+    if (second < first)
+    {
+        return second;
+    }
+
+    return first;
+}
+
+template <typename T>
+constexpr T Clamp(T value, T low, T high) noexcept
+{
+    if (value < low)
+    {
+        return low;
+    }
+
+    if (value > high)
+    {
+        return high;
+    }
+
+    return value;
+}
+
 inline float Sin(float angle) noexcept
 {
     constexpr float pi = 3.14159265358979323846f;

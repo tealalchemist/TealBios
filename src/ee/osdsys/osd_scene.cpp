@@ -79,7 +79,7 @@ static Color ShadeCubeFace(const Vector3& normal, const Vector3& center, u8 inte
     const auto channel = [white](u8 value)
     {
         const float lit_value = value + 255.0f * white;
-        return static_cast<u8>(lit_value > 255.0f ? 255.0f : lit_value);
+        return static_cast<u8>(Minimum(lit_value, 255.0f));
     };
 
     return Color
@@ -258,7 +258,7 @@ float OsdRingCutoff(float distance)
         return 0.0f;
     }
 
-    return fade > 1.0f ? 1.0f : fade;
+    return Minimum(fade, 1.0f);
 }
 
 // Rows sit on an arc: flat beside the selection, bending away further out,
@@ -593,12 +593,7 @@ void DrawScreenTitle(const gs_display_config& display, const Font& font, StringV
 
 static float Saturate(float value)
 {
-    if (value < 0.0f)
-    {
-        return 0.0f;
-    }
-
-    return value > 1.0f ? 1.0f : value;
+    return Clamp(value, 0.0f, 1.0f);
 }
 
 OsdSubmenuFade OsdSubmenuTransition(u32 frame)

@@ -481,10 +481,12 @@ void OsdUi::UpdateMemoryCards(bool navigate_up, bool navigate_down)
     const bool previous_slot = m_gamepad.WasPressed(Button::L1);
     const bool next_slot = m_gamepad.WasPressed(Button::R1);
 
-    if (previous_slot != next_slot && m_memory_cards.SwitchSlot(next_slot ? 1 : -1))
+    const int slot_direction = static_cast<int>(next_slot) - static_cast<int>(previous_slot);
+
+    if (slot_direction != 0 && m_memory_cards.SwitchSlot(slot_direction))
     {
         m_move_sound = true;
-        m_yaw_velocity += next_slot ? 0.10f : -0.10f;
+        m_yaw_velocity += slot_direction * 0.10f;
     }
 
     if (m_gamepad.WasPressed(Button::Circle))
@@ -650,11 +652,12 @@ void OsdUi::UpdateSettings(bool navigate_up, bool navigate_down)
 
     if (m_screen == OsdScreen::Settings)
     {
-        u32& selection = m_in_submenu ? m_submenu_setting : m_setting;
+        u32* selection = &m_setting;
         u32 count = ARRAY_SIZE(main_settings);
 
         if (m_in_submenu)
         {
+            selection = &m_submenu_setting;
             SubmenuSettings(m_submenu, count);
         }
 
@@ -674,16 +677,16 @@ void OsdUi::UpdateSettings(bool navigate_up, bool navigate_down)
             return;
         }
 
-        if (navigate_up && selection > 0)
+        if (navigate_up && *selection > 0)
         {
-            --selection;
+            --*selection;
             m_move_sound = true;
             m_yaw_velocity -= 0.10f;
         }
 
-        if (navigate_down && selection + 1 < count)
+        if (navigate_down && *selection + 1 < count)
         {
-            ++selection;
+            ++*selection;
             m_move_sound = true;
             m_yaw_velocity += 0.10f;
         }
@@ -830,7 +833,13 @@ u32 OsdUi::CurrentChoice() const
     {
         const u32 language = osd_setting_get(m_options, OSD_SETTING_LANGUAGE_MASK,
                                              OSD_SETTING_LANGUAGE_SHIFT);
-        return language < OSD_LANGUAGE_COUNT ? language + 1 : 0;
+        // Choice 0 is Auto.
+        if (language < OSD_LANGUAGE_COUNT)
+        {
+            return language + 1;
+        }
+
+        return 0;
     }
     case SettingId::Aspect:
         return game.m_aspect == OSD_ASPECT_WIDESCREEN;
@@ -854,11 +863,30 @@ u32 OsdUi::OptionsWithChoice() const
     switch (ActiveSetting())
     {
     case SettingId::Language:
+    {
+        // Choice 0 is Auto.
+        u32 language = OSD_LANGUAGE_AUTO;
+
+        if (m_choice != 0)
+        {
+            language = m_choice - 1;
+        }
+
         return osd_setting_set(m_options, OSD_SETTING_LANGUAGE_MASK, OSD_SETTING_LANGUAGE_SHIFT,
-                               m_choice == 0 ? OSD_LANGUAGE_AUTO : m_choice - 1);
+                               language);
+    }
     case SettingId::Aspect:
+    {
+        u32 aspect = OSD_ASPECT_STANDARD;
+
+        if (m_choice != 0)
+        {
+            aspect = OSD_ASPECT_WIDESCREEN;
+        }
+
         return osd_setting_set(m_options, OSD_SETTING_ASPECT_MASK, OSD_SETTING_ASPECT_SHIFT,
-                               m_choice == 0 ? OSD_ASPECT_STANDARD : OSD_ASPECT_WIDESCREEN);
+                               aspect);
+    }
     case SettingId::TimeFormat:
         return osd_setting_set(m_options, OSD_SETTING_TIME_FORMAT_MASK,
                                OSD_SETTING_TIME_FORMAT_SHIFT, m_choice);
@@ -877,7 +905,13 @@ u32 OsdUi::OptionsWithChoice() const
     default:
     {
         const u32 flag = SettingFlag(ActiveSetting());
-        return m_choice != 0 ? m_options | flag : m_options & ~flag;
+
+        if (m_choice != 0)
+        {
+            return m_options | flag;
+        }
+
+        return m_options & ~flag;
     }
     }
 }
@@ -1075,18 +1109,6 @@ static void DrawMenu(const gs_display_config& display, const Font& font,
             .m_alpha = static_cast<u8>(0x40 * visibility * opacity),
         };
 
-        const bool enabled = index != 0 || disc.m_enabled;
-        Color entry_color;
-
-        if (enabled)
-        {
-            entry_color = normal;
-        }
-        else
-        {
-            entry_color = disabled;
-        }
-
         // A disc that cannot boot can still be selected to read why.
         const Color unavailable =
         {
@@ -1096,9 +1118,20 @@ static void DrawMenu(const gs_display_config& display, const Font& font,
             .m_alpha = static_cast<u8>(0x70 * opacity),
         };
 
+        const bool enabled = index != 0 || disc.m_enabled;
+        Color entry_color = normal;
+        Color highlight = selected;
+        u8 glow_alpha = 0x80;
+
+        if (!enabled)
+        {
+            entry_color = disabled;
+            highlight = unavailable;
+            glow_alpha = 0x30;
+        }
+
         DrawRingEntry(display, font, entries[index], x, y, index == selection,
-                      enabled ? selected : unavailable, entry_color,
-                      enabled ? 0x80 : 0x30);
+                      highlight, entry_color, glow_alpha);
     }
 
     if (selection == 0 && !disc.m_detail.IsEmpty())
@@ -1334,7 +1367,7 @@ static void DrawSettingsRing(const gs_display_config& display, const Font& font,
     for (u32 index = 0; index < count; ++index)
     {
         const float offset = static_cast<float>(index) - position;
-        const float distance = offset < 0 ? -offset : offset;
+        const float distance = Absolute(offset);
         const float fade = OsdRingCutoff(distance);
 
         if (fade <= 0.0f)
@@ -1504,7 +1537,7 @@ void OsdUi::DrawSettings() const
     for (u32 index = 0; index < ChoiceCount(); ++index)
     {
         const float offset = static_cast<float>(index) - m_choice_position;
-        const float distance = offset < 0 ? -offset : offset;
+        const float distance = Absolute(offset);
         const float fade = OsdRingCutoff(distance);
 
         if (fade <= 0.0f)
@@ -1569,7 +1602,12 @@ StringView OsdUi::ChoiceName(u32 index, char* buffer, usize capacity) const
     case SettingId::Language:
         break;
     default:
-        return index == 0 ? StringView{"Off"} : StringView{"On"};
+        if (index == 0)
+        {
+            return StringView{"Off"};
+        }
+
+        return StringView{"On"};
     }
 
     if (index > 0)
@@ -1744,7 +1782,13 @@ void OsdUi::CheckDisc()
     }
 
     m_disc_check = DiscCheck::Bootable;
-    const char* type = m_cdvd.GetMediaType() == 0x14 ? "PS2 DVD" : "PS2 CD";
+    const char* type = "PS2 CD";
+
+    if (m_cdvd.GetMediaType() == EE_CDVD_TYPE_PS2_DVD)
+    {
+        type = "PS2 DVD";
+    }
+
     char id[11];
     const char* parts[4] = { type };
     u32 part_count = 1;
@@ -1800,14 +1844,14 @@ DiscEntry OsdUi::MenuDiscEntry() const
 
         switch (m_cdvd.GetMediaType())
         {
-        case 0x10:
-        case 0x11:
+        case EE_CDVD_TYPE_PS1_CD:
+        case EE_CDVD_TYPE_PS1_CDDA:
             reason = "PS1 discs are not supported.";
             break;
-        case 0xfd:
+        case EE_CDVD_TYPE_AUDIO_CD:
             reason = "Audio CDs are not supported.";
             break;
-        case 0xfe:
+        case EE_CDVD_TYPE_VIDEO_DVD:
             reason = "Video DVDs are not supported.";
             break;
         default:

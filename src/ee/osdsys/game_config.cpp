@@ -4,6 +4,7 @@
 #include <ee/osdsys/game_config.hpp>
 
 #include <common/log.h>
+#include <ee/osdsys/math.hpp>
 #include <ipc/osd_status.h>
 #include <ee/shared/kernel.h>
 
@@ -49,6 +50,14 @@ static constexpr s8 time_zones[] =
     -48, -44, -40, -38, -36, -32, -28, -24, -20, -16, -14, -12, -8, -4, 0, 4, 8, 12, 14,
     16, 18, 20, 22, 23, 24, 26, 28, 32, 35, 36, 38, 40, 42, 44, 48, 51, 52, 56,
 };
+
+// Auto values: the time and date formats and zone each region uses.
+static constexpr u8 time_format_24_hour = 0;
+static constexpr u8 time_format_12_hour = 1;
+static constexpr u8 date_format_year_first = 0;
+static constexpr u8 date_format_month_first = 1;
+static constexpr u8 date_format_day_first = 2;
+static constexpr s32 japan_quarter_hours = 36; // UTC+09:00
 
 static constexpr u8 ZoneValue(s32 quarter_hours)
 {
@@ -103,12 +112,19 @@ u32 TimeZoneIndex(u8 zone)
 StringView TimeZoneName(u8 zone, char* buffer, usize capacity)
 {
     const s32 quarter_hours = static_cast<s32>(zone) - OSD_TIME_ZONE_BIAS;
-    const u32 minutes = static_cast<u32>(quarter_hours < 0 ? -quarter_hours : quarter_hours) * 15;
+    const u32 minutes = static_cast<u32>(Absolute(quarter_hours)) * 15;
     const u32 hours = minutes / 60;
     const u32 rest = minutes % 60;
+    char sign = '+';
+
+    if (quarter_hours < 0)
+    {
+        sign = '-';
+    }
+
     const char text[] =
     {
-        'U', 'T', 'C', quarter_hours < 0 ? '-' : '+',
+        'U', 'T', 'C', sign,
         static_cast<char>('0' + hours / 10), static_cast<char>('0' + hours % 10), ':',
         static_cast<char>('0' + rest / 10), static_cast<char>('0' + rest % 10),
     };
@@ -127,19 +143,31 @@ StringView TimeZoneName(u8 zone, char* buffer, usize capacity)
 
 GameConfig ResolveGameConfig(u32 settings, char region_code)
 {
-    const bool japan = region_code == 'J';
-    const bool america = region_code == 'A';
-
     GameConfig config =
     {
-        .m_language = japan ? GameLanguage::Japanese : GameLanguage::English,
+        .m_language = GameLanguage::English,
         .m_aspect = static_cast<u8>(osd_setting_get(settings, OSD_SETTING_ASPECT_MASK,
                                                     OSD_SETTING_ASPECT_SHIFT)),
-        .m_time_format = static_cast<u8>(america ? 1 : 0),
-        .m_date_format = static_cast<u8>(japan ? 0 : america ? 1 : 2),
-        .m_time_zone = ZoneValue(japan ? 36 : 0),
+        .m_time_format = time_format_24_hour,
+        .m_date_format = date_format_day_first,
+        .m_time_zone = ZoneValue(0),
         .m_daylight_saving = (settings & OSD_SETTING_DAYLIGHT_SAVING) != 0,
     };
+
+    switch (region_code)
+    {
+    case 'J':
+        config.m_language = GameLanguage::Japanese;
+        config.m_date_format = date_format_year_first;
+        config.m_time_zone = ZoneValue(japan_quarter_hours);
+        break;
+    case 'A':
+        config.m_time_format = time_format_12_hour;
+        config.m_date_format = date_format_month_first;
+        break;
+    default:
+        break;
+    }
 
     const u32 language = osd_setting_get(settings, OSD_SETTING_LANGUAGE_MASK,
                                          OSD_SETTING_LANGUAGE_SHIFT);

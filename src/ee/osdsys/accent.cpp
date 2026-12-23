@@ -3,6 +3,7 @@
 
 #include <ee/osdsys/accent.hpp>
 
+#include <ee/osdsys/math.hpp>
 #include <ipc/osd_status.h>
 
 struct AccentColor
@@ -35,7 +36,12 @@ static u32 g_accent;
 
 void SetOsdAccent(u32 index)
 {
-    g_accent = index < OSD_ACCENT_COUNT ? index : 0;
+    g_accent = 0;
+
+    if (index < OSD_ACCENT_COUNT)
+    {
+        g_accent = index;
+    }
 }
 
 u32 OsdAccentIndex()
@@ -68,7 +74,7 @@ Color OsdAccentTint(Color teal)
 
     return Color
     {
-        .m_red = static_cast<u8>(red > 255 ? 255 : red),
+        .m_red = static_cast<u8>(Minimum(red, 255u)),
         .m_green = static_cast<u8>(accent.m_green * teal.m_green / 255),
         .m_blue = static_cast<u8>(accent.m_blue * teal.m_blue / 255),
         .m_alpha = teal.m_alpha,
