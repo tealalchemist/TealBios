@@ -12,8 +12,6 @@
 
 enum
 {
-    GS_FRAMEBUFFER_PAGE_BYTES = 8192,
-    GS_FRAMEBUFFER_WIDTH_PIXELS = 64,
     GS_CONTEXT_PACKET_QWORDS = 8,
 };
 
@@ -138,7 +136,7 @@ void gs_set_draw_context(const gs_display_config *config,
     gs_test test =
     {
         .zte = true,
-        .ztst = 1,
+        .ztst = GS_DEPTH_TEST_ALWAYS,
     };
 
     gs_zbuf zbuf =
@@ -181,98 +179,6 @@ void gs_set_scissor(u16 left, u16 top, u16 right, u16 bottom)
                         GIF_REG_A_D);
     packet[1] = gif_ad(scissor.value, GS_REG_SCISSOR_1);
     gif_path3_submit(packet, 2);
-}
-
-void gs_begin_depth_pass(const gs_display_config *config,
-                         u32 framebuffer_address,
-                         u32 depth_buffer_address)
-{
-    qword packet[11] ALIGN(16);
-
-    gs_frame masked_frame =
-    {
-        .fbp = framebuffer_address / GS_FRAMEBUFFER_PAGE_BYTES,
-        .fbw = config->width / GS_FRAMEBUFFER_WIDTH_PIXELS,
-        .psm = GS_PSMCT32,
-        .fbmsk = 0xffffffff,
-    };
-
-    gs_frame frame = masked_frame;
-    frame.fbmsk = 0;
-
-    gs_zbuf depth =
-    {
-        .zbp = depth_buffer_address / GS_FRAMEBUFFER_PAGE_BYTES,
-        .psm = config->depth_format & 0x0f,
-        .zmsk = false,
-    };
-
-    gs_test always =
-    {
-        .zte = true,
-        .ztst = 1,
-    };
-
-    gs_test greater_equal =
-    {
-        .zte = true,
-        .ztst = 2,
-    };
-
-    gs_prim primitive = {.primitive = GS_PRIMITIVE_SPRITE};
-    gs_rgbaq color = {.q = 0x3f800000};
-
-    gs_xyz first =
-    {
-        .x = config->draw_x,
-        .y = config->draw_y,
-        .z = 0,
-    };
-
-    gs_xyz second =
-    {
-        .x = config->draw_x + GS_FIXED(config->width),
-        .y = config->draw_y + GS_FIXED(config->height),
-        .z = 0,
-    };
-
-    packet[0] = gif_tag(10, true, false, 0, GIF_FORMAT_PACKED, 1,
-                        GIF_REG_A_D);
-    packet[1] = gif_ad(masked_frame.value, GS_REG_FRAME_1);
-    packet[2] = gif_ad(depth.value, GS_REG_ZBUF_1);
-    packet[3] = gif_ad(always.value, GS_REG_TEST_1);
-    packet[4] = gif_ad(primitive.value, GS_REG_PRIM);
-    packet[5] = gif_ad(color.value, GS_REG_RGBAQ);
-    packet[6] = gif_ad(first.value, GS_REG_XYZ2);
-    packet[7] = gif_ad(second.value, GS_REG_XYZ2);
-    packet[8] = gif_ad(frame.value, GS_REG_FRAME_1);
-    packet[9] = gif_ad(greater_equal.value, GS_REG_TEST_1);
-    packet[10] = gif_ad(depth.value, GS_REG_ZBUF_1);
-    gif_path3_submit(packet, 11);
-}
-
-void gs_end_depth_pass(const gs_display_config *config, u32 depth_buffer_address)
-{
-    qword packet[3] ALIGN(16);
-
-    gs_zbuf depth =
-    {
-        .zbp = depth_buffer_address / GS_FRAMEBUFFER_PAGE_BYTES,
-        .psm = config->depth_format & 0x0f,
-        .zmsk = true,
-    };
-
-    gs_test always =
-    {
-        .zte = true,
-        .ztst = 1,
-    };
-
-    packet[0] = gif_tag(2, true, false, 0, GIF_FORMAT_PACKED, 1,
-                        GIF_REG_A_D);
-    packet[1] = gif_ad(depth.value, GS_REG_ZBUF_1);
-    packet[2] = gif_ad(always.value, GS_REG_TEST_1);
-    gif_path3_submit(packet, 3);
 }
 
 void gs_wait_finish()

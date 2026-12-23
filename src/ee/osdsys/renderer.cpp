@@ -6,6 +6,8 @@
 #include <common/log.h>
 #include <ee/shared/memory.h>
 #include <ee/hw/addresses.h>
+#include <ee/hw/gif.h>
+#include <ee/hw/gs.h>
 #include <ee/shared/gif.h>
 
 #include <ee/osdsys/draw.hpp>
@@ -386,12 +388,81 @@ u32 Renderer::UploadTexture(u16 width, u16 height, gs_pixel_format format, const
 
 void Renderer::BeginDepthPass()
 {
-    gs_begin_depth_pass(&Display(), m_framebuffers[m_draw_index].m_address, m_depth_buffer.m_address);
+    const auto& display = Display();
+    qword packet[11] ALIGN(16);
+
+    // Clear the depth buffer by drawing a full-screen sprite at depth 0 with
+    // colour writes masked, then test greater-or-equal until EndDepthPass.
+    gs_frame masked_frame{};
+    masked_frame.fbp = m_framebuffers[m_draw_index].m_address / GS_FRAMEBUFFER_PAGE_BYTES;
+    masked_frame.fbw = display.width / GS_FRAMEBUFFER_WIDTH_PIXELS;
+    masked_frame.psm = GS_PSMCT32;
+    masked_frame.fbmsk = 0xffffffff;
+
+    gs_frame frame = masked_frame;
+    frame.fbmsk = 0;
+
+    gs_zbuf depth{};
+    depth.zbp = m_depth_buffer.m_address / GS_FRAMEBUFFER_PAGE_BYTES;
+    depth.psm = display.depth_format & 0x0f;
+    depth.zmsk = false;
+
+    gs_test always{};
+    always.zte = true;
+    always.ztst = GS_DEPTH_TEST_ALWAYS;
+
+    gs_test greater_equal{};
+    greater_equal.zte = true;
+    greater_equal.ztst = GS_DEPTH_TEST_GREATER_EQUAL;
+
+    gs_prim primitive{};
+    primitive.primitive = GS_PRIMITIVE_SPRITE;
+
+    gs_rgbaq color{};
+    color.q = 1.0f;
+
+    gs_xyz first{};
+    first.x = display.draw_x;
+    first.y = display.draw_y;
+
+    gs_xyz second{};
+    second.x = display.draw_x + GS_FIXED(display.width);
+    second.y = display.draw_y + GS_FIXED(display.height);
+
+    packet[0] = gif_tag(10, true, false, 0, GIF_FORMAT_PACKED, 1,
+                        GIF_REG_A_D);
+    packet[1] = gif_ad(masked_frame.value, GS_REG_FRAME_1);
+    packet[2] = gif_ad(depth.value, GS_REG_ZBUF_1);
+    packet[3] = gif_ad(always.value, GS_REG_TEST_1);
+    packet[4] = gif_ad(primitive.value, GS_REG_PRIM);
+    packet[5] = gif_ad(color.value, GS_REG_RGBAQ);
+    packet[6] = gif_ad(first.value, GS_REG_XYZ2);
+    packet[7] = gif_ad(second.value, GS_REG_XYZ2);
+    packet[8] = gif_ad(frame.value, GS_REG_FRAME_1);
+    packet[9] = gif_ad(greater_equal.value, GS_REG_TEST_1);
+    packet[10] = gif_ad(depth.value, GS_REG_ZBUF_1);
+    gif_path3_submit(packet, 11);
 }
 
 void Renderer::EndDepthPass()
 {
-    gs_end_depth_pass(&Display(), m_depth_buffer.m_address);
+    qword packet[3] ALIGN(16);
+
+    // Mask depth writes and pass every pixel again, as the draw context set them.
+    gs_zbuf depth{};
+    depth.zbp = m_depth_buffer.m_address / GS_FRAMEBUFFER_PAGE_BYTES;
+    depth.psm = Display().depth_format & 0x0f;
+    depth.zmsk = true;
+
+    gs_test always{};
+    always.zte = true;
+    always.ztst = GS_DEPTH_TEST_ALWAYS;
+
+    packet[0] = gif_tag(2, true, false, 0, GIF_FORMAT_PACKED, 1,
+                        GIF_REG_A_D);
+    packet[1] = gif_ad(depth.value, GS_REG_ZBUF_1);
+    packet[2] = gif_ad(always.value, GS_REG_TEST_1);
+    gif_path3_submit(packet, 3);
     gs_wait_finish();
 }
 

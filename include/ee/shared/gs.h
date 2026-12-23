@@ -38,10 +38,6 @@ void gs_set_draw_context(const gs_display_config *config,
                          u32 framebuffer_address,
                          enum gs_pixel_format format);
 void gs_set_scissor(u16 left, u16 top, u16 right, u16 bottom);
-void gs_begin_depth_pass(const gs_display_config *config,
-                         u32 framebuffer_address,
-                         u32 depth_buffer_address);
-void gs_end_depth_pass(const gs_display_config *config, u32 depth_buffer_address);
 void gs_wait_finish();
 void gs_wait_vsync();
 

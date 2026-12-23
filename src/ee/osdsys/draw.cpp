@@ -17,7 +17,7 @@ void SpritePacket(qword *packet,
     rgbaq.green = color.m_green;
     rgbaq.blue = color.m_blue;
     rgbaq.alpha = color.m_alpha;
-    rgbaq.q = 0x3f800000;
+    rgbaq.q = 1.0f;
     gs_xyz top_left{};
     top_left.x = x0;
     top_left.y = y0;
@@ -46,7 +46,7 @@ void TrianglePacket(qword *packet,
     rgbaq.green = color.m_green;
     rgbaq.blue = color.m_blue;
     rgbaq.alpha = color.m_alpha;
-    rgbaq.q = 0x3f800000;
+    rgbaq.q = 1.0f;
     gs_xyz first{};
     first.x = x0;
     first.y = y0;
@@ -84,15 +84,15 @@ void GradientTrianglePacket(qword *packet,
     {
         {
             .red = color0.m_red, .green = color0.m_green, .blue = color0.m_blue,
-            .alpha = color0.m_alpha, .q = 0x3f800000
+            .alpha = color0.m_alpha, .q = 1.0f
         },
         {
             .red = color1.m_red, .green = color1.m_green, .blue = color1.m_blue,
-            .alpha = color1.m_alpha, .q = 0x3f800000
+            .alpha = color1.m_alpha, .q = 1.0f
         },
         {
             .red = color2.m_red, .green = color2.m_green, .blue = color2.m_blue,
-            .alpha = color2.m_alpha, .q = 0x3f800000
+            .alpha = color2.m_alpha, .q = 1.0f
         },
     };
 
@@ -159,7 +159,7 @@ void TexturedTrianglePacket(qword *packet,
         color.green = vertex->m_color.m_green;
         color.blue = vertex->m_color.m_blue;
         color.alpha = vertex->m_color.m_alpha;
-        color.q = 0x3f800000;
+        color.q = 1.0f;
         gs_uv uv{};
         uv.u = vertex->m_u;
         uv.v = vertex->m_v;
@@ -260,7 +260,7 @@ void BlitTextureRegion(const gs_display_config *display,
     rgbaq.green = color.m_green;
     rgbaq.blue = color.m_blue;
     rgbaq.alpha = color.m_alpha;
-    rgbaq.q = 0x3f800000;
+    rgbaq.q = 1.0f;
     gs_tex0 texture{};
     texture.tbp0 = texture_address / GS_TEXTURE_BLOCK_BYTES;
     texture.tbw = texture_width / GS_TEXTURE_BUFFER_WIDTH_PIXELS;
@@ -406,7 +406,7 @@ void DrawShadedTriangles(const gs_display_config& display,
                 color.green = vertex_color.m_green;
                 color.blue = vertex_color.m_blue;
                 color.alpha = vertex_color.m_alpha;
-                color.q = 0x3f800000;
+                color.q = 1.0f;
                 packet[next++] = gif_ad(color.value, GS_REG_RGBAQ);
                 gs_xyzf position{};
                 position.x = static_cast<u16>(display.draw_x + vertex.m_x);

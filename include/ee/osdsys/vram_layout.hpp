@@ -22,7 +22,7 @@ class VramLayout
 public:
     static constexpr u32 Capacity = 4 * 1024 * 1024;
     static constexpr u32 BlockAlignment = 256;
-    static constexpr u32 PageAlignment = 8192;
+    static constexpr u32 PageAlignment = GS_FRAMEBUFFER_PAGE_BYTES;
 
     constexpr VramLayout() noexcept = default;
 

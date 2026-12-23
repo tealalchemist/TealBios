@@ -125,6 +125,11 @@ enum
     GS_CSR_REVISION_MASK = 0xff
 };
 
+// FRAME and ZBUF give a buffer's base in 8 KB pages and FRAME its width in
+// units of 64 pixels.
+#define GS_FRAMEBUFFER_PAGE_BYTES 8192
+#define GS_FRAMEBUFFER_WIDTH_PIXELS 64
+
 // Primitive coordinates and fixed UVs are 12.4 fixed point.
 #define GS_FIXED_SHIFT 4
 #define GS_FIXED_ONE (1 << GS_FIXED_SHIFT)
@@ -240,7 +245,8 @@ typedef union gs_rgbaq
     u64 value;
     struct
     {
-        u64 red : 8, green : 8, blue : 8, alpha : 8, q : 32;
+        u32 red : 8, green : 8, blue : 8, alpha : 8;
+        float q;
     };
 } gs_rgbaq;
 
@@ -319,6 +325,15 @@ typedef union gs_zbuf
         u64 zmsk : 1, reserved2 : 31;
     };
 } gs_zbuf;
+
+// gs_test.ztst: which pixels pass the depth test.
+enum gs_depth_test
+{
+    GS_DEPTH_TEST_NEVER = 0,
+    GS_DEPTH_TEST_ALWAYS = 1,
+    GS_DEPTH_TEST_GREATER_EQUAL = 2,
+    GS_DEPTH_TEST_GREATER = 3,
+};
 
 typedef union gs_test
 {

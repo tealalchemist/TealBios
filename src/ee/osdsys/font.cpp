@@ -77,7 +77,7 @@ static void SubmitFontContext(const Font *font, u8 width_exponent,
 
     gs_test test{};
     test.zte = true;
-    test.ztst = 1;
+    test.ztst = GS_DEPTH_TEST_ALWAYS;
 
     packet[0] = gif_tag(5, true, false, 0, GIF_FORMAT_PACKED, 1,
                         GIF_REG_A_D);
@@ -146,7 +146,7 @@ static void SubmitGlyph(const gs_display_config *display,
     rgbaq.green = color.m_green;
     rgbaq.blue = color.m_blue;
     rgbaq.alpha = color.m_alpha;
-    rgbaq.q = 0x3f800000;
+    rgbaq.q = 1.0f;
     gs_uv top_left_uv{};
     top_left_uv.u = GS_FIXED(source_x) + GS_TEXEL_CENTER;
     top_left_uv.v = GS_FIXED(source_y) + GS_TEXEL_CENTER;
@@ -266,11 +266,11 @@ static void SubmitFadedGlyph(const gs_display_config *display,
     {
         {
             .red = color.m_red, .green = color.m_green, .blue = color.m_blue,
-            .alpha = left_alpha, .q = 0x3f800000
+            .alpha = left_alpha, .q = 1.0f
         },
         {
             .red = color.m_red, .green = color.m_green, .blue = color.m_blue,
-            .alpha = right_alpha, .q = 0x3f800000
+            .alpha = right_alpha, .q = 1.0f
         },
     };
 
