@@ -7,11 +7,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>$title</title>
 <meta name="description" content="$description">
-<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="icon" href="$asset_favicon_svg" type="image/svg+xml">
 $head_tags
-<link rel="stylesheet" href="style.css">
-<script type="module" src="cube.js"></script>
-<script type="module" src="compat.js"></script>
+<link rel="stylesheet" href="$asset_style_css">
+<script type="module" src="$asset_cube_js"></script>
+<script type="module" src="$asset_compat_js"></script>
 </head>
 <body>
 <header class="bar">
@@ -96,14 +96,16 @@ $head_tags
     <div class="table-wrap">
       <table>
         <thead>
-          <tr><th scope="col">Game</th><th scope="col">Region</th><th scope="col">Status</th>
-            <th scope="col">Tested on</th><th scope="col">Notes</th></tr>
+          <tr><th scope="col">Game</th><th scope="col">Serial</th><th scope="col">Region</th>
+            <th scope="col">Status</th><th scope="col">Tested on</th><th scope="col">Notes</th></tr>
         </thead>
         <tbody id="compat-rows">
 $compat_rows
         </tbody>
       </table>
     </div>
+    <p class="source">Serials, titles and game pages from
+      <a href="https://psxdatacenter.com/psx2/">PlayStation 2 DataCenter</a>.</p>
   </section>
   <section id="faq" class="faq">
     <h2>Questions</h2>

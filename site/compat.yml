@@ -5,6 +5,10 @@
 # for testing. Each game needs a title, region (US, JP, TW or PAL), status and the
 # TealBios version tested (xx.xx); notes are optional.
 #
+# serial is the tested disc's serial (SLUS-21111), left out when the release
+# tested isn't known. link is the game's page on PlayStation 2 DataCenter
+# (psxdatacenter.com) when it has one. Titles follow that site's official title.
+#
 # No Boot:  fails before the first graphics output (a screen clear doesn't count).
 # Boot:     boots but doesn't reach the title screen or gameplay.
 # Title:    reaches the title screen; gameplay not tested.
@@ -14,845 +18,1098 @@
 emulator: PCSX2 d75a0ad
 
 games:
-  - game: "007: Agent Under Fire"
+  - game: "007 - Agent Under Fire"
     region: US
     status: In-Game
     version: "00.37"
+    serial: SLUS-20265
+    link: "https://psxdatacenter.com/psx2/games2/SLUS-20265.html"
 
-  - game: "Ace Combat 4"
+  - game: "Ace Combat - Shattered Skies"
     region: US
     status: In-Game
     version: "00.29"
+    serial: SLUS-20152
+    link: "https://psxdatacenter.com/psx2/games2/SLUS-20152.html"
 
   - game: "American Chopper 2"
     region: US
     status: In-Game
     version: "00.29"
+    serial: SLUS-21288
 
   - game: "American Chopper"
     region: US
     status: In-Game
     version: "00.29"
+    serial: SLUS-21069
 
-  - game: "Ar Tonelico II"
+  - game: "Ar Tonelico 2 - Melody of Metafalica"
     region: US
     status: In-Game
     version: "00.29"
+    serial: SLUS-21788
 
   - game: "Armored Core 3"
     region: US
     status: In-Game
     version: "00.29"
+    serial: SLUS-20435
 
-  - game: "Armored Core Last Raven"
+  - game: "Armored Core - Last Raven"
     region: US
     status: In-Game
     version: "00.29"
+    serial: SLUS-21338
 
-  - game: "Atelier Iris 3"
+  - game: "Atelier Iris 3 - Grand Phantasm"
     region: US
     status: In-Game
     version: "00.29"
+    serial: SLUS-21564
 
-  - game: "ATV Offroad Fury"
+  - game: "ATV Off-Road Fury"
     region: US
     status: In-Game
     version: "00.29"
+    serial: SCUS-97104
 
-  - game: "Baldur's Gate Dark Alliance"
+  - game: "Baldur's Gate - Dark Alliance"
     region: US
     status: In-Game
     version: "00.37"
+    serial: SLUS-20035
 
-  - game: "Berserk Millennium Falcon"
+  - game: "Berserk - Millennium Falcon Hen Seima Senki no Shou"
     region: JP
     status: In-Game
     version: "00.37"
+    serial: SLPM-65688
+    link: "https://psxdatacenter.com/psx2/games2/SLPM-65688.html"
 
-  - game: "Beyond Good & Evil"
+  - game: "Beyond Good and Evil"
     region: US
     status: In-Game
     version: "00.29"
+    serial: SLUS-20763
 
   - game: "Bionicle"
     region: US
     status: In-Game
     version: "00.29"
+    serial: SLUS-20818
 
   - game: "Black"
     region: US
     status: In-Game
     version: "00.29"
+    serial: SLUS-21376
+    link: "https://psxdatacenter.com/psx2/games2/SLUS-21376.html"
 
   - game: "Bouken Jidai Katsugeki Goemon"
     region: JP
     status: Title
     version: "00.39"
+    serial: SLPM-65014
+    link: "https://psxdatacenter.com/psx2/games2/SLPM-65014.html"
 
-  - game: "Breath of Fire Dragon Quarter"
+  - game: "Breath of Fire - Dragon Quarter"
     region: US
     status: In-Game
     version: "00.37"
+    serial: SLUS-20499
+    link: "https://psxdatacenter.com/psx2/games2/SLUS-20499.html"
     notes: "Possible graphical issues."
 
-  - game: "Burnout 2"
+  - game: "Burnout 2 - Point of Impact"
     region: US
     status: In-Game
     version: "00.17"
+    serial: SLUS-20497
     notes: "Graphical issues."
 
-  - game: "Burnout 3 Takedown"
+  - game: "Burnout 3 - Takedown"
     region: JP
     status: In-Game
     version: "00.29"
+    serial: SLPM-65719
 
   - game: "Burnout Revenge"
     region: JP
     status: In-Game
     version: "00.30"
+    serial: SLPM-66108
 
   - game: "Call of Duty 3"
     region: US
     status: In-Game
     version: "00.29"
+    serial: SLUS-21426
+    link: "https://psxdatacenter.com/psx2/games2/SLUS-21426.html"
 
-  - game: "The Chronicles of Narnia: Prince Caspian"
+  - game: "The Chronicles of Narnia - Prince Caspian"
     region: US
     status: Title
     version: "00.17"
+    serial: SLUS-21756
 
   - game: "Coraline"
     region: US
     status: In-Game
     version: "00.29"
+    serial: SLUS-21854
 
   - game: "Crash Nitro Kart"
     region: US
     status: Title
     version: "00.17"
+    serial: SLUS-20649
+    link: "https://psxdatacenter.com/psx2/games2/SLUS-20649.html"
 
   - game: "Crash Twinsanity"
     region: US
     status: In-Game
     version: "00.32"
+    serial: SLUS-20909
+    link: "https://psxdatacenter.com/psx2/games2/SLUS-20909.html"
 
   - game: "Crimson Tears"
     region: US
     status: In-Game
     version: "00.37"
+    serial: SLUS-20948
 
   - game: "Dead or Alive 2"
+    region: JP
+    status: In-Game
+    version: "00.37"
+    serial: SLPS-25002
+    link: "https://psxdatacenter.com/psx2/games2/SLPS-25002.html"
+
+  - game: "Tekken's Nina Williams in - Death by Degrees"
     region: US
     status: In-Game
     version: "00.37"
+    serial: SLUS-20934
+    link: "https://psxdatacenter.com/psx2/games2/SLUS-20934.html"
 
-  - game: "Death by Degrees"
-    region: US
-    status: In-Game
-    version: "00.37"
-
-  - game: "Def Jam Fight for NY"
+  - game: "Def Jam - Fight for NY"
     region: US
     status: In-Game
     version: "00.32"
+    serial: SLUS-21004
+    link: "https://psxdatacenter.com/psx2/games2/SLUS-21004.html"
 
-  - game: "Despicable Me"
+  - game: "Despicable Me - The Game"
     region: US
     status: In-Game
     version: "00.37"
+    serial: SLUS-21933
+    link: "https://psxdatacenter.com/psx2/games2/SLUS-21933.html"
 
-  - game: "Destroy All Humans"
+  - game: "Destroy All Humans!"
     region: US
     status: In-Game
     version: "00.29"
+    serial: SLUS-20945
+    link: "https://psxdatacenter.com/psx2/games2/SLUS-20945.html"
 
   - game: "Devil May Cry"
     region: US
     status: In-Game
     version: "00.29"
+    serial: SLUS-20216
+    link: "https://psxdatacenter.com/psx2/games2/SLUS-20216.html"
 
-  - game: "Devil May Cry 3"
+  - game: "Devil May Cry 3 (Special Edition)"
     region: JP
     status: In-Game
     version: "00.29"
+    serial: SLPM-66160
 
-  - game: "Dirge of Cerberus"
+  - game: "Final Fantasy VII - Dirge of Cerberus"
     region: JP
     status: In-Game
     version: "00.29"
+    serial: SCAJ-20169
+    link: "https://psxdatacenter.com/psx2/games2/SCAJ-20169.html"
 
   - game: "Dog's Life"
     region: US
     status: In-Game
     version: "00.29"
+    serial: SLUS-21018
 
-  - game: "Dr Muto"
+  - game: "Dr. Muto"
     region: US
     status: In-Game
     version: "00.17"
+    serial: SLUS-20458
+    link: "https://psxdatacenter.com/psx2/games2/SLUS-20458.html"
 
-  - game: "Dragon Quest VIII"
+  - game: "Dragon Quest VIII - Journey of the Cursed King"
     region: US
     status: Title
     version: "00.14"
+    serial: SLUS-21207
+    link: "https://psxdatacenter.com/psx2/games2/SLUS-21207.html"
 
-  - game: "Driving Emotion Type-S"
+  - game: "Driving Emotion Type S"
     region: US
     status: In-Game
     version: "00.29"
+    serial: SLUS-20113
+    link: "https://psxdatacenter.com/psx2/games2/SLUS-20113.html"
 
-  - game: "Dropship"
+  - game: "Dropship - United Peace Force"
     region: US
     status: In-Game
     version: "00.37"
+    serial: SLUS-20463
 
   - game: "Dynasty Warriors 3"
     region: US
     status: Title
     version: "00.10"
+    serial: SLUS-20277
+    link: "https://psxdatacenter.com/psx2/games2/SLUS-20277.html"
 
-  - game: "Elemental Gelade"
+  - game: "Erementar Gerad - Matoe Suifu no Ken"
     region: JP
     status: In-Game
     version: "00.29"
+    serial: SLPM-62623
+    link: "https://psxdatacenter.com/psx2/games2/SLPM-62623.html"
 
-  - game: "Evangelion Jo"
+  - game: "Evangelion - Jo"
     region: JP
     status: Title
     version: "00.17"
+    serial: SLPS-25932
 
-  - game: "Evil Dead"
+  - game: "Evil Dead - A Fistful of Boomstick"
     region: US
     status: In-Game
     version: "00.29"
+    serial: SLUS-20403
+    link: "https://psxdatacenter.com/psx2/games2/SLUS-20403.html"
 
   - game: "Extermination"
     region: US
     status: In-Game
     version: "00.37"
+    serial: SCUS-97112
 
-  - game: "FFX"
+  - game: "Final Fantasy X"
     region: JP
     status: In-Game
     version: "00.29"
+    serial: SLPS-25050
+    link: "https://psxdatacenter.com/psx2/games2/SLPS-25050.html"
 
   - game: "Final Fantasy XII"
     region: JP
     status: Title
     version: "00.17"
+    serial: SLPM-66320
+    link: "https://psxdatacenter.com/psx2/games2/SLPM-66320.html"
 
   - game: "Forbidden Siren 2"
     region: PAL
     status: In-Game
     version: "00.29"
+    serial: SCES-53851
 
   - game: "From Software First Previews"
     region: JP
     status: Title
     version: "00.12"
+    serial: SLPM-60102
 
-  - game: "Fullmetal Alchemist 2"
+  - game: "Fullmetal Alchemist 2 - Curse of the Crimson Elixir"
     region: US
     status: In-Game
     version: "00.29"
+    serial: SLUS-21166
+    link: "https://psxdatacenter.com/psx2/games2/SLUS-21166.html"
 
   - game: "Futurama"
     region: US
     status: In-Game
     version: "00.29"
+    serial: SLUS-20439
+    link: "https://psxdatacenter.com/psx2/games2/SLUS-20439.html"
 
-  - game: "Fuuun Super Combo"
+  - game: "Fuun Super Combo (NeoGeo Online Collection Vol. 8)"
     region: JP
     status: In-Game
     version: "00.32"
+    serial: SLPS-25781
 
   - game: "Galaxy Angel"
     region: JP
     status: In-Game
     version: "00.37"
+    serial: SLPM-65254
 
-  - game: "Global Defense Force"
+  - game: "Global Defence Force"
     region: PAL
     status: In-Game
     version: "00.29"
+    serial: SLES-54464
 
-  - game: "Godfather"
+  - game: "The Godfather [Limited Edition]"
     region: US
     status: In-Game
     version: "00.18"
+    serial: SLUS-21406
+    link: "https://psxdatacenter.com/psx2/games2/SLUS-21406.html"
 
   - game: "Grandia II"
     region: US
     status: In-Game
     version: "00.37"
+    serial: SLUS-20194
+    link: "https://psxdatacenter.com/psx2/games2/SLUS-20194.html"
 
-  - game: "GTA 3"
+  - game: "Grand Theft Auto III"
     region: US
     status: In-Game
     version: "00.10"
+    serial: SLUS-20062
+    link: "https://psxdatacenter.com/psx2/games2/SLUS-20062.html"
 
-  - game: "GTA Vice City"
+  - game: "Grand Theft Auto - Vice City"
     region: US
     status: In-Game
     version: "00.10"
+    serial: SLUS-20552
+    link: "https://psxdatacenter.com/psx2/games2/SLUS-20552.html"
 
-  - game: "GTA San Andreas"
+  - game: "Grand Theft Auto - San Andreas"
     region: US
     status: In-Game
     version: "00.10"
+    serial: SLUS-20946
 
-  - game: "GT4"
+  - game: "Gran Turismo 4"
     region: US
     status: In-Game
     version: "00.10"
+    serial: SCUS-97328
 
-  - game: "Hasbro Family Game Night"
+  - game: "Hasbro - Family Game Night"
     region: US
     status: Boot
     version: "00.29"
+    serial: SLUS-21805
     notes: "Reaches the save screens, then crashes."
 
   - game: "Haunting Ground"
     region: US
     status: In-Game
     version: "00.32"
+    serial: SLUS-21075
+    link: "https://psxdatacenter.com/psx2/games2/SLUS-21075.html"
 
-  - game: "Hitman 2"
+  - game: "Hitman 2 - Silent Assassin"
     region: US
     status: In-Game
     version: "00.32"
+    serial: SLUS-20374
 
-  - game: "Hitman Blood Money"
+  - game: "Hitman - Blood Money"
     region: US
     status: In-Game
     version: "00.32"
+    serial: SLUS-21108
+    link: "https://psxdatacenter.com/psx2/games2/SLUS-21108.html"
 
   - game: "Homerun"
     region: PAL
     status: In-Game
     version: "00.32"
+    serial: SLES-51812
 
   - game: "ICO"
     region: US
     status: In-Game
     version: "00.32"
+    serial: SCUS-97113
+    link: "https://psxdatacenter.com/psx2/games2/SCUS-97113.html"
 
   - game: "International Superstar Soccer"
     region: PAL
     status: In-Game
     version: "00.32"
+    serial: SLES-50039
+    link: "https://psxdatacenter.com/psx2/games2/SLES-50039.html"
 
-  - game: "Itadaki Street"
+  - game: "Dragon Quest & Final Fantasy in Itadaki Street"
     region: JP
     status: In-Game
     version: "00.32"
+    serial: SLPM-65797
 
   - game: "Jackie Chan Adventures"
     region: PAL
     status: In-Game
     version: "00.32"
+    serial: SCES-52412
+    link: "https://psxdatacenter.com/psx2/games2/SCES-52412.html"
     notes: "Tested in English at 60 Hz."
 
-  - game: "Jak 2"
+  - game: "Jak II"
     region: US
     status: In-Game
     version: "00.38"
+    serial: SCUS-97265
+    link: "https://psxdatacenter.com/psx2/games2/SCUS-97265.html"
 
   - game: "Jak 3"
     region: US
     status: In-Game
     version: "00.38"
+    serial: SCUS-97330
 
-  - game: "Jak X"
+  - game: "Jak X - Combat Racing"
     region: US
     status: In-Game
     version: "00.38"
+    serial: SCUS-97429
+    link: "https://psxdatacenter.com/psx2/games2/SCUS-97429.html"
 
-  - game: "JoJo"
+  - game: "JoJo no Kimyou na Bouken - Phantom Blood"
     region: JP
     status: Title
     version: "00.10"
+    serial: SLPS-25686
 
-  - game: "Jonny Moseley Mad Trix"
+  - game: "Jonny Moseley - Mad Trix"
     region: US
     status: In-Game
     version: "00.32"
+    serial: SLUS-20229
 
-  - game: "Jurassic Park: Operation Genesis"
+  - game: "Jurassic Park - Operation Genesis"
     region: US
     status: In-Game
     version: "00.32"
+    serial: SLUS-20380
+    link: "https://psxdatacenter.com/psx2/games2/SLUS-20380.html"
 
-  - game: "K1 World Cup GP 2006"
+  - game: "K-1 World GP 2006"
     region: JP
     status: Title
     version: "00.10"
+    serial: SLPS-25710
 
-  - game: "King of Fighters 98"
+  - game: "The King of Fighters '98 - Ultimate Match"
     region: US
     status: In-Game
     version: "00.37"
+    serial: SLUS-21816
 
   - game: "Kingdom Hearts"
     region: US
     status: In-Game
     version: "00.32"
+    serial: SLUS-20370
+    link: "https://psxdatacenter.com/psx2/games2/SLUS-20370.html"
 
-  - game: "Kingdom Hearts 2"
+  - game: "Kingdom Hearts II"
     region: US
     status: In-Game
     version: "00.32"
+    serial: SLUS-21005
 
-  - game: "King’s Field IV"
+  - game: "King's Field - The Ancient City"
     region: US
     status: In-Game
     version: "00.37"
+    serial: SLUS-20318
 
-  - game: "Kung Fu Panda"
+  - game: "DreamWorks' Kung Fu Panda"
     region: US
     status: Title
     version: "00.24"
+    serial: SLUS-21757
+    link: "https://psxdatacenter.com/psx2/games2/SLUS-21757.html"
     notes: "Tested with an existing save. Creating a new save hung on 00.17."
 
-  - game: "Lego Batman"
+  - game: "Lego Batman - The Videogame"
     region: US
     status: In-Game
     version: "00.32"
+    serial: SLUS-21785
+    link: "https://psxdatacenter.com/psx2/games2/SLUS-21785.html"
 
   - game: "Lego Racers 2"
     region: US
     status: In-Game
     version: "00.32"
+    serial: SLUS-20042
+    link: "https://psxdatacenter.com/psx2/games2/SLUS-20042.html"
 
-  - game: "Lego Star Wars"
+  - game: "Lego Star Wars - The Videogame"
     region: US
     status: In-Game
     version: "00.32"
+    serial: SLUS-21083
+    link: "https://psxdatacenter.com/psx2/games2/SLUS-21083.html"
 
-  - game: "Makai Kingdom"
+  - game: "Makai Kingdom - Chronicles of the Sacred Tome"
     region: US
     status: In-Game
     version: "00.37"
+    serial: SLUS-21170
+    link: "https://psxdatacenter.com/psx2/games2/SLUS-21170.html"
 
-  - game: "Mana Khemia 2"
+  - game: "Mana Khemia 2 - Fall of Alchemy"
     region: US
     status: In-Game
     version: "00.37"
+    serial: SLUS-21890
 
-  - game: "Metal Gear Solid 3"
+  - game: "Metal Gear Solid 3 - Snake Eater"
     region: US
     status: In-Game
     version: "00.32"
+    serial: SLUS-20915
+    link: "https://psxdatacenter.com/psx2/games2/SLUS-20915.html"
 
-  - game: "Midnight Club 3"
+  - game: "Midnight Club 3 - DUB Edition Remix"
     region: US
     status: In-Game
     version: "00.32"
+    serial: SLUS-21355
 
-  - game: "MLB Power Pros 08"
+  - game: "MLB Power Pros 2008"
     region: US
     status: In-Game
     version: "00.37"
+    serial: SLUS-21748
 
   - game: "Monster Hunter"
     region: US
     status: In-Game
     version: "00.32"
+    serial: SLUS-20896
+    link: "https://psxdatacenter.com/psx2/games2/SLUS-20896.html"
 
   - game: "Monster Lab"
     region: US
     status: In-Game
     version: "00.32"
+    serial: SLUS-21838
 
-  - game: "Mortal Kombat: Shaolin Monks"
+  - game: "Mortal Kombat - Shaolin Monks"
     region: US
     status: In-Game
     version: "00.37"
+    serial: SLUS-21087
+    link: "https://psxdatacenter.com/psx2/games2/SLUS-21087.html"
 
-  - game: "Musashi"
+  - game: "Musashi - Samurai Legend"
     region: US
     status: In-Game
     version: "00.32"
+    serial: SLUS-20983
 
-  - game: "Namco X Capcom"
+  - game: "Namco x Capcom"
     region: JP
     status: In-Game
     version: "00.37"
+    serial: SLPS-25505
+    link: "https://psxdatacenter.com/psx2/games2/SLPS-25505.html"
 
   - game: "NARC"
     region: US
     status: In-Game
     version: "00.37"
+    serial: SLUS-20730
+    link: "https://psxdatacenter.com/psx2/games2/SLUS-20730.html"
 
-  - game: "Need for Speed: Hot Pursuit 2"
+  - game: "Need for Speed - Hot Pursuit 2"
     region: US
     status: In-Game
     version: "00.32"
+    serial: SLUS-20362
+    link: "https://psxdatacenter.com/psx2/games2/SLUS-20362.html"
 
-  - game: "Need for Speed: Most Wanted"
+  - game: "Need for Speed - Most Wanted"
     region: JP
     status: In-Game
     version: "00.32"
+    serial: SLPM-66232
 
-  - game: "Need for Speed: Underground 2"
+  - game: "Need for Speed - Underground 2 (EA Best Hits)"
     region: JP
     status: In-Game
     version: "00.32"
+    serial: SLPM-66051
 
-  - game: "Night Shade"
+  - game: "Nightshade"
     region: US
     status: In-Game
     version: "00.37"
+    serial: SLUS-20810
+    link: "https://psxdatacenter.com/psx2/games2/SLUS-20810.html"
 
-  - game: "Nuga-cel"
+  - game: "Nuga-Cel! - Nurture Garment Celebration"
     region: JP
     status: In-Game
     version: "00.37"
+    serial: SLPM-55193
+    link: "https://psxdatacenter.com/psx2/games2/SLPM-55193.html"
 
   - game: "Oni"
     region: US
     status: In-Game
     version: "00.29"
+    serial: SLUS-20064
+    link: "https://psxdatacenter.com/psx2/games2/SLUS-20064.html"
 
-  - game: "The Operative"
+  - game: "The Operative - No One Lives Forever"
     region: US
     status: In-Game
     version: "00.39"
+    serial: SLUS-20028
 
-  - game: "OutRun 2006"
+  - game: "OutRun 2006 - Coast 2 Coast"
     region: US
     status: In-Game
     version: "00.37"
+    serial: SLUS-21274
+    link: "https://psxdatacenter.com/psx2/games2/SLUS-21274.html"
     notes: "Tested in progressive 60 Hz mode."
 
-  - game: "PaRappa 2"
+  - game: "PaRappa the Rapper 2"
     region: JP
     status: In-Game
     version: "00.32"
+    serial: SCPS-15017
+    link: "https://psxdatacenter.com/psx2/games2/SCPS-15017.html"
 
-  - game: "Perfect Ace 2"
+  - game: "Perfect Ace 2 - The Championships"
     region: PAL
     status: In-Game
     version: "00.37"
+    serial: SLES-52402
     notes: "Tested in English."
 
   - game: "Pool Master"
     region: PAL
     status: In-Game
     version: "00.39"
+    serial: SLES-50052
 
   - game: "Powerdrome"
     region: US
     status: Title
     version: "00.12"
+    serial: SLUS-20978
 
-  - game: "Powerpuff Girls: Relish Rampage"
+  - game: "The Powerpuff Girls - Relish Rampage"
     region: US
     status: In-Game
     version: "00.32"
+    serial: SLUS-20585
 
-  - game: "Prince of Tennis"
+  - game: "Tennis no Oji-Sama - Saikyou Team o Kessei Seyo!"
     region: JP
     status: Title
     version: "00.12"
+    serial: SLPM-65680
 
-  - game: "Radio Helicopter 2"
+  - game: "Radio Helicopter II"
     region: PAL
     status: Title
     version: "00.12"
+    serial: SLES-53821
     notes: "Tested in 60 Hz mode."
 
   - game: "Ratchet & Clank"
     region: US
     status: In-Game
     version: "00.32"
+    serial: SCUS-97199
+    link: "https://psxdatacenter.com/psx2/games2/SCUS-97199.html"
 
-  - game: "Raw Danger"
+  - game: "Raw Danger!"
     region: US
     status: In-Game
     version: "00.32"
+    serial: SLUS-21501
+    link: "https://psxdatacenter.com/psx2/games2/SLUS-21501.html"
 
-  - game: "Rayman 3"
+  - game: "Rayman 3 - Hoodlum Havoc"
     region: US
     status: In-Game
     version: "00.37"
+    serial: SLUS-20601
+    link: "https://psxdatacenter.com/psx2/games2/SLUS-20601.html"
 
   - game: "Red Faction"
     region: US
     status: In-Game
     version: "00.39"
+    serial: SLUS-20073
+    link: "https://psxdatacenter.com/psx2/games2/SLUS-20073.html"
 
-  - game: "Red Ninja"
+  - game: "Red Ninja - End of Honor"
     region: US
     status: In-Game
     version: "00.39"
+    serial: SLUS-20714
+    link: "https://psxdatacenter.com/psx2/games2/SLUS-20714.html"
 
   - game: "Resident Evil 4"
     region: US
     status: In-Game
     version: "00.32"
+    serial: SLUS-21134
+    link: "https://psxdatacenter.com/psx2/games2/SLUS-21134.html"
 
   - game: "Rez"
     region: US
     status: In-Game
     version: "00.25"
+    serial: SLUS-20344
 
   - game: "Ridge Racer V"
     region: JP
     status: In-Game
     version: "00.31"
+    serial: SLPS-20001
 
   - game: "Rogue Galaxy"
     region: US
     status: Title
     version: "00.18"
+    serial: SCUS-97490
+    link: "https://psxdatacenter.com/psx2/games2/SCUS-97490.html"
 
   - game: "Romance of the Three Kingdoms VII"
     region: US
     status: In-Game
     version: "00.37"
+    serial: SLUS-20319
 
-  - game: "Rurouni Kenshin"
+  - game: "Rurouni Kenshin - Enjou Kyoto Rinne"
     region: JP
     status: In-Game
     version: "00.37"
+    serial: SLPS-25685
+    link: "https://psxdatacenter.com/psx2/games2/SLPS-25685.html"
 
   - game: "Sakura Taisen 3"
     region: JP
     status: In-Game
     version: "00.37"
+    serial: SLPM-65900
 
   - game: "Sakurazaka Shouboutai"
     region: JP
     status: In-Game
     version: "00.39"
+    serial: SLPS-25363
 
-  - game: "Scarface"
+  - game: "Scarface - The World Is Yours"
     region: US
     status: In-Game
     version: "00.37"
+    serial: SLUS-21111
+    link: "https://psxdatacenter.com/psx2/games2/SLUS-21111.html"
 
-  - game: "Scooby-Doo! and the Spooky Swamp"
+  - game: "Scooby Doo & the Spooky Swamp"
     region: US
     status: In-Game
     version: "00.37"
+    serial: SLUS-21928
+    link: "https://psxdatacenter.com/psx2/games2/SLUS-21928.html"
 
   - game: "Seek and Destroy"
     region: US
     status: In-Game
     version: "00.37"
+    serial: SLUS-20606
+    link: "https://psxdatacenter.com/psx2/games2/SLUS-20606.html"
 
-  - game: "Shin Megami Tensei: Nocturne"
+  - game: "Shin Megami Tensei - Nocturne"
     region: US
     status: In-Game
     version: "00.37"
+    serial: SLUS-20911
+    link: "https://psxdatacenter.com/psx2/games2/SLUS-20911.html"
 
-  - game: "Shin Megami Tensei: Persona 3 FES"
+  - game: "Shin Megami Tensei - Persona 3 FES"
     region: US
     status: In-Game
     version: "00.37"
+    serial: SLUS-21621
+    link: "https://psxdatacenter.com/psx2/games2/SLUS-21621.html"
 
-  - game: "Shin Megami Tensei: Persona 4"
+  - game: "Shin Megami Tensei - Persona 4"
     region: US
     status: In-Game
     version: "00.37"
+    serial: SLUS-21782
 
-  - game: "Silent Hill Origins"
+  - game: "Silent Hill - Origins"
     region: US
     status: In-Game
     version: "00.37"
+    serial: SLUS-21731
+    link: "https://psxdatacenter.com/psx2/games2/SLUS-21731.html"
     notes: "Tested in English and 4:3 mode."
 
-  - game: "Silent Hill: Shattered Memories"
+  - game: "Silent Hill - Shattered Memories"
     region: US
     status: In-Game
     version: "00.37"
+    serial: SLUS-21899
+    link: "https://psxdatacenter.com/psx2/games2/SLUS-21899.html"
 
   - game: "Silent Hill 2"
     region: US
     status: Title
     version: "00.37"
+    serial: SLUS-20228
+    link: "https://psxdatacenter.com/psx2/games2/SLUS-20228.html"
     notes: "Freezes during the first in-game cutscene."
 
   - game: "Silent Hill 3"
     region: US
     status: In-Game
     version: "00.37"
+    serial: SLUS-20622
+    link: "https://psxdatacenter.com/psx2/games2/SLUS-20622.html"
 
-  - game: "The Simpsons: Road Rage"
+  - game: "The Simpsons - Road Rage"
     region: US
     status: In-Game
     version: "00.29"
+    serial: SLUS-20305
+    link: "https://psxdatacenter.com/psx2/games2/SLUS-20305.html"
 
-  - game: "Sly 3"
+  - game: "Sly 3 - Honor Among Thieves"
     region: US
     status: In-Game
     version: "00.18"
+    serial: SCUS-97464
+    link: "https://psxdatacenter.com/psx2/games2/SCUS-97464.html"
 
   - game: "Sniper Elite"
     region: US
     status: In-Game
     version: "00.37"
+    serial: SLUS-21231
 
-  - game: "SNK vs. Capcom"
+  - game: "SVC Chaos - SNK vs Capcom"
     region: PAL
     status: In-Game
     version: "00.40"
+    serial: SLES-53065
+    link: "https://psxdatacenter.com/psx2/games2/SLES-53065.html"
     notes: "Tested in 60 Hz mode."
 
   - game: "Sonic Heroes"
     region: US
     status: In-Game
     version: "00.39"
+    serial: SLUS-20718
+    link: "https://psxdatacenter.com/psx2/games2/SLUS-20718.html"
 
   - game: "Sonic Unleashed"
     region: US
     status: In-Game
     version: "00.39"
+    serial: SLUS-21846
+    link: "https://psxdatacenter.com/psx2/games2/SLUS-21846.html"
 
-  - game: "Soulcalibur III"
+  - game: "Soul Calibur III"
     region: US
     status: Boot
     version: "00.29"
+    serial: SLUS-21216
+    link: "https://psxdatacenter.com/psx2/games2/SLUS-21216.html"
     notes: "Controller input doesn't respond, so the intro movie can't be skipped."
 
   - game: "Speed Kings"
     region: PAL
     status: Boot
     version: "00.29"
+    serial: SLES-50848
     notes: "Hangs on the loading screen with both TealBios and the stock BIOS."
 
   - game: "Spider-Man 2"
     region: US
     status: In-Game
     version: "00.39"
+    serial: SLUS-20776
+    link: "https://psxdatacenter.com/psx2/games2/SLUS-20776.html"
 
   - game: "Spider-Man 3"
     region: US
     status: In-Game
     version: "00.39"
+    serial: SLUS-21552
 
-  - game: "SpongeBob SquarePants: The Movie"
+  - game: "SpongeBob SquarePants - The Movie"
     region: US
     status: In-Game
     version: "00.39"
+    serial: SLUS-20904
+    link: "https://psxdatacenter.com/psx2/games2/SLUS-20904.html"
 
-  - game: "SSX On Tour"
+  - game: "SSX - On Tour"
     region: US
     status: Title
     version: "00.18"
+    serial: SLUS-21278
 
-  - game: "Star Ocean 3"
+  - game: "Star Ocean - Till the End of Time - Director's Cut"
     region: JP
     status: In-Game
     version: "00.39"
+    serial: SLPM-65438
+    link: "https://psxdatacenter.com/psx2/games2/SLPM-65438.html"
 
-  - game: "Theme Park Roller Coaster"
+  - game: "Theme Park - Rollercoaster"
     region: US
     status: In-Game
     version: "00.29"
+    serial: SLUS-20099
 
   - game: "TimeSplitters"
     region: US
     status: In-Game
     version: "00.29"
+    serial: SLUS-20090
+    link: "https://psxdatacenter.com/psx2/games2/SLUS-20090.html"
 
-  - game: "Tokyo Majin Gakuen Kaihoujyou Kefurokou"
+  - game: "Tokyo Majin Gakuen - Kaihoujyou Kefurokou"
     region: JP
     status: In-Game
     version: "00.29"
+    serial: SLPS-25379
+    link: "https://psxdatacenter.com/psx2/games2/SLPS-25379.html"
 
-  - game: "Tokyo Xtreme Racer Drift 2"
+  - game: "Tokyo Xtreme Racer - Drift 2"
     region: US
     status: In-Game
     version: "00.29"
+    serial: SLUS-21394
 
-  - game: "Tom & Jerry: War of the Whiskers"
+  - game: "Tom & Jerry - War of the Whiskers"
     region: US
     status: In-Game
     version: "00.29"
+    serial: SLUS-20355
 
-  - game: "Transformers (2004)"
+  - game: "Transformers"
     region: US
     status: In-Game
     version: "00.29"
+    serial: SLUS-20668
 
-  - game: "Tribes: Aerial Assault"
+  - game: "Tribes - Aerial Assault"
     region: US
     status: In-Game
     version: "00.29"
+    serial: SLUS-20149
 
-  - game: "True Crime: New York City"
+  - game: "True Crime - New York City"
     region: US
     status: In-Game
     version: "00.29"
+    serial: SLUS-21106
+    link: "https://psxdatacenter.com/psx2/games2/SLUS-21106.html"
 
-  - game: "Twisted Metal: Black"
+  - game: "Twisted Metal - Black"
     region: US
     status: In-Game
     version: "00.29"
+    serial: SCUS-97101
+    link: "https://psxdatacenter.com/psx2/games2/SCUS-97101.html"
 
   - game: "Ultimate Spider-Man"
     region: US
     status: In-Game
     version: "00.29"
+    serial: SLUS-20870
 
-  - game: "Urban Chaos: Riot Response"
+  - game: "Urban Chaos - Riot Response"
     region: US
     status: In-Game
     version: "00.29"
+    serial: SLUS-21390
 
-  - game: "Valkyrie Profile 2"
+  - game: "Valkyrie Profile 2 - Silmeria"
     region: US
     status: In-Game
     version: "00.29"
+    serial: SLUS-21452
 
   - game: "Virtua Fighter 4"
     region: US
     status: In-Game
     version: "00.29"
+    serial: SLUS-20323
 
   - game: "Wanda to Kyozou"
     region: JP
     status: In-Game
     version: "00.29"
+    serial: SCPS-15097
+    link: "https://psxdatacenter.com/psx2/games2/SCPS-15097.html"
 
-  - game: "Wizardry: Tale of the Forsaken Land"
+  - game: "Wizardry - Tale of the Forsaken Land"
     region: US
     status: In-Game
     version: "00.29"
+    serial: SLUS-20259
 
-  - game: "World Rally Championship"
+  - game: "WRC - World Rally Championship"
     region: US
     status: In-Game
     version: "00.29"
+    serial: SLUS-20419
 
-  - game: "X2: Wolverine's Revenge"
+  - game: "X2 - Wolverine's Revenge"
     region: US
     status: In-Game
     version: "00.29"
+    serial: SLUS-20337
 
-  - game: "Xenosaga Episode I"
+  - game: "Xenosaga - Episode I - Der Wille zur Macht"
     region: US
     status: In-Game
     version: "00.29"
+    serial: SLUS-20469
 
-  - game: "X-Men Origins: Wolverine"
+  - game: "X-Men Origins - Wolverine"
     region: US
     status: In-Game
     version: "00.29"
+    serial: SLUS-21880
 
   - game: "Yakuza"
     region: US
     status: In-Game
     version: "00.29"
+    serial: SLUS-21348
+    link: "https://psxdatacenter.com/psx2/games2/SLUS-21348.html"
 
-  - game: "Zapper: One Wicked Cricket"
+  - game: "Zapper - One Wicked Cricket"
     region: US
     status: In-Game
     version: "00.29"
+    serial: SLUS-20528
 
-  - game: "Zhen San Guo Wu Shuang 2"
+  - game: "Shin Sangoku Musou 2"
     region: TW
     status: Title
     version: "00.29"
+    serial: SLPM-65163

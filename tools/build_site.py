@@ -4,6 +4,7 @@
 
 """Build the static project site from site/ into an output directory."""
 import argparse
+import hashlib
 import html
 import json
 import os
@@ -38,7 +39,10 @@ def logo_svg():
 STATUSES = ['Complete', 'In-Game', 'Title', 'Boot', 'No Boot']
 # Shown as flags from site/flags.svg, with these names as the tooltip and accessible label.
 REGIONS = {'US': 'United States', 'JP': 'Japan', 'TW': 'Taiwan', 'PAL': 'PAL (Europe)'}
-FIELDS = {'game', 'region', 'status', 'version', 'notes'}
+FIELDS = {'game', 'region', 'status', 'version', 'serial', 'link', 'notes'}
+# Files the page links to. Their links carry a hash of the contents so a
+# browser fetches a file again only after it changes.
+ASSETS = ['style.css', 'cube.js', 'compat.js', 'flags.svg', 'favicon.svg']
 
 
 def load_compat(path):
@@ -67,6 +71,15 @@ def load_compat(path):
             raise ValueError(f'{where} ({entry["game"]}): unknown region {entry["region"]!r}')
         if not isinstance(entry['version'], str) or not re.fullmatch(r'\d\d\.\d\d', entry['version']):
             raise ValueError(f'{where} ({entry["game"]}): version must be a quoted "xx.xx"')
+        serial = entry.get('serial')
+        if serial is not None and not (isinstance(serial, str) and re.fullmatch(r'[A-Z]{4}-\d{5}', serial)):
+            raise ValueError(f'{where} ({entry["game"]}): serial must look like SLUS-21111')
+        link = entry.get('link')
+        if link is not None:
+            if serial is None:
+                raise ValueError(f'{where} ({entry["game"]}): a link needs a serial')
+            if not (isinstance(link, str) and link.startswith('https://')):
+                raise ValueError(f'{where} ({entry["game"]}): link must be an https:// address')
     return data['emulator'], games
 
 
@@ -78,24 +91,48 @@ def compat_summary(entries):
     counts = {status: 0 for status in STATUSES}
     for entry in entries:
         counts[entry['status']] += 1
-    items = ''.join(f'<li class="{status_class(status)}"><strong>{count}</strong> {status}</li>'
+    # compat.js turns each item into a button that filters the list by its status.
+    items = ''.join(f'<li class="{status_class(status)}" data-status="{status}">'
+                    f'<strong>{count}</strong> {status}</li>'
                     for status, count in counts.items())
     return f'<ul class="summary">{items}</ul>'
 
 
-def region_flag(region):
+def asset_versions(directory):
+    """The first 8 hex digits of each asset's SHA-256, for its links."""
+    return {name: hashlib.sha256((directory / name).read_bytes()).hexdigest()[:8] for name in ASSETS}
+
+
+def asset_url(name, versions):
+    return f'{name}?v={versions[name]}'
+
+
+def region_flag(region, versions):
     name = REGIONS[region]
     return (f'<svg class="flag" role="img" aria-label="{name}"><title>{name}</title>'
-            f'<use href="flags.svg#{region}"/></svg>')
+            f'<use href="{asset_url("flags.svg", versions)}#{region}"/></svg>')
 
 
-def compat_rows(entries):
+def serial_cell(entry):
+    serial = entry.get('serial')
+    if serial is None:
+        return ''
+    if entry.get('link'):
+        return f'<a href="{html.escape(entry["link"])}">{serial}</a>'
+    return serial
+
+
+def compat_rows(entries, versions):
     rows = []
     for entry in sorted(entries, key=lambda e: e['game'].casefold()):
-        cells = [html.escape(entry['game']), region_flag(entry['region']),
-                 f'<span class="status {status_class(entry["status"])}">{entry["status"]}</span>',
-                 html.escape(str(entry['version'])), html.escape(entry.get('notes') or '')]
-        rows.append('<tr>' + ''.join(f'<td>{cell}</td>' for cell in cells) + '</tr>')
+        cells = [('game', html.escape(entry['game'])),
+                 ('serial', serial_cell(entry)),
+                 ('region', region_flag(entry['region'], versions)),
+                 ('state', f'<span class="status {status_class(entry["status"])}">{entry["status"]}</span>'),
+                 ('version', html.escape(str(entry['version']))),
+                 ('notes', html.escape(entry.get('notes') or ''))]
+        row = ''.join(f'<td class="{name}">{cell}</td>' for name, cell in cells)
+        rows.append(f'<tr data-status="{entry["status"]}">{row}</tr>')
     return '\n'.join(rows)
 
 
@@ -192,6 +229,7 @@ def main():
     download_url = (f'{project_url}/-/releases/permalink/latest/downloads/TealBios.zip'
                     if args.version else f'{project_url}/-/releases')
     emulator, compat = load_compat(ROOT / 'site/compat.yml')
+    versions = asset_versions(ROOT / 'site')
     values = {
         'title': html.escape(TITLE),
         'description': html.escape(DESCRIPTION),
@@ -199,12 +237,13 @@ def main():
         'compat_emulator': html.escape(emulator),
         'compat_count': len(compat),
         'compat_summary': compat_summary(compat),
-        'compat_rows': compat_rows(compat),
+        'compat_rows': compat_rows(compat, versions),
         'logo': logo_svg(),
         'download_label': f'Download {args.version}' if args.version else 'Download',
         'release_date': f'Released {args.date} · ' if args.date else '',
         'project_url': project_url,
         'download_url': download_url,
+        **{f'asset_{Path(name).stem}_{Path(name).suffix[1:]}': asset_url(name, versions) for name in ASSETS},
     }
 
     if args.output.exists():

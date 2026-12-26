@@ -2,7 +2,9 @@
 # SPDX-License-Identifier: MIT-0
 
 """Checks the compatibility list and that the project site builds."""
+import hashlib
 from pathlib import Path
+import re
 import runpy
 import subprocess
 import sys
@@ -47,6 +49,29 @@ class CompatTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'xx.xx'):
             self.load('- {game: A, region: US, status: Title, version: "0.26"}\n')
 
+    def test_rejects_malformed_serial(self):
+        with self.assertRaisesRegex(ValueError, 'serial'):
+            self.load('- {game: A, region: US, status: Title, version: "00.01", serial: SLUS_211.11}\n')
+
+    def test_rejects_link_without_serial(self):
+        with self.assertRaisesRegex(ValueError, 'needs a serial'):
+            self.load('- {game: A, region: US, status: Title, version: "00.01", link: "https://example.com"}\n')
+
+    def test_rejects_plain_http_link(self):
+        with self.assertRaisesRegex(ValueError, 'https'):
+            self.load('- {game: A, region: US, status: Title, version: "00.01", serial: SLUS-21111, '
+                      'link: "http://example.com"}\n')
+
+    def test_rows_carry_status_serial_and_link(self):
+        _, entries = self.load('- {game: A, region: US, status: In-Game, version: "00.01", serial: SLUS-21111, '
+                               'link: "https://example.com/a"}\n'
+                               '- {game: B, region: JP, status: Title, version: "00.01"}\n')
+        rows = SITE['compat_rows'](entries, {'flags.svg': '01234567'})
+        self.assertIn('<tr data-status="In-Game">', rows)
+        self.assertIn('<td class="serial"><a href="https://example.com/a">SLUS-21111</a></td>', rows)
+        self.assertIn('<td class="serial"></td>', rows)
+        self.assertIn('flags.svg?v=01234567#US', rows)
+
     def test_requires_emulator(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / 'compat.yml'
@@ -65,9 +90,24 @@ class BuildTests(unittest.TestCase):
             page = (output / 'index.html').read_text()
             self.assertNotIn('$', page)
             self.assertIn('Ratchet &amp; Clank', page)
+            self.assertIn('href="https://psxdatacenter.com/psx2/">PlayStation 2 DataCenter</a>', page)
             self.assertIn('Download v00.00', page)
             self.assertIn('Released 2026-01-02', page)
             self.assertFalse((output / 'compat.yml').exists())
+
+    def test_asset_links_carry_a_content_hash(self):
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / 'public'
+            subprocess.run([sys.executable, str(ROOT / 'tools/build_site.py'), '--output', str(output),
+                            '--project-url', 'https://example.com/tealbios'],
+                           check=True, capture_output=True)
+            page = (output / 'index.html').read_text()
+            for name in SITE['ASSETS']:
+                digest = hashlib.sha256((ROOT / 'site' / name).read_bytes()).hexdigest()[:8]
+                self.assertIn(f'{name}?v={digest}', page)
+            # No link to an asset is left without its hash.
+            for name in SITE['ASSETS']:
+                self.assertIsNone(re.search(rf'(href|src)="{re.escape(name)}[#"]', page), name)
 
     def test_site_url_adds_canonical_previews_and_crawler_files(self):
         with tempfile.TemporaryDirectory() as directory:

@@ -144,7 +144,8 @@ The standalone project manifest packs all modules used by the PS2 boot lists.
 after each release, reading the newest release's version and date from GitLab.
 The compatibility table comes from `site/compat.yml`; its header lists the
 allowed regions and statuses, and `test_site` checks every entry.
-To preview it locally:
+The build adds a hash of each stylesheet, script and SVG to its links, so
+browsers fetch a file again only after it changes. To preview it locally:
 
 ```sh
 python3 tools/build_site.py --output build/site --version v00.25 --date 2026-12-17 \
