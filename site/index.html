@@ -114,6 +114,9 @@ $compat_rows
       <dd>Yes. PCSX2 runs the PlayStation&nbsp;2's own BIOS to boot games, so it needs a BIOS
         file. Normally that means dumping one from your console. TealBios is a free
         replacement you can download instead.</dd>
+      <dt>Does it work with emulators other than PCSX2?</dt>
+      <dd>TealBios is developed and tested with PCSX2. AetherSX2 is based on PCSX2, so it
+        should work too, but it isn't tested.</dd>
       <dt>Does TealBios contain Sony's BIOS?</dt>
       <dd>No. TealBios contains no Sony firmware, and building it needs none. How it was
         developed is described in the <a href="$project_url/-/blob/main/LEGAL.md">legal
@@ -122,9 +125,21 @@ $compat_rows
       <dd>See the <a href="#compatibility">compatibility list</a>. If a game misbehaves with
         TealBios but works with a dumped BIOS, please
         <a href="$project_url/-/issues">report it</a>.</dd>
+      <dt>Can I play games from other regions?</dt>
+      <dd>Yes. TealBios boots US, Japanese and PAL discs alike. Games may choose their
+        language from the Language setting in Settings&nbsp;&rarr; Game Settings, where Auto
+        picks English. Others ignore it and offer their own language screen.</dd>
+      <dt>Will my saves carry over from another BIOS?</dt>
+      <dd>Memory card saves will. They are stored in PCSX2's memory card files, which work
+        with any BIOS. Save states are different: a state made with another BIOS still
+        loads, but PCSX2 warns it may be unstable. When you switch, load your game from a
+        memory card save instead.</dd>
       <dt>Should I use TealBios if I can dump my own console's BIOS?</dt>
       <dd>A dumped BIOS is still the most compatible choice. TealBios is for when you don't
         have one, and for emulator development.</dd>
+      <dt>Can I use TealBios on a real PS2?</dt>
+      <dd>No. TealBios is designed only for emulation. Do not flash it to a real
+        PlayStation&nbsp;2.</dd>
       <dt>Why doesn't it play DVDs or PS1 games?</dt>
       <dd>The DVD player, HDD support and PS1 compatibility are separate parts of the
         console's software that TealBios doesn't reimplement yet.</dd>
