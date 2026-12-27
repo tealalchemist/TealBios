@@ -7,6 +7,7 @@
 
 #include <ee/osdsys/dynamic_array.hpp>
 #include <ee/osdsys/memory_resource.hpp>
+#include <ee/osdsys/osd_icons.hpp>
 #include <ee/osdsys/status_feed.hpp>
 #include <ee/osdsys/string_view.hpp>
 
@@ -216,7 +217,7 @@ private:
     float m_menu_position{};
     float m_animation_time{};
     float m_icon_transition{};
-    static constexpr float default_icon_pitch = -0.18f;
+    static constexpr float default_icon_pitch = osd_icon_pitch;
     struct IconPreview
     {
         float m_yaw{};

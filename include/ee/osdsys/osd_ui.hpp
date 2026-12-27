@@ -76,11 +76,13 @@ private:
     void StartSaveAction(SaveAction action);
     void UpdateSaveAction(bool navigate_up, bool navigate_down);
     void UpdateSettings(bool navigate_up, bool navigate_down);
+    void AdvanceSettingsIcon();
     void UpdateSystemInfo();
     // Turns the cube and steps its glow pulse, or holds them still under
     // reduced motion.
     void AdvanceCube();
     void DrawSaveDetails() const;
+    void DrawSettingsScene() const;
     void DrawSettings() const;
     void DrawSystemInfo(const Font& font, float opacity) const;
     // The setting selected in the ring on screen, or under the choices.
@@ -139,6 +141,9 @@ private:
     bool m_settings_closing{};
     u32 m_submenu_setting{};
     float m_submenu_position{};
+    // The main ring setting whose icon is shown, and how far it has grown.
+    u32 m_icon_setting{};
+    float m_icon_swap{ 1.0f };
     u32 m_choice{};
     float m_choice_position{};
     bool m_overlay_closing{};

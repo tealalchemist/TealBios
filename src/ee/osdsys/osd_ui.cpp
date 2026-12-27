@@ -50,6 +50,7 @@ enum class SettingId : u8
 {
     AutoBoot,
     PlayIntro,
+    Audio,
     AmbientSound,
     MenuEffects,
     AccentColor,
@@ -71,6 +72,7 @@ static constexpr StringView setting_names[] =
 {
     "Auto Boot",
     "Play Startup Animation",
+    "Audio",
     "Ambient Sound",
     "Menu Sound Effects",
     "Accent Color",
@@ -95,6 +97,7 @@ static constexpr StringView setting_descriptions[][2] =
     { "Start the disc right away at startup.",
       "Press a button to stay in the menu." },
     { "Show the startup animation before the menu.", "" },
+    { "Ambient sound and menu sound effects.", "" },
     { "Play the background ambience in the menus.", "" },
     { "Play sounds when moving and selecting in the menus.", "" },
     { "The color of the cube, its lights and the menu", "highlights." },
@@ -117,9 +120,13 @@ static_assert(ARRAY_SIZE(setting_descriptions) == ARRAY_SIZE(setting_names));
 
 static constexpr SettingId main_settings[] =
 {
-    SettingId::AutoBoot, SettingId::PlayIntro, SettingId::AmbientSound, SettingId::MenuEffects,
-    SettingId::AccentColor, SettingId::ButtonPrompts, SettingId::Accessibility,
-    SettingId::GameSettings, SettingId::SystemInfo,
+    SettingId::AutoBoot, SettingId::PlayIntro, SettingId::Audio, SettingId::AccentColor,
+    SettingId::ButtonPrompts, SettingId::Accessibility, SettingId::GameSettings,
+    SettingId::SystemInfo,
+};
+static constexpr SettingId audio_settings[] =
+{
+    SettingId::AmbientSound, SettingId::MenuEffects,
 };
 static constexpr SettingId game_settings[] =
 {
@@ -136,6 +143,9 @@ static constexpr float still_yaw = 0.6f;
 static constexpr float still_pitch = 0.45f;
 static constexpr float still_pulse_phase = 0.25f;
 static constexpr float idle_yaw_velocity = 0.012f;
+// Moving to another setting shrinks its icon away and grows the next in, by
+// this much a frame each way.
+static constexpr float settings_icon_swap_step = 0.125f;
 static constexpr StringView aspect_names[] = { "Standard (4:3)", "Widescreen (16:9)" };
 static constexpr StringView button_prompt_names[] = { "PlayStation", "Xbox" };
 static_assert(ARRAY_SIZE(button_prompt_names) == OSD_BUTTONS_COUNT);
@@ -148,19 +158,58 @@ static StringView SettingName(SettingId id)
 // The settings of the submenu that entry opens.
 static const SettingId* SubmenuSettings(SettingId entry, u32& count)
 {
-    if (entry == SettingId::Accessibility)
+    switch (entry)
     {
+    case SettingId::Audio:
+        count = ARRAY_SIZE(audio_settings);
+        return audio_settings;
+    case SettingId::Accessibility:
         count = ARRAY_SIZE(accessibility_settings);
         return accessibility_settings;
+    default:
+        count = ARRAY_SIZE(game_settings);
+        return game_settings;
     }
-
-    count = ARRAY_SIZE(game_settings);
-    return game_settings;
 }
 
 static bool IsSubmenu(SettingId id)
 {
-    return id == SettingId::GameSettings || id == SettingId::Accessibility;
+    switch (id)
+    {
+    case SettingId::Audio:
+    case SettingId::Accessibility:
+    case SettingId::GameSettings:
+        return true;
+    default:
+        return false;
+    }
+}
+
+// The OSDICONS icon shown in place of the cube while a main ring setting, or
+// its submenu, is selected.
+static StringView SettingIcon(SettingId id)
+{
+    switch (id)
+    {
+    case SettingId::AutoBoot:
+        return "auto_boot";
+    case SettingId::PlayIntro:
+        return "play_intro";
+    case SettingId::Audio:
+        return "audio";
+    case SettingId::AccentColor:
+        return "accent_color";
+    case SettingId::ButtonPrompts:
+        return "button_prompts";
+    case SettingId::Accessibility:
+        return "accessibility";
+    case SettingId::GameSettings:
+        return "game_settings";
+    case SettingId::SystemInfo:
+        return "system_info";
+    default:
+        return "";
+    }
 }
 
 // The settings word flag a switch setting turns on, or 0 for other settings.
@@ -448,6 +497,8 @@ void OsdUi::UpdateMainMenu(bool navigate_up, bool navigate_down)
         m_submenu_frame = 0;
         m_settings_frame = 0;
         m_settings_closing = false;
+        m_icon_setting = 0;
+        m_icon_swap = 1.0f;
         break;
     default:
         break;
@@ -614,11 +665,35 @@ SettingId OsdUi::ActiveSetting() const
     return main_settings[m_setting];
 }
 
+void OsdUi::AdvanceSettingsIcon()
+{
+    if (m_icon_setting == m_setting)
+    {
+        m_icon_swap += settings_icon_swap_step;
+
+        if (m_icon_swap > 1.0f)
+        {
+            m_icon_swap = 1.0f;
+        }
+
+        return;
+    }
+
+    m_icon_swap -= settings_icon_swap_step;
+
+    if (m_icon_swap <= 0.0f)
+    {
+        m_icon_swap = 0.0f;
+        m_icon_setting = m_setting;
+    }
+}
+
 void OsdUi::UpdateSettings(bool navigate_up, bool navigate_down)
 {
     m_settings_position = OsdApproach(m_settings_position, static_cast<float>(m_setting), 0.2f);
     m_submenu_position =
         OsdApproach(m_submenu_position, static_cast<float>(m_submenu_setting), 0.2f);
+    AdvanceSettingsIcon();
 
     // Entering from the main menu, or leaving back to it.
     if (m_settings_closing)
@@ -1342,6 +1417,41 @@ static void DrawDescription(const gs_display_config& display, const Font& font, 
     }
 }
 
+// The cube turns into the selected setting's icon as the settings slide in,
+// and back as they slide out. In a submenu the icon stays its parent's.
+void OsdUi::DrawSettingsScene() const
+{
+    const auto& display = g_renderer->Display();
+    const float bob = OsdBobOffset(m_pulse_phase);
+    const Optional<OsdVoxelIcon> icon = FindOsdIcon(SettingIcon(main_settings[m_icon_setting]));
+    float transition = 0.0f;
+
+    if (icon.HasValue())
+    {
+        transition = OsdSmoothStep(static_cast<float>(m_settings_frame) / osd_submenu_frames);
+    }
+
+    DrawOsdBackdrop(display, m_yaw, m_pitch, bob, transition);
+    const float scale = transition * OsdSmoothStep(m_icon_swap);
+
+    if (scale <= 0.001f)
+    {
+        return;
+    }
+
+    float yaw = m_yaw;
+
+    // Under reduced motion the icon faces forward instead of turning.
+    if (OsdReducedMotion())
+    {
+        yaw = 0.0f;
+    }
+
+    g_renderer->BeginDepthPass();
+    DrawOsdVoxelIcon(display, *icon, yaw, osd_icon_pitch, bob, scale);
+    g_renderer->EndDepthPass();
+}
+
 void OsdUi::DrawSettings() const
 {
     const auto& display = g_renderer->Display();
@@ -1639,14 +1749,16 @@ void OsdUi::Draw() const
     }
 
     const auto& display = g_renderer->Display();
-    DrawOsdBackdrop(display, m_yaw, m_pitch, OsdBobOffset(m_pulse_phase));
 
     if (m_screen == OsdScreen::Settings || m_screen == OsdScreen::SettingChoice
         || m_screen == OsdScreen::SystemInfo)
     {
+        DrawSettingsScene();
         DrawSettings();
         return;
     }
+
+    DrawOsdBackdrop(display, m_yaw, m_pitch, OsdBobOffset(m_pulse_phase));
 
     const Font font = UploadOsdFont(m_pulse_phase);
     DrawMenu(display, font, m_selection, m_menu_position, MenuDiscEntry());

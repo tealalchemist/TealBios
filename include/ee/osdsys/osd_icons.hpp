@@ -10,6 +10,8 @@
 
 // The largest OSDICONS file read at startup.
 inline constexpr usize osd_icons_capacity = 4096;
+// Icons tip back a little so their tops catch the light.
+inline constexpr float osd_icon_pitch = -0.18f;
 
 // A small 3D icon built from cubes, one for each filled cell, like the logo's
 // lettering. Baked from res/icons.json by tools/bake_icons.py.
