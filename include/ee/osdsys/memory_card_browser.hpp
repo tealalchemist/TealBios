@@ -8,6 +8,7 @@
 #include <ee/osdsys/dynamic_array.hpp>
 #include <ee/osdsys/memory_resource.hpp>
 #include <ee/osdsys/status_feed.hpp>
+#include <ee/osdsys/string_view.hpp>
 
 // Save icon textures are 128x128 16-bit pixels, either raw or run-length
 // encoded. Texture types up to 7 are raw; 15 is compressed.
@@ -34,6 +35,9 @@ struct IconModelSummary
     float m_inverse_half_extent;
 };
 
+// The OSDICONS icon shown for saves with no icon of their own.
+inline constexpr StringView fallback_save_icon{"unknown"};
+
 struct MemoryCardSave
 {
     static constexpr u32 encoded_title_bytes = 68;
@@ -56,6 +60,13 @@ struct MemoryCardSave
     u8 m_modified_hour;
     u8 m_modified_minute;
     bool m_size_known;
+
+    // A save with no icon, or one that would not load, shows a stand-in.
+    [[nodiscard]] bool ShowsFallbackIcon() const
+    {
+        return !m_icon_available || m_icon_load_failed;
+    }
+
     // Where the title's second line starts in m_title, or 0 for one line.
     u8 m_title_break;
     u8 m_padding[444];

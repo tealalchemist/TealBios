@@ -12,6 +12,7 @@
 #include <ee/osdsys/memory_card_browser.hpp>
 #include <ee/osdsys/accessibility.hpp>
 #include <ee/osdsys/iop_module.hpp>
+#include <ee/osdsys/osd_icons.hpp>
 #include <ee/osdsys/strings.hpp>
 
 // OSDMC writes scan results here. The CPU only reads it, uncached.
@@ -359,6 +360,18 @@ static u32 TextLength(const char *text, u32 limit)
     }
 
     return length;
+}
+
+// Whether a save's icon, or its stand-in, can grow in. Without the stand-in
+// the cube stays.
+static bool IconReady(const MemoryCardSave& save)
+{
+    if (save.m_model != nullptr)
+    {
+        return true;
+    }
+
+    return save.ShowsFallbackIcon() && FindOsdIcon(fallback_save_icon).HasValue();
 }
 
 // Fills a save from OSDMC's record of it.
@@ -1123,7 +1136,7 @@ void MemoryCardBrowser::Update()
             m_icon_load_pending = true;
         }
     }
-    else if (m_open && HasSaves() && Saves()[m_icon_selection].m_model != nullptr)
+    else if (m_open && HasSaves() && IconReady(Saves()[m_icon_selection]))
     {
         m_icon_transition += 0.10f;
 
@@ -1179,7 +1192,8 @@ void MemoryCardBrowser::UpdatePreview(float idle_yaw, float stick_x, float stick
         return;
     }
 
-    if (Saves()[m_icon_selection].m_model == nullptr)
+    // The stand-in turns and zooms like a real icon.
+    if (!IconReady(Saves()[m_icon_selection]))
     {
         return;
     }

@@ -53,6 +53,7 @@ tealbios_add_osdsys(osdsys_elf OSDSYS
     memory_card_browser.cpp
     memory_card_draw.cpp
     memory_resource.cpp
+    osd_icons.cpp
     osd_scene.cpp
     osd_ui.cpp
     panic.cpp

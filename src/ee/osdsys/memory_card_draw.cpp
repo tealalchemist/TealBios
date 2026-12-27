@@ -390,31 +390,56 @@ void MemoryCardBrowser::DrawScene(float yaw, float pitch, float pulse_phase, flo
         save = &Saves()[m_icon_selection];
     }
 
-    if (save != nullptr && save->m_model != nullptr && icon_transition > 0.001f)
+    if (save == nullptr || icon_transition <= 0.001f)
     {
-        const auto* model = static_cast<const volatile u8*>(ee_uncached(save->m_model));
-        const u32 texture_address = g_renderer->UploadTexture(icon_texture_width, icon_texture_height, GS_PSMCT16,
-                                                              save->m_texture);
-        g_renderer->BeginDepthPass();
-        float icon_yaw = yaw;
-        float icon_pitch = default_icon_pitch;
-
-        // Under reduced motion the icon faces forward instead of turning.
-        if (OsdReducedMotion())
-        {
-            icon_yaw = 0.0f;
-        }
-
-        if (m_preview.m_active)
-        {
-            icon_yaw = m_preview.m_yaw;
-            icon_pitch = m_preview.m_pitch;
-        }
-
-        DrawMemoryCardIcon(display, model, save->m_summary, *save, icon_yaw, icon_pitch, bob,
-                           m_animation_time, icon_transition * m_preview.m_zoom, texture_address);
-        g_renderer->EndDepthPass();
+        return;
     }
+
+    const bool has_model = save->m_model != nullptr;
+
+    if (!has_model && !save->ShowsFallbackIcon())
+    {
+        return;
+    }
+
+    float icon_yaw = yaw;
+    float icon_pitch = default_icon_pitch;
+
+    // Under reduced motion the icon faces forward instead of turning.
+    if (OsdReducedMotion())
+    {
+        icon_yaw = 0.0f;
+    }
+
+    if (m_preview.m_active)
+    {
+        icon_yaw = m_preview.m_yaw;
+        icon_pitch = m_preview.m_pitch;
+    }
+
+    const float icon_scale = icon_transition * m_preview.m_zoom;
+
+    if (!has_model)
+    {
+        const Optional<OsdVoxelIcon> fallback = FindOsdIcon(fallback_save_icon);
+
+        if (fallback.HasValue())
+        {
+            g_renderer->BeginDepthPass();
+            DrawOsdVoxelIcon(display, *fallback, icon_yaw, icon_pitch, bob, icon_scale);
+            g_renderer->EndDepthPass();
+        }
+
+        return;
+    }
+
+    const auto* model = static_cast<const volatile u8*>(ee_uncached(save->m_model));
+    const u32 texture_address = g_renderer->UploadTexture(icon_texture_width, icon_texture_height, GS_PSMCT16,
+                                                          save->m_texture);
+    g_renderer->BeginDepthPass();
+    DrawMemoryCardIcon(display, model, save->m_summary, *save, icon_yaw, icon_pitch, bob,
+                       m_animation_time, icon_scale, texture_address);
+    g_renderer->EndDepthPass();
 }
 
 // "Memory Card 1 / 2", with the slot on screen bright and the other dim.

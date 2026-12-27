@@ -14,6 +14,17 @@ add_custom_command(
 )
 add_custom_target(osdintro DEPENDS "${CMAKE_CURRENT_BINARY_DIR}/OSDINTRO")
 
+add_custom_command(
+    OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/OSDICONS"
+    COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/tools/bake_icons.py"
+            "${CMAKE_CURRENT_SOURCE_DIR}/icons.json" "${CMAKE_CURRENT_BINARY_DIR}/OSDICONS"
+    DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/icons.json"
+            "${PROJECT_SOURCE_DIR}/tools/bake_icons.py"
+    COMMENT "Baking OSDSYS icons"
+    VERBATIM
+)
+add_custom_target(osdicons DEPENDS "${CMAKE_CURRENT_BINARY_DIR}/OSDICONS")
+
 set(osd_audio_sources
     audio/intro-cello.wav
     audio/intro-violin.wav

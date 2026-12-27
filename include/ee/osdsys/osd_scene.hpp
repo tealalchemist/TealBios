@@ -5,6 +5,7 @@
 
 #include <ee/osdsys/font.hpp>
 #include <ee/osdsys/math.hpp>
+#include <ee/osdsys/osd_icons.hpp>
 #include <ee/osdsys/string_view.hpp>
 
 // Where the cube and save icons sit.
@@ -26,6 +27,10 @@ void DrawOsdCube(const gs_display_config& display, float yaw, float pitch,
 void DrawOsdBackdrop(const gs_display_config& display, float yaw, float pitch,
                      float bob, float icon_transition = 0.0f, float x = osd_object_x,
                      float glow = 1.0f);
+// Draws an icon where the cube sits, shaded like it. At scale 1 the longer
+// side spans what a save icon does. Call inside a depth pass.
+void DrawOsdVoxelIcon(const gs_display_config& display, const OsdVoxelIcon& icon,
+                      float yaw, float pitch, float bob, float scale);
 Font UploadOsdFont(float pulse_phase, float glow_opacity = 1.0f);
 void DrawConnectionIndicator(const gs_display_config& display, const Font& font,
                              const bool pads[2], const bool cards[2], float opacity = 1.0f);

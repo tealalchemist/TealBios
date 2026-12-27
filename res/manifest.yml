@@ -140,6 +140,10 @@ files:
     source: OSDINTRO
     variants:
       headless: null
+  - name: OSDICONS
+    source: OSDICONS
+    variants:
+      headless: null
   - name: OSDAUDIO
     source: OSDAUDIO.irx
     variants:

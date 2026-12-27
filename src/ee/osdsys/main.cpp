@@ -20,6 +20,7 @@
 #include <ee/osdsys/intro_audio.hpp>
 #include <ee/osdsys/memory_card_browser.hpp>
 #include <ee/osdsys/memory_resource.hpp>
+#include <ee/osdsys/osd_icons.hpp>
 #include <ee/osdsys/osd_ui.hpp>
 #include <ee/osdsys/renderer.hpp>
 #include <ee/osdsys/system_info.hpp>
@@ -153,6 +154,16 @@ extern "C" void osdsys_main()
     }
 
     g_renderer->LoadFont(font_asset);
+
+    // Without icons the cube stands in for them.
+    alignas(64) static u8 icons_data[osd_icons_capacity];
+    const s32 icons_bytes = ReadStartupAsset("rom0:OSDICONS", icons_data, sizeof(icons_data));
+    const auto* icons = static_cast<const u8*>(ee_uncached(icons_data));
+
+    if (icons_bytes <= 0 || !LoadOsdIcons(icons, static_cast<usize>(icons_bytes)))
+    {
+        log_warning("OSD icons unavailable");
+    }
     log_debug("font atlas loaded");
     alignas(64) static u8 romver_data[64];
     const s32 romver_bytes = ReadStartupAsset("rom0:ROMVER", romver_data, sizeof(romver_data));

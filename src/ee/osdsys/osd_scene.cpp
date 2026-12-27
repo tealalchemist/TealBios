@@ -16,6 +16,24 @@ struct CubeFace
     Vector3 m_normal;
 };
 
+// Corners are numbered -x -y -z, +x -y -z, +x +y -z, -x +y -z, then the same
+// at +z. Faces wind so that one turned away has a non-negative screen area.
+constexpr CubeFace cube_faces[] =
+{
+    {.m_first = 0, .m_second = 1, .m_third = 2, .m_fourth = 3, .m_normal = {0.0f, 0.0f, -1.0f}},
+    {.m_first = 5, .m_second = 4, .m_third = 7, .m_fourth = 6, .m_normal = {0.0f, 0.0f, 1.0f}},
+    {.m_first = 4, .m_second = 0, .m_third = 3, .m_fourth = 7, .m_normal = {-1.0f, 0.0f, 0.0f}},
+    {.m_first = 1, .m_second = 5, .m_third = 6, .m_fourth = 2, .m_normal = {1.0f, 0.0f, 0.0f}},
+    {.m_first = 3, .m_second = 2, .m_third = 6, .m_fourth = 7, .m_normal = {0.0f, 1.0f, 0.0f}},
+    {.m_first = 4, .m_second = 5, .m_third = 1, .m_fourth = 0, .m_normal = {0.0f, -1.0f, 0.0f}},
+};
+
+static s32 ScreenArea(const ScreenVertex& first, const ScreenVertex& second, const ScreenVertex& third)
+{
+    return (static_cast<s32>(second.m_x) - first.m_x) * (static_cast<s32>(third.m_y) - first.m_y)
+         - (static_cast<s32>(second.m_y) - first.m_y) * (static_cast<s32>(third.m_x) - first.m_x);
+}
+
 ScreenVertex ProjectOsdPoint(const Vector3& point)
 {
     // A long lens keeps the cube from skewing as it turns.
@@ -105,16 +123,6 @@ static void DrawCubeGeometry(const gs_display_config& display,
         {half_size, half_size, half_size}, {-half_size, half_size, half_size},
     };
 
-    constexpr CubeFace faces[] =
-    {
-        {.m_first = 0, .m_second = 1, .m_third = 2, .m_fourth = 3, .m_normal = {0.0f, 0.0f, -1.0f}},
-        {.m_first = 5, .m_second = 4, .m_third = 7, .m_fourth = 6, .m_normal = {0.0f, 0.0f, 1.0f}},
-        {.m_first = 4, .m_second = 0, .m_third = 3, .m_fourth = 7, .m_normal = {-1.0f, 0.0f, 0.0f}},
-        {.m_first = 1, .m_second = 5, .m_third = 6, .m_fourth = 2, .m_normal = {1.0f, 0.0f, 0.0f}},
-        {.m_first = 3, .m_second = 2, .m_third = 6, .m_fourth = 7, .m_normal = {0.0f, 1.0f, 0.0f}},
-        {.m_first = 4, .m_second = 5, .m_third = 1, .m_fourth = 0, .m_normal = {0.0f, -1.0f, 0.0f}},
-    };
-
     const Matrix4 rotation = Matrix4::RotationY(yaw) * Matrix4::RotationX(pitch);
     const Matrix4 transform = Matrix4::Translation(x, bob, osd_object_z)
                             * rotation
@@ -126,17 +134,13 @@ static void DrawCubeGeometry(const gs_display_config& display,
         projected[index] = ProjectOsdPoint(transform.TransformPoint(vertices[index]));
     }
 
-    for (const CubeFace& face : faces)
+    for (const CubeFace& face : cube_faces)
     {
         const ScreenVertex& first = projected[face.m_first];
         const ScreenVertex& second = projected[face.m_second];
         const ScreenVertex& third = projected[face.m_third];
-        const s32 area = (static_cast<s32>(second.m_x) - first.m_x)
-                       * (static_cast<s32>(third.m_y) - first.m_y)
-                       - (static_cast<s32>(second.m_y) - first.m_y)
-                       * (static_cast<s32>(third.m_x) - first.m_x);
 
-        if (area >= 0)
+        if (ScreenArea(first, second, third) >= 0)
         {
             continue;
         }
@@ -152,6 +156,139 @@ static void DrawCubeGeometry(const gs_display_config& display,
 
         DrawTriangle(display, first, second, third, color, alpha_blend);
         DrawTriangle(display, first, third, projected[face.m_fourth], color, alpha_blend);
+    }
+}
+
+void DrawOsdVoxelIcon(const gs_display_config& display, const OsdVoxelIcon& icon,
+                      float yaw, float pitch, float bob, float scale)
+{
+    // The longer side spans what a save icon does.
+    constexpr float half_extent = 0.85f;
+    constexpr u8 intensity = 0xe8;
+    constexpr u8 alpha = 0x80;
+    constexpr float depth_scale = 268435456.0f;
+
+    const u32 width = icon.m_width;
+    const u32 height = icon.m_height;
+    u32 cells_across = width;
+
+    if (height > cells_across)
+    {
+        cells_across = height;
+    }
+
+    const float cell_size = 2.0f * half_extent / static_cast<float>(cells_across);
+    const Matrix4 rotation = Matrix4::RotationY(yaw) * Matrix4::RotationX(pitch);
+    const Matrix4 transform = Matrix4::Translation(osd_object_x, bob, osd_object_z)
+                            * rotation
+                            * Matrix4::Scaling(cell_size * scale);
+
+    // In cell units, centred on the icon; rows run downward.
+    const float left = -0.5f * static_cast<float>(width);
+    const float top = 0.5f * static_cast<float>(height);
+    const float depth = static_cast<float>(icon.m_depth);
+    const float front = -0.5f * depth;
+
+    constexpr usize batch_size = 32;
+    ShadedTriangle triangles[batch_size];
+    usize triangle_count = 0;
+
+    const auto solid = [&](const ScreenVertex& vertex)
+    {
+        u32 z = 0xffffffff;
+
+        if (vertex.m_depth > 0.001f)
+        {
+            z = static_cast<u32>(depth_scale / vertex.m_depth);
+        }
+
+        return SolidVertex{.m_x = vertex.m_x, .m_y = vertex.m_y, .m_z = z};
+    };
+
+    const auto add_triangle = [&](const ScreenVertex& first, const ScreenVertex& second,
+                                  const ScreenVertex& third, Color color)
+    {
+        triangles[triangle_count++] =
+        {
+            .m_vertices = {solid(first), solid(second), solid(third)},
+            .m_colors = {color, color, color},
+            .m_fog = {},
+        };
+
+        if (triangle_count == batch_size)
+        {
+            DrawShadedTriangles(display, triangles, triangle_count, false);
+            triangle_count = 0;
+        }
+    };
+
+    for (u32 row = 0; row < height; ++row)
+    {
+        for (u32 column = 0; column < width; ++column)
+        {
+            if (!icon.Filled(static_cast<s32>(column), static_cast<s32>(row)))
+            {
+                continue;
+            }
+
+            const float x0 = left + static_cast<float>(column);
+            const float x1 = x0 + 1.0f;
+            const float y1 = top - static_cast<float>(row);
+            const float y0 = y1 - 1.0f;
+            const float z1 = front + depth;
+            const Vector3 corners[] =
+            {
+                {x0, y0, front}, {x1, y0, front}, {x1, y1, front}, {x0, y1, front},
+                {x0, y0, z1}, {x1, y0, z1}, {x1, y1, z1}, {x0, y1, z1},
+            };
+
+            ScreenVertex projected[ARRAY_SIZE(corners)];
+
+            for (u32 corner = 0; corner < ARRAY_SIZE(corners); ++corner)
+            {
+                projected[corner] = ProjectOsdPoint(transform.TransformPoint(corners[corner]));
+            }
+
+            for (const CubeFace& face : cube_faces)
+            {
+                // A side against a filled neighbour is hidden. Columns run
+                // with x; rows run against y.
+                const s32 next_column = static_cast<s32>(column) + static_cast<s32>(face.m_normal.X());
+                const s32 next_row = static_cast<s32>(row) - static_cast<s32>(face.m_normal.Y());
+                const bool side = face.m_normal.Z() == 0.0f;
+
+                if (side && icon.Filled(next_column, next_row))
+                {
+                    continue;
+                }
+
+                const ScreenVertex& first = projected[face.m_first];
+                const ScreenVertex& second = projected[face.m_second];
+                const ScreenVertex& third = projected[face.m_third];
+
+                if (ScreenArea(first, second, third) >= 0)
+                {
+                    continue;
+                }
+
+                const Vector3 center = transform.TransformPoint(Vector3
+                {
+                    x0 + 0.5f + face.m_normal.X() * 0.5f,
+                    y0 + 0.5f + face.m_normal.Y() * 0.5f,
+                    front + depth * (0.5f + face.m_normal.Z() * 0.5f),
+                });
+
+                const Color color = ShadeCubeFace(rotation.TransformPoint(face.m_normal), center,
+                                                  intensity, alpha);
+                add_triangle(first, second, third, color);
+                add_triangle(first, third, projected[face.m_fourth], color);
+            }
+        }
+    }
+
+    if (triangle_count != 0)
+    {
+        DrawShadedTriangles(display, triangles, triangle_count, false);
     }
 }
 

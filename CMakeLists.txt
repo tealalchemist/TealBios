@@ -79,6 +79,7 @@ foreach(cpu IN ITEMS iop ee)
 endforeach()
 
 tealbios_stage_module(OSDINTRO "${PROJECT_BINARY_DIR}/res/OSDINTRO" osdintro)
+tealbios_stage_module(OSDICONS "${PROJECT_BINARY_DIR}/res/OSDICONS" osdicons)
 set(rom_manifest "${PROJECT_SOURCE_DIR}/res/manifest.yml")
 if(TEALBIOS_INTRO_AUDIO_BANK)
     tealbios_stage_module(OSDSOUND "${TEALBIOS_INTRO_AUDIO_BANK}" "")

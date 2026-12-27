@@ -178,3 +178,11 @@ git tag -a v00.32 -F build/notes.md
 ```
 
 CI uses the tag message as the release description.
+
+## OSDSYS icons
+
+`res/icons.json` holds the menu's small 3D icons, keyed by name. Each icon is
+rows of `#` (a cube) and `.` (empty), all the same width, and a `depth` in
+cubes. `tools/bake_icons.py` checks them and packs them into `OSDICONS`, which
+the build places in the ROM. OSDSYS loads it at startup; if it is missing or
+invalid, the plain cube stands in.

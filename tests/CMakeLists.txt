@@ -62,6 +62,7 @@ function(tealbios_add_python_test name script)
 endfunction()
 
 tealbios_add_python_test(check_assembly check_assembly.py)
+tealbios_add_python_test(test_bake_icons test_bake_icons.py)
 tealbios_add_python_test(test_rom_pack test_rom_pack.py)
 tealbios_add_python_test(test_release_notes test_release_notes.py)
 tealbios_add_python_test(test_site test_site.py)
