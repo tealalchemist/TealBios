@@ -356,33 +356,140 @@ void DrawMenuEntry(const gs_display_config& display, const Font& font,
     }
 }
 
-void DrawRingEntry(const gs_display_config& display, const Font& font,
-                   StringView text, u16 left, u16 y, bool selected,
-                   Color selected_color, Color normal_color, u8 glow_alpha)
+float OsdRingRowHeight(const OsdRingEntry& entry, float row_spacing)
 {
-    Color color = normal_color;
-
-    if (selected)
+    if (entry.m_second.IsEmpty())
     {
-        const Color neutral =
-        {
-            .m_red = 0x80,
-            .m_green = 0x80,
-            .m_blue = 0x80,
-            .m_alpha = glow_alpha,
-        };
-
-        if (!FontDrawTextGlow(&display, &font, text.Data(), text.Size(), left, y, neutral))
-        {
-            panic("Failed to draw text glow");
-        }
-
-        color = selected_color;
+        return row_spacing;
     }
 
-    if (!FontDrawText(&display, &font, text.Data(), text.Size(), left, y, color))
+    return row_spacing + osd_ring_line_spacing;
+}
+
+// Draws one line of a ring row, with the glow first when glow_alpha is set. A
+// line too long for the ring fades out at the edge of a clipped area that
+// starts where short lines do; nothing scrolls.
+static void DrawRingLine(const OsdRing& ring, StringView line, u16 x, u16 y, Color color,
+                         u8 glow_alpha)
+{
+    constexpr u16 fade_width = 32;
+    constexpr u16 viewport_width = 280;
+    constexpr u16 content_width = viewport_width - fade_width * 2;
+
+    const gs_display_config& display = ring.m_display;
+    const Font& font = ring.m_font;
+    const Color glow =
     {
-        panic("Failed to draw menu text");
+        .m_red = 0x80,
+        .m_green = 0x80,
+        .m_blue = 0x80,
+        .m_alpha = glow_alpha,
+    };
+
+    if (FontMeasureText(&font, line.Data(), line.Size()) <= content_width)
+    {
+        if (glow_alpha > 0 && !FontDrawTextGlow(&display, &font, line.Data(), line.Size(), x, y, glow))
+        {
+            panic("Failed to draw ring glow");
+        }
+
+        if (!FontDrawText(&display, &font, line.Data(), line.Size(), x, y, color))
+        {
+            panic("Failed to draw ring text");
+        }
+
+        return;
+    }
+
+    const u16 viewport_left = static_cast<u16>(osd_ring_left - fade_width + ring.m_shift);
+    const u16 viewport_right = viewport_left + viewport_width;
+    const s16 arc_offset = static_cast<s16>(x) - osd_ring_left - ring.m_shift;
+    const s16 line_x = static_cast<s16>(viewport_left + fade_width) + arc_offset;
+    gs_set_scissor(viewport_left, 0, viewport_right, display.height - 1);
+
+    if (glow_alpha > 0 && !FontDrawTextGlowFaded(&display, &font, line.Data(), line.Size(), line_x, y,
+                                                 viewport_left, viewport_right, fade_width, glow))
+    {
+        panic("Failed to draw ring glow");
+    }
+
+    if (!FontDrawTextFaded(&display, &font, line.Data(), line.Size(), line_x, y, viewport_left,
+                           viewport_right, fade_width, color))
+    {
+        panic("Failed to draw ring text");
+    }
+
+    gs_set_scissor(0, 0, display.width - 1, display.height - 1);
+}
+
+void DrawOsdRingRow(const OsdRing& ring, u32 index, const OsdRingEntry& entry, float offset)
+{
+    // Fading and the arc follow how far a row is on screen, in one-line rows.
+    const float distance = Absolute(offset) / ring.m_row_spacing;
+    const float cutoff = OsdRingCutoff(distance);
+
+    if (cutoff <= 0.0f)
+    {
+        return;
+    }
+
+    const float visibility = OsdRingVisibility(distance) * cutoff;
+    const float opacity = ring.m_opacity;
+    Color color =
+    {
+        .m_red = 0x78,
+        .m_green = 0x78,
+        .m_blue = 0x78,
+        .m_alpha = static_cast<u8>(0x60 * visibility * opacity),
+    };
+
+    u8 glow_alpha = 0;
+
+    if (!entry.m_enabled)
+    {
+        color =
+        {
+            .m_red = 0x38,
+            .m_green = 0x38,
+            .m_blue = 0x38,
+            .m_alpha = static_cast<u8>(0x40 * visibility * opacity),
+        };
+    }
+
+    if (index == ring.m_selection)
+    {
+        color =
+        {
+            .m_red = 0xff,
+            .m_green = 0xff,
+            .m_blue = 0xff,
+            .m_alpha = static_cast<u8>(0x80 * opacity),
+        };
+
+        glow_alpha = static_cast<u8>(0x80 * opacity);
+    }
+
+    // A disabled row can be selected to read why; its highlight stays muted.
+    if (index == ring.m_selection && !entry.m_enabled)
+    {
+        color =
+        {
+            .m_red = 0x90,
+            .m_green = 0x90,
+            .m_blue = 0x90,
+            .m_alpha = static_cast<u8>(0x70 * opacity),
+        };
+
+        glow_alpha = static_cast<u8>(0x30 * opacity);
+    }
+
+    const u16 x = static_cast<u16>(osd_ring_left + ring.m_shift + OsdRingOffset(distance));
+    const u16 y = static_cast<u16>(osd_ring_y + offset);
+    DrawRingLine(ring, entry.m_first, x, y, color, glow_alpha);
+
+    if (!entry.m_second.IsEmpty())
+    {
+        DrawRingLine(ring, entry.m_second, x, static_cast<u16>(y + osd_ring_line_spacing), color, glow_alpha);
     }
 }
 

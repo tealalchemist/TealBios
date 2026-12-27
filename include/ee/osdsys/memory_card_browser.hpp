@@ -56,7 +56,9 @@ struct MemoryCardSave
     u8 m_modified_hour;
     u8 m_modified_minute;
     bool m_size_known;
-    u8 m_padding[445];
+    // Where the title's second line starts in m_title, or 0 for one line.
+    u8 m_title_break;
+    u8 m_padding[444];
 };
 
 static_assert(sizeof(MemoryCardSave) == 1024);
@@ -202,7 +204,6 @@ private:
     u32 m_icon_load_delay{};
     float m_menu_position{};
     float m_animation_time{};
-    float m_marquee_time{};
     float m_icon_transition{};
     static constexpr float default_icon_pitch = -0.18f;
     struct IconPreview

@@ -379,6 +379,7 @@ static void BuildSave(const osd_card_save_record& record, MemoryCardSave& save)
     const auto& name = save.m_directory_name;
     log_debug("Memory card entry: %s", name);
     memcpy(save.m_title, name, sizeof(name));
+    save.m_title_break = 0;
 
     if ((record.flags & OSD_CARD_RECORD_ICON_SYSTEM) == 0)
     {
@@ -389,9 +390,10 @@ static void BuildSave(const osd_card_save_record& record, MemoryCardSave& save)
 
     if (icon_system[icon_system_title] != 0)
     {
-        DecodeShiftJis(icon_system + icon_system_title, MemoryCardSave::encoded_title_bytes,
-                       ReadU16(icon_system + icon_system_title_line_break), save.m_title,
-                       sizeof(save.m_title));
+        static_assert(sizeof(save.m_title) <= 256, "m_title_break is a byte");
+        save.m_title_break = static_cast<u8>(DecodeShiftJis(
+            icon_system + icon_system_title, MemoryCardSave::encoded_title_bytes,
+            ReadU16(icon_system + icon_system_title_line_break), save.m_title, sizeof(save.m_title)));
     }
 
     log_debug("Save title: %s", save.m_title);
@@ -1038,7 +1040,6 @@ void MemoryCardBrowser::ShowSlot(u32 port)
     m_preview = {};
     m_icon_selection = m_selection;
     m_icon_transition = 0.0f;
-    m_marquee_time = 0.0f;
     m_icon_request = nullptr;
     m_icon_load_pending = false;
 
@@ -1075,7 +1076,6 @@ int MemoryCardBrowser::MoveSelection(int direction)
         return 0;
     }
 
-    m_marquee_time = 0.0f;
     m_icon_load_pending = false;
     m_icon_request = nullptr;
     return direction;
@@ -1279,8 +1279,7 @@ void MemoryCardBrowser::UpdatePreview(float idle_yaw, float stick_x, float stick
 
 void MemoryCardBrowser::AdvanceAnimation()
 {
-    // Under reduced motion icons hold their pose and long titles stay at
-    // their start; Details shows the whole title.
+    // Under reduced motion icons hold their pose.
     if (OsdReducedMotion())
     {
         return;
@@ -1291,11 +1290,6 @@ void MemoryCardBrowser::AdvanceAnimation()
     if (m_animation_time >= 600.0f)
     {
         m_animation_time -= 600.0f;
-    }
-
-    if (m_open)
-    {
-        m_marquee_time += 1.0f / 60.0f;
     }
 }
 

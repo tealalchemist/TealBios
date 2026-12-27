@@ -56,21 +56,23 @@ static bool AppendUtf8(u32 codepoint, char *text, u32 capacity, u32& length)
     return true;
 }
 
-void DecodeShiftJis(const volatile u8 *bytes, u32 byte_count,
-                    u16 line_break_offset, char *text, u32 capacity)
+u32 DecodeShiftJis(const volatile u8 *bytes, u32 byte_count,
+                   u16 line_break_offset, char *text, u32 capacity)
 {
     if (capacity == 0)
     {
-        return;
+        return 0;
     }
 
     u32 output = 0;
+    u32 second_line = 0;
 
     for (u32 input = 0; input < byte_count;)
     {
         if (line_break_offset > 0 && input == line_break_offset)
         {
             AppendUtf8(' ', text, capacity, output);
+            second_line = output;
         }
 
         const u8 first = bytes[input++];
@@ -134,6 +136,14 @@ void DecodeShiftJis(const volatile u8 *bytes, u32 byte_count,
     }
 
     text[output] = '\0';
+
+    // A break at or past the end leaves nothing on the second line.
+    if (second_line >= output)
+    {
+        return 0;
+    }
+
+    return second_line;
 }
 
 u32 DecodeUtf8(const char *text, usize remaining, usize *consumed)

@@ -1058,81 +1058,21 @@ static void DrawMenu(const gs_display_config& display, const Font& font,
         settings,
     };
 
-    const Color selected =
+    const OsdRing ring
     {
-        .m_red = 0xff,
-        .m_green = 0xff,
-        .m_blue = 0xff,
-        .m_alpha = static_cast<u8>(0x80 * opacity),
+        .m_display = display,
+        .m_font = font,
+        .m_count = ARRAY_SIZE(entries),
+        .m_selection = selection,
+        .m_position = menu_position,
+        .m_opacity = opacity,
     };
 
-    constexpr u32 entry_count = ARRAY_SIZE(entries);
-
-    for (u32 index = 0; index < entry_count; ++index)
+    // A disc that cannot boot can still be selected to read why.
+    DrawOsdRing(ring, [&](u32 index)
     {
-        const float ring_position = static_cast<float>(index)
-                                 - menu_position;
-        float distance;
-
-        if (ring_position < 0.0f)
-        {
-            distance = -ring_position;
-        }
-        else
-        {
-            distance = ring_position;
-        }
-
-        const float visibility = OsdRingVisibility(distance);
-
-        const u16 x = static_cast<u16>(osd_ring_left + OsdRingOffset(distance));
-        const u16 y = static_cast<u16>(220.0f + ring_position * 42.0f);
-
-        if (y >= display.height)
-        {
-            continue;
-        }
-
-        const Color normal =
-        {
-            .m_red = 0x78,
-            .m_green = 0x78,
-            .m_blue = 0x78,
-            .m_alpha = static_cast<u8>(0x60 * visibility * opacity),
-        };
-
-        const Color disabled =
-        {
-            .m_red = 0x38,
-            .m_green = 0x38,
-            .m_blue = 0x38,
-            .m_alpha = static_cast<u8>(0x40 * visibility * opacity),
-        };
-
-        // A disc that cannot boot can still be selected to read why.
-        const Color unavailable =
-        {
-            .m_red = 0x90,
-            .m_green = 0x90,
-            .m_blue = 0x90,
-            .m_alpha = static_cast<u8>(0x70 * opacity),
-        };
-
-        const bool enabled = index != 0 || disc.m_enabled;
-        Color entry_color = normal;
-        Color highlight = selected;
-        u8 glow_alpha = 0x80;
-
-        if (!enabled)
-        {
-            entry_color = disabled;
-            highlight = unavailable;
-            glow_alpha = 0x30;
-        }
-
-        DrawRingEntry(display, font, entries[index], x, y, index == selection,
-                      highlight, entry_color, glow_alpha);
-    }
+        return OsdRingEntry{.m_first = entries[index], .m_enabled = index != 0 || disc.m_enabled};
+    });
 
     if (selection == 0 && !disc.m_detail.IsEmpty())
     {
@@ -1364,39 +1304,22 @@ static void DrawSettingsRing(const gs_display_config& display, const Font& font,
                              const SettingId* settings, u32 count, u32 selection,
                              float position, u16 shift, float opacity)
 {
-    for (u32 index = 0; index < count; ++index)
+    const OsdRing ring
     {
-        const float offset = static_cast<float>(index) - position;
-        const float distance = Absolute(offset);
-        const float fade = OsdRingCutoff(distance);
+        .m_display = display,
+        .m_font = font,
+        .m_count = count,
+        .m_selection = selection,
+        .m_position = position,
+        .m_row_spacing = osd_settings_row_spacing,
+        .m_shift = static_cast<s16>(shift),
+        .m_opacity = opacity,
+    };
 
-        if (fade <= 0.0f)
-        {
-            continue;
-        }
-
-        const u16 x = static_cast<u16>(osd_ring_left + shift + OsdRingOffset(distance));
-        const u16 y = static_cast<u16>(220.0f + offset * 36.0f);
-
-        const Color selected =
-        {
-            .m_red = 0xff,
-            .m_green = 0xff,
-            .m_blue = 0xff,
-            .m_alpha = static_cast<u8>(0x80 * opacity),
-        };
-
-        const Color normal =
-        {
-            .m_red = 0x78,
-            .m_green = 0x78,
-            .m_blue = 0x78,
-            .m_alpha = static_cast<u8>(0x60 * OsdRingVisibility(distance) * fade * opacity),
-        };
-
-        DrawRingEntry(display, font, SettingName(settings[index]), x, y,
-                      index == selection, selected, normal, selected.m_alpha);
-    }
+    DrawOsdRing(ring, [&](u32 index)
+    {
+        return OsdRingEntry{.m_first = SettingName(settings[index])};
+    });
 }
 
 static void DrawDescription(const gs_display_config& display, const Font& font, SettingId setting,
@@ -1521,44 +1444,25 @@ void OsdUi::DrawSettings() const
         return;
     }
 
-    const Color header =
-    {
-        .m_red = 0xff,
-        .m_green = 0xff,
-        .m_blue = 0xff,
-        .m_alpha = static_cast<u8>(0x80 * opacity),
-    };
-
     const SettingId setting = ActiveSetting();
     DrawScreenTitle(display, font, SettingName(setting), opacity);
 
     char name_buffer[32];
-
-    for (u32 index = 0; index < ChoiceCount(); ++index)
+    const OsdRing ring
     {
-        const float offset = static_cast<float>(index) - m_choice_position;
-        const float distance = Absolute(offset);
-        const float fade = OsdRingCutoff(distance);
+        .m_display = display,
+        .m_font = font,
+        .m_count = ChoiceCount(),
+        .m_selection = m_choice,
+        .m_position = m_choice_position,
+        .m_row_spacing = osd_settings_row_spacing,
+        .m_opacity = opacity,
+    };
 
-        if (fade <= 0.0f)
-        {
-            continue;
-        }
-
-        const u16 x = static_cast<u16>(osd_ring_left + OsdRingOffset(distance));
-        const u16 y = static_cast<u16>(220.0f + offset * 36.0f);
-
-        const Color normal =
-        {
-            .m_red = 0xa0,
-            .m_green = 0xa0,
-            .m_blue = 0xa0,
-            .m_alpha = static_cast<u8>(0x70 * OsdRingVisibility(distance) * fade * opacity),
-        };
-
-        DrawRingEntry(display, font, ChoiceName(index, name_buffer, sizeof(name_buffer)), x, y,
-                      index == m_choice, header, normal, header.m_alpha);
-    }
+    DrawOsdRing(ring, [&](u32 index)
+    {
+        return OsdRingEntry{.m_first = ChoiceName(index, name_buffer, sizeof(name_buffer))};
+    });
 
     DrawDescription(display, font, setting, opacity);
     DrawHintBar(display, font, select_hint, opacity);

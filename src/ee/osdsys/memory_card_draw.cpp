@@ -285,151 +285,89 @@ static void DrawMemoryCardIcon(const gs_display_config& display,
     }
 }
 
-static void DrawMemoryCardMenu(const gs_display_config& display, const Font& font,
-                        u32 selection,
-                        float menu_position,
-                        const MemoryCardSave *saves, u32 save_count,
-                        float marquee_time, float opacity, s16 shift)
+// Whether a full-width space (U+3000) starts at offset.
+static bool WideSpaceAt(StringView line, usize offset)
 {
-    const Color selected_color =
+    constexpr char wide_space[] = "\xe3\x80\x80";
+    constexpr usize wide_space_bytes = sizeof(wide_space) - 1;
+
+    if (offset + wide_space_bytes > line.Size())
     {
-        .m_red = 0xff,
-        .m_green = 0xff,
-        .m_blue = 0xff,
-        .m_alpha = static_cast<u8>(0x80 * opacity),
-    };
-
-    // Long titles scroll inside a clipped area that starts where short ones do.
-    constexpr u16 fade_width = 32;
-    constexpr u16 viewport_width = 280;
-    constexpr u16 content_width = viewport_width - fade_width * 2;
-    const u16 viewport_left = static_cast<u16>(osd_ring_left - fade_width + shift);
-    const u16 viewport_right = viewport_left + viewport_width;
-
-    for (u32 index = 0; index < save_count; ++index)
-    {
-        const float ring_position = static_cast<float>(index)
-                                 - menu_position;
-        float distance;
-
-        if (ring_position < 0.0f)
-        {
-            distance = -ring_position;
-        }
-        else
-        {
-            distance = ring_position;
-        }
-
-        const float cutoff = OsdRingCutoff(distance);
-
-        if (cutoff <= 0.0f)
-        {
-            continue;
-        }
-
-        const float visibility = OsdRingVisibility(distance) * cutoff;
-        const u16 x = static_cast<u16>(osd_ring_left + shift + OsdRingOffset(distance));
-        const u16 y = static_cast<u16>(220.0f + ring_position * 42.0f);
-
-        const Color normal_color =
-        {
-            .m_red = 0x78,
-            .m_green = 0x78,
-            .m_blue = 0x78,
-            .m_alpha = static_cast<u8>(0x60 * visibility * opacity),
-        };
-
-        const StringView title{saves[index].m_title};
-        const u32 title_width = FontMeasureText(
-            &font, title.Data(), title.Size());
-
-        if (title_width <= content_width)
-        {
-            DrawRingEntry(display, font, title,
-                          x, y, index == selection,
-                          selected_color, normal_color);
-            continue;
-        }
-
-        float scroll_offset = 0.0f;
-
-        if (index == selection)
-        {
-            constexpr float start_hold = 1.25f;
-            constexpr float end_hold = 0.9f;
-            constexpr float pixels_per_second = 28.0f;
-            const float maximum_offset =
-                static_cast<float>(title_width - content_width);
-            const float scroll_duration = maximum_offset / pixels_per_second;
-            const float cycle_duration = start_hold + scroll_duration + end_hold;
-            float cycle_time = marquee_time;
-
-            while (cycle_time >= cycle_duration)
-            {
-                cycle_time -= cycle_duration;
-            }
-
-            if (cycle_time > start_hold)
-            {
-                scroll_offset = (cycle_time - start_hold) * pixels_per_second;
-
-                if (scroll_offset > maximum_offset)
-                {
-                    scroll_offset = maximum_offset;
-                }
-            }
-        }
-
-        const s16 ring_offset = static_cast<s16>(x) - osd_ring_left - shift;
-        const s16 title_x = static_cast<s16>(viewport_left + fade_width)
-                         + ring_offset
-                         - static_cast<s16>(scroll_offset);
-        gs_set_scissor(viewport_left, 0, viewport_right,
-                       display.height - 1);
-
-        if (index == selection)
-        {
-            constexpr Color glow =
-            {
-                .m_red = 0x80,
-                .m_green = 0x80,
-                .m_blue = 0x80,
-                .m_alpha = 0x80,
-            };
-
-            bool succeeded = FontDrawTextGlowFaded(
-                &display, &font, title.Data(), title.Size(), title_x, y, viewport_left, viewport_right,
-                fade_width, glow);
-
-            if (!succeeded)
-            {
-                panic("Failed to draw memory card title glow");
-            }
-
-            succeeded = FontDrawTextFaded(
-                &display, &font, title.Data(), title.Size(), title_x, y, viewport_left, viewport_right,
-                fade_width, selected_color);
-
-            if (!succeeded)
-            {
-                panic("Failed to draw memory card title");
-            }
-        }
-        else
-        {
-            const bool succeeded = FontDrawTextFaded(
-                &display, &font, title.Data(), title.Size(), title_x, y, viewport_left, viewport_right,
-                fade_width, normal_color);
-
-            if (!succeeded)
-            {
-                panic("Failed to draw memory card title");
-            }
-        }
-
-        gs_set_scissor(0, 0, display.width - 1, display.height - 1);
+        return false;
     }
+
+    for (usize index = 0; index < wide_space_bytes; ++index)
+    {
+        if (line[offset + index] != wide_space[index])
+        {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+// Drops spaces, including full-width ones, from both ends of a title line.
+static StringView TrimTitleLine(StringView line)
+{
+    constexpr usize wide_space_bytes = 3;
+
+    while (true)
+    {
+        const usize size = line.Size();
+
+        if (size > 0 && line[0] == ' ')
+        {
+            line = line.Substr(1, size - 1);
+        }
+        else if (size > 0 && line[size - 1] == ' ')
+        {
+            line = line.Substr(0, size - 1);
+        }
+        else if (WideSpaceAt(line, 0))
+        {
+            line = line.Substr(wide_space_bytes, size - wide_space_bytes);
+        }
+        else if (size >= wide_space_bytes && WideSpaceAt(line, size - wide_space_bytes))
+        {
+            line = line.Substr(0, size - wide_space_bytes);
+        }
+        else
+        {
+            return line;
+        }
+    }
+}
+
+// Splits a title at icon.sys's line break. A one-line title leaves second empty.
+static void SplitSaveTitle(const MemoryCardSave& save, StringView& first, StringView& second)
+{
+    const StringView title{save.m_title};
+    first = TrimTitleLine(title);
+    second = StringView{};
+
+    if (save.m_title_break == 0 || save.m_title_break > title.Size())
+    {
+        return;
+    }
+
+    first = TrimTitleLine(title.Substr(0, save.m_title_break));
+    second = TrimTitleLine(title.Substr(save.m_title_break, title.Size() - save.m_title_break));
+
+    // Some saves leave one line blank.
+    if (first.IsEmpty())
+    {
+        first = second;
+        second = StringView{};
+    }
+}
+
+// A save's row in the list: its title's two lines.
+static OsdRingEntry SaveRingEntry(const MemoryCardSave& save)
+{
+    OsdRingEntry entry;
+    SplitSaveTitle(save, entry.m_first, entry.m_second);
+    return entry;
 }
 
 void MemoryCardBrowser::Draw(float yaw, float pitch, float pulse_phase) const
@@ -526,6 +464,13 @@ static void DrawSlotTitle(const gs_display_config& display, const Font& font, u3
 
 void MemoryCardBrowser::DrawTitles(float pulse_phase, float opacity, u16 shift) const
 {
+    const auto& display = g_renderer->Display();
+    const u32 save_count = static_cast<u32>(Saves().Size());
+    const auto save_entry = [&](u32 index)
+    {
+        return SaveRingEntry(Saves()[index]);
+    };
+
     const auto cache_visible_titles = [&]()
     {
         if (HasSaves() && !g_renderer->CacheFontGlyphs(StringView{Saves()[m_selection].m_title}))
@@ -533,18 +478,20 @@ void MemoryCardBrowser::DrawTitles(float pulse_phase, float opacity, u16 shift) 
             return false;
         }
 
-        for (u32 index = 0; index < Saves().Size(); ++index)
+        bool cached = true;
+        ForEachOsdRingRow(save_count, m_menu_position, osd_ring_row_spacing, save_entry,
+                          [&](u32 index, const OsdRingEntry&, float offset)
         {
-            const float y = 220.0f + (static_cast<float>(index) - m_menu_position) * 42.0f;
-            const bool visible = y >= 0.0f && y < g_renderer->Display().height;
+            const float y = osd_ring_y + offset;
+            const bool visible = y >= 0.0f && y < display.height;
 
-            if (visible && !g_renderer->CacheFontGlyphs(StringView{Saves()[index].m_title}))
+            if (cached && visible && !g_renderer->CacheFontGlyphs(StringView{Saves()[index].m_title}))
             {
-                return false;
+                cached = false;
             }
-        }
+        });
 
-        return true;
+        return cached;
     };
 
     if (!cache_visible_titles())
@@ -553,7 +500,6 @@ void MemoryCardBrowser::DrawTitles(float pulse_phase, float opacity, u16 shift) 
         cache_visible_titles();
     }
 
-    const auto& display = g_renderer->Display();
     const Font font = UploadOsdFont(pulse_phase, opacity);
     DrawSlotTitle(display, font, m_port, opacity, shift);
 
@@ -565,9 +511,18 @@ void MemoryCardBrowser::DrawTitles(float pulse_phase, float opacity, u16 shift) 
 
     if (state == MemoryCardSlotState::Saves)
     {
-        DrawMemoryCardMenu(display, font, m_selection, m_menu_position, Saves().Data(),
-                           static_cast<u32>(Saves().Size()), m_marquee_time, list_opacity,
-                           list_shift);
+        const OsdRing ring
+        {
+            .m_display = display,
+            .m_font = font,
+            .m_count = save_count,
+            .m_selection = m_selection,
+            .m_position = m_menu_position,
+            .m_shift = list_shift,
+            .m_opacity = list_opacity,
+        };
+
+        DrawOsdRing(ring, save_entry);
     }
     else
     {
@@ -590,8 +545,8 @@ void MemoryCardBrowser::DrawTitles(float pulse_phase, float opacity, u16 shift) 
             text = StringView{"No memory card"};
         }
 
-        FontDrawText(&display, &font, text.Data(), text.Size(), osd_ring_left + list_shift, 220,
-                     color);
+        FontDrawText(&display, &font, text.Data(), text.Size(), osd_ring_left + list_shift,
+                     static_cast<u16>(osd_ring_y), color);
     }
 
     constexpr StringView saves_hint{OSD_HINT_CROSS " Details" OSD_HINT_GAP OSD_HINT_SLOTS
@@ -618,9 +573,9 @@ static void WriteDigits(char* text, u32 value, u32 digits)
     }
 }
 
-static u16 DrawWrappedSaveTitle(const gs_display_config& display, const Font& font,
-                                StringView title, u16 x, u16 y, u32 title_width,
-                                Color color, bool centered)
+static u16 DrawWrappedText(const gs_display_config& display, const Font& font,
+                           StringView title, u16 x, u16 y, u32 title_width,
+                           Color color, bool centered)
 {
     // Wrap at glyph boundaries so Japanese titles can break without spaces.
     for (usize start = 0; start < title.Size();)
@@ -676,6 +631,19 @@ static u16 DrawWrappedSaveTitle(const gs_display_config& display, const Font& fo
     }
 
     return y;
+}
+
+// Draws a save's title with its second line on a new row, wrapping either line
+// if it is too wide. Returns the y below the last row.
+static u16 DrawWrappedSaveTitle(const gs_display_config& display, const Font& font,
+                                const MemoryCardSave& save, u16 x, u16 y, u32 title_width,
+                                Color color, bool centered)
+{
+    StringView first;
+    StringView second;
+    SplitSaveTitle(save, first, second);
+    y = DrawWrappedText(display, font, first, x, y, title_width, color, centered);
+    return DrawWrappedText(display, font, second, x, y, title_width, color, centered);
 }
 
 // Copies text, replacing '#' with a memory card's number.
@@ -815,7 +783,7 @@ void MemoryCardBrowser::DrawDetails(float pulse_phase, float opacity, SaveDetail
 
         char text[48];
         DrawCenteredText(display, font, WithCardNumber(text, sizeof(text), question, card), center_x, 80, header);
-        DrawWrappedSaveTitle(display, font, title, center_x, 138, 560, normal, true);
+        DrawWrappedSaveTitle(display, font, save, center_x, 138, 560, normal, true);
 
         switch (view)
         {
@@ -841,7 +809,7 @@ void MemoryCardBrowser::DrawDetails(float pulse_phase, float opacity, SaveDetail
         return;
     }
 
-    const u16 y = DrawWrappedSaveTitle(display, font, title, label_x, 138, title_width, header, false);
+    const u16 y = DrawWrappedSaveTitle(display, font, save, label_x, 138, title_width, header, false);
     DrawHintBar(display, font, hint, opacity, 0, OSD_HINT_ICON);
 
     char size[] = "0000000KB";

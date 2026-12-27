@@ -34,11 +34,87 @@ void DrawCenteredText(const gs_display_config& display, const Font& font,
 void DrawMenuEntry(const gs_display_config& display, const Font& font,
                    StringView text, u16 x, u16 y, bool selected,
                    Color selected_color, Color normal_color, u8 glow_alpha = 0x80);
-// Ring rows are left-aligned at their position on the arc.
-void DrawRingEntry(const gs_display_config& display, const Font& font,
-                   StringView text, u16 left, u16 y, bool selected,
-                   Color selected_color, Color normal_color, u8 glow_alpha = 0x80);
 inline constexpr u16 osd_ring_left = 96;
+
+// Rings: vertical menus whose rows bend away along an arc around the selected
+// row, which sits at osd_ring_y. Rows are left-aligned at their place on the
+// arc.
+inline constexpr float osd_ring_y = 220.0f;
+inline constexpr float osd_ring_row_spacing = 42.0f;
+// Settings rows are packed closer.
+inline constexpr float osd_settings_row_spacing = 36.0f;
+// A row's second line adds this much to its height.
+inline constexpr float osd_ring_line_spacing = 24.0f;
+
+// One ring row. A disabled row is dimmed but can still be selected.
+struct OsdRingEntry
+{
+    StringView m_first;
+    StringView m_second{};
+    bool m_enabled = true;
+};
+
+struct OsdRing
+{
+    const gs_display_config& m_display;
+    const Font& m_font;
+    u32 m_count;
+    u32 m_selection;
+    // The selected row, fractional while the ring scrolls.
+    float m_position;
+    float m_row_spacing = osd_ring_row_spacing;
+    s16 m_shift = 0;
+    float m_opacity = 1.0f;
+};
+
+float OsdRingRowHeight(const OsdRingEntry& entry, float row_spacing);
+
+// Calls visit(index, entry, offset) for each of count rows in order, with
+// offset its y below the selected row's (negative above). position is the
+// selected row, as in OsdRing. entry_at(index) gives a row's OsdRingEntry, and
+// may be called more than once per row.
+template <typename EntryAt, typename Visit>
+void ForEachOsdRingRow(u32 count, float position, float row_spacing, EntryAt&& entry_at, Visit&& visit)
+{
+    // Scrolling moves through each row at its own height.
+    float selected_top = 0.0f;
+
+    for (u32 index = 0; index < count && position > 0.0f; ++index)
+    {
+        const float height = OsdRingRowHeight(entry_at(index), row_spacing);
+
+        if (position < 1.0f)
+        {
+            selected_top += position * height;
+            break;
+        }
+
+        selected_top += height;
+        position -= 1.0f;
+    }
+
+    float row_top = 0.0f;
+
+    for (u32 index = 0; index < count; ++index)
+    {
+        const OsdRingEntry entry = entry_at(index);
+        visit(index, entry, row_top - selected_top);
+        row_top += OsdRingRowHeight(entry, row_spacing);
+    }
+}
+
+// Draws one row offset pixels below the selected row.
+void DrawOsdRingRow(const OsdRing& ring, u32 index, const OsdRingEntry& entry, float offset);
+
+template <typename EntryAt>
+void DrawOsdRing(const OsdRing& ring, EntryAt&& entry_at)
+{
+    ForEachOsdRingRow(ring.m_count, ring.m_position, ring.m_row_spacing, entry_at,
+                      [&](u32 index, const OsdRingEntry& entry, float offset)
+    {
+        DrawOsdRingRow(ring, index, entry, offset);
+    });
+}
 
 // Moving into a submenu: the outer menu fades out over the first half, then
 // the submenu fades in, sliding from the right. Leaving plays it backwards.
