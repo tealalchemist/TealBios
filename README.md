@@ -41,8 +41,7 @@ removing it.
 
 ## Legal and content protection
 
-See [LEGAL.md](LEGAL.md) for affiliation, development, licensing, and
-third-party notices.
+See [LEGAL.md](LEGAL.md) for affiliation, development, and licensing.
 
 ## Building
 
@@ -50,8 +49,29 @@ See [BUILDING.md](BUILDING.md). Code conventions are in
 [CODE_STYLE.md](CODE_STYLE.md), and [CONTRIBUTING.md](CONTRIBUTING.md)
 covers bug reports and merge requests.
 
+## Credits
+
+- **[DobieStation](https://github.com/PSI-Rockin/DobieStation):** the PS2
+  emulator TealBios is developed and tested with.
+- **[PS2tek](https://psi-rockin.github.io/ps2tek/):** PS2 hardware
+  documentation, used as a reference throughout development.
+
+Third-party material included in TealBios remains under its own license:
+
+- **Zen Maru Gothic:** SIL Open Font License 1.1. Its glyphs are rasterized
+  into the system ROM. See [its license](res/fonts/zen-maru-gothic/OFL.txt).
+- **VSCO 2 Community Edition:** CC0 1.0. The intro uses edited cello and
+  violin recordings. See [source recordings](res/audio/README.md) and the
+  [license](res/audio/VSCO-2-CE-CC0.txt).
+- **Retractable Pen Click In Out** by dslrguide is licensed under CC0 1.0 and
+  used for menu cues. See the [audio sources](res/audio/README.md).
+- **Kenney Input Prompts:** CC0 1.0. The PlayStation and Xbox button prompt
+  fonts in `res/fonts/kenney-input-prompts/` come from
+  [Input Prompts](https://kenney.nl/assets/input-prompts), and their glyphs
+  are rasterized into the OSD font. See the [font notes](res/fonts/BUILDING.md).
+
 ## License
 
 TealBios is licensed under [MIT No Attribution](LICENSE.txt). Credit is appreciated and optional.
 
-See [LEGAL.md](LEGAL.md) for provenance and third-party notices.
+See [LEGAL.md](LEGAL.md) for provenance, and [Credits](#credits) for third-party material.

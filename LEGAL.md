@@ -54,23 +54,8 @@ unavailable.
 ## License
 
 Unless otherwise noted, original TealBios code is licensed under the MIT No
-Attribution (`MIT-0`) license. See [LICENSE.txt](LICENSE.txt).
-
-## Third-party material
-
-Third-party material remains under its own license:
-
-- **Zen Maru Gothic:** SIL Open Font License 1.1. Its glyphs are rasterized
-  into the system ROM. See [its license](res/fonts/zen-maru-gothic/OFL.txt).
-- **VSCO 2 Community Edition:** CC0 1.0. The intro uses edited cello and
-  violin recordings. See [source recordings](res/audio/README.md) and the
-  [license](res/audio/VSCO-2-CE-CC0.txt).
-- **Retractable Pen Click In Out** by dslrguide is licensed under CC0 1.0 and
-  used for menu cues. See the [audio sources](res/audio/README.md).
-- **Kenney Input Prompts:** CC0 1.0. The PlayStation and Xbox button prompt
-  fonts in `res/fonts/kenney-input-prompts/` come from
-  [Input Prompts](https://kenney.nl/assets/input-prompts), and their glyphs
-  are rasterized into the OSD font. See the [font notes](res/fonts/BUILDING.md).
+Attribution (`MIT-0`) license. See [LICENSE.txt](LICENSE.txt). Third-party
+material remains under its own license; see [Credits](README.md#credits).
 
 ## Contributions
 
