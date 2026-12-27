@@ -504,11 +504,11 @@ games:
     version: "00.10"
     serial: SLPS-25710
 
-  - game: "The King of Fighters '98 - Ultimate Match"
-    region: US
+  - game: "The King of Fighters '94 - Re-Bout"
+    region: JP
     status: In-Game
-    version: "00.37"
-    serial: SLUS-21816
+    version: "00.41"
+    serial: SLPS-25448
 
   - game: "Kingdom Hearts"
     region: US
@@ -536,6 +536,12 @@ games:
     serial: SLUS-21757
     link: "https://psxdatacenter.com/psx2/games2/SLUS-21757.html"
     notes: "Tested with an existing save. Creating a new save hung on 00.17."
+
+  - game: "L2 - Love x Loop"
+    region: JP
+    status: In-Game
+    version: "00.41"
+    serial: SLPM-55191
 
   - game: "Lego Batman - The Videogame"
     region: US
@@ -583,6 +589,13 @@ games:
     status: In-Game
     version: "00.32"
     serial: SLUS-21355
+
+  - game: "Michigan"
+    region: JP
+    status: In-Game
+    version: "00.41"
+    serial: SLPM-65480
+    link: "https://psxdatacenter.com/psx2/games2/SLPM-65480.html"
 
   - game: "MLB Power Pros 2008"
     region: US
@@ -722,6 +735,12 @@ games:
     version: "00.12"
     serial: SLPM-65680
 
+  - game: "Sega Ages 2500 Series Vol. 12 - Puyo Puyo Tsuu Perfect Set"
+    region: JP
+    status: In-Game
+    version: "00.41"
+    serial: SLPM-62400
+
   - game: "Radio Helicopter II"
     region: PAL
     status: Title
@@ -828,6 +847,13 @@ games:
     version: "00.37"
     serial: SLUS-21928
     link: "https://psxdatacenter.com/psx2/games2/SLUS-21928.html"
+
+  - game: "Sega Ages 2500 Series Vol. 27 - Panzer Dragoon"
+    region: JP
+    status: In-Game
+    version: "00.41"
+    serial: SLPM-62718
+    link: "https://psxdatacenter.com/psx2/games2/SLPM-62718.html"
 
   - game: "Seek and Destroy"
     region: US
@@ -975,6 +1001,86 @@ games:
     version: "00.39"
     serial: SLPM-65438
     link: "https://psxdatacenter.com/psx2/games2/SLPM-65438.html"
+
+  - game: "Star Wars - Racer Revenge"
+    region: US
+    status: In-Game
+    version: "00.41"
+    serial: SLUS-20268
+    link: "https://psxdatacenter.com/psx2/games2/SLUS-20268.html"
+
+  - game: "Steambot Chronicles"
+    region: US
+    status: In-Game
+    version: "00.41"
+    serial: SLUS-21344
+    link: "https://psxdatacenter.com/psx2/games2/SLUS-21344.html"
+    notes: "Tutorial tested."
+
+  - game: "Stolen"
+    region: US
+    status: In-Game
+    version: "00.41"
+    serial: SLUS-21099
+
+  - game: "Street Fighter Alpha Anthology"
+    region: US
+    status: Title
+    version: "00.41"
+    serial: SLUS-21317
+    notes: "Crashes when selecting a game."
+
+  - game: "Street Fighter EX3"
+    region: US
+    status: In-Game
+    version: "00.41"
+    serial: SLUS-20130
+    link: "https://psxdatacenter.com/psx2/games2/SLUS-20130.html"
+
+  - game: "The Suffering"
+    region: US
+    status: In-Game
+    version: "00.41"
+    serial: SLUS-20636
+    link: "https://psxdatacenter.com/psx2/games2/SLUS-20636.html"
+
+  - game: "The Suffering - Ties That Bind"
+    region: US
+    status: In-Game
+    version: "00.41"
+    serial: SLUS-21189
+
+  - game: "Suikoden III"
+    region: US
+    status: In-Game
+    version: "00.41"
+    serial: SLUS-20387
+
+  - game: "Super Robot Taisen Original Generations"
+    region: JP
+    status: In-Game
+    version: "00.41"
+    serial: SLPS-25733
+
+  - game: "Tales of Rebirth"
+    region: JP
+    status: In-Game
+    version: "00.41"
+    serial: SLPS-25450
+    link: "https://psxdatacenter.com/psx2/games2/SLPS-25450.html"
+
+  - game: "Tales of the Abyss"
+    region: US
+    status: In-Game
+    version: "00.41"
+    serial: SLUS-21386
+    link: "https://psxdatacenter.com/psx2/games2/SLUS-21386.html"
+
+  - game: "Tekken 5"
+    region: US
+    status: In-Game
+    version: "00.41"
+    serial: SLUS-21059
 
   - game: "Theme Park - Rollercoaster"
     region: US
