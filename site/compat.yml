@@ -149,8 +149,8 @@ games:
 
   - game: "The Chronicles of Narnia - Prince Caspian"
     region: US
-    status: Title
-    version: "00.17"
+    status: In-Game
+    version: "00.41"
     serial: SLUS-21756
 
   - game: "Coraline"
@@ -161,8 +161,8 @@ games:
 
   - game: "Crash Nitro Kart"
     region: US
-    status: Title
-    version: "00.17"
+    status: In-Game
+    version: "00.41"
     serial: SLUS-20649
     link: "https://psxdatacenter.com/psx2/games2/SLUS-20649.html"
 
@@ -243,14 +243,14 @@ games:
   - game: "Dr. Muto"
     region: US
     status: In-Game
-    version: "00.17"
+    version: "00.41"
     serial: SLUS-20458
     link: "https://psxdatacenter.com/psx2/games2/SLUS-20458.html"
 
   - game: "Dragon Quest VIII - Journey of the Cursed King"
     region: US
-    status: Title
-    version: "00.14"
+    status: In-Game
+    version: "00.41"
     serial: SLUS-21207
     link: "https://psxdatacenter.com/psx2/games2/SLUS-21207.html"
 
@@ -267,13 +267,6 @@ games:
     version: "00.37"
     serial: SLUS-20463
 
-  - game: "Dynasty Warriors 3"
-    region: US
-    status: Title
-    version: "00.10"
-    serial: SLUS-20277
-    link: "https://psxdatacenter.com/psx2/games2/SLUS-20277.html"
-
   - game: "Erementar Gerad - Matoe Suifu no Ken"
     region: JP
     status: In-Game
@@ -283,8 +276,8 @@ games:
 
   - game: "Evangelion - Jo"
     region: JP
-    status: Title
-    version: "00.17"
+    status: In-Game
+    version: "00.41"
     serial: SLPS-25932
 
   - game: "Evil Dead - A Fistful of Boomstick"
@@ -309,8 +302,8 @@ games:
 
   - game: "Final Fantasy XII"
     region: JP
-    status: Title
-    version: "00.17"
+    status: In-Game
+    version: "00.41"
     serial: SLPM-66320
     link: "https://psxdatacenter.com/psx2/games2/SLPM-66320.html"
 
@@ -322,9 +315,10 @@ games:
 
   - game: "From Software First Previews"
     region: JP
-    status: Title
-    version: "00.12"
+    status: In-Game
+    version: "00.41"
     serial: SLPM-60102
+    notes: "The Evergrace trial was tested. The other items are trailers."
 
   - game: "Fullmetal Alchemist 2 - Curse of the Crimson Elixir"
     region: US
@@ -361,7 +355,7 @@ games:
   - game: "The Godfather [Limited Edition]"
     region: US
     status: In-Game
-    version: "00.18"
+    version: "00.41"
     serial: SLUS-21406
     link: "https://psxdatacenter.com/psx2/games2/SLUS-21406.html"
 
@@ -375,21 +369,21 @@ games:
   - game: "Grand Theft Auto III"
     region: US
     status: In-Game
-    version: "00.10"
+    version: "00.41"
     serial: SLUS-20062
     link: "https://psxdatacenter.com/psx2/games2/SLUS-20062.html"
 
   - game: "Grand Theft Auto - Vice City"
     region: US
     status: In-Game
-    version: "00.10"
+    version: "00.41"
     serial: SLUS-20552
     link: "https://psxdatacenter.com/psx2/games2/SLUS-20552.html"
 
   - game: "Grand Theft Auto - San Andreas"
     region: US
     status: In-Game
-    version: "00.10"
+    version: "00.41"
     serial: SLUS-20946
 
   - game: "Gran Turismo 4"
@@ -401,9 +395,9 @@ games:
   - game: "Hasbro - Family Game Night"
     region: US
     status: Boot
-    version: "00.29"
+    version: "00.41"
     serial: SLUS-21805
-    notes: "Reaches the save screens, then crashes."
+    notes: "Hangs during startup."
 
   - game: "Haunting Ground"
     region: US
@@ -481,8 +475,8 @@ games:
 
   - game: "JoJo no Kimyou na Bouken - Phantom Blood"
     region: JP
-    status: Title
-    version: "00.10"
+    status: In-Game
+    version: "00.41"
     serial: SLPS-25686
 
   - game: "Jonny Moseley - Mad Trix"
@@ -500,8 +494,8 @@ games:
 
   - game: "K-1 World GP 2006"
     region: JP
-    status: Title
-    version: "00.10"
+    status: In-Game
+    version: "00.41"
     serial: SLPS-25710
 
   - game: "The King of Fighters '94 - Re-Bout"
@@ -532,10 +526,10 @@ games:
   - game: "DreamWorks' Kung Fu Panda"
     region: US
     status: Title
-    version: "00.24"
+    version: "00.41"
     serial: SLUS-21757
     link: "https://psxdatacenter.com/psx2/games2/SLUS-21757.html"
-    notes: "Tested with an existing save. Creating a new save hung on 00.17."
+    notes: "Hangs when formatting a memory card."
 
   - game: "L2 - Love x Loop"
     region: JP
@@ -719,8 +713,8 @@ games:
 
   - game: "Powerdrome"
     region: US
-    status: Title
-    version: "00.12"
+    status: In-Game
+    version: "00.41"
     serial: SLUS-20978
 
   - game: "The Powerpuff Girls - Relish Rampage"
@@ -731,8 +725,8 @@ games:
 
   - game: "Tennis no Oji-Sama - Saikyou Team o Kessei Seyo!"
     region: JP
-    status: Title
-    version: "00.12"
+    status: In-Game
+    version: "00.41"
     serial: SLPM-65680
 
   - game: "Sega Ages 2500 Series Vol. 12 - Puyo Puyo Tsuu Perfect Set"
@@ -743,8 +737,8 @@ games:
 
   - game: "Radio Helicopter II"
     region: PAL
-    status: Title
-    version: "00.12"
+    status: In-Game
+    version: "00.41"
     serial: SLES-53821
     notes: "Tested in 60 Hz mode."
 
@@ -804,8 +798,8 @@ games:
 
   - game: "Rogue Galaxy"
     region: US
-    status: Title
-    version: "00.18"
+    status: In-Game
+    version: "00.41"
     serial: SCUS-97490
     link: "https://psxdatacenter.com/psx2/games2/SCUS-97490.html"
 
@@ -922,7 +916,7 @@ games:
   - game: "Sly 3 - Honor Among Thieves"
     region: US
     status: In-Game
-    version: "00.18"
+    version: "00.41"
     serial: SCUS-97464
     link: "https://psxdatacenter.com/psx2/games2/SCUS-97464.html"
 
@@ -956,18 +950,17 @@ games:
 
   - game: "Soul Calibur III"
     region: US
-    status: Boot
-    version: "00.29"
+    status: In-Game
+    version: "00.41"
     serial: SLUS-21216
     link: "https://psxdatacenter.com/psx2/games2/SLUS-21216.html"
-    notes: "Controller input doesn't respond, so the intro movie can't be skipped."
 
   - game: "Speed Kings"
     region: PAL
     status: Boot
     version: "00.29"
     serial: SLES-50848
-    notes: "Hangs on the loading screen with both TealBios and the stock BIOS."
+    notes: "An emulator issue: it doesn't boot without a patch, with any BIOS. The patched game hasn't been tested."
 
   - game: "Spider-Man 2"
     region: US
@@ -991,8 +984,8 @@ games:
 
   - game: "SSX - On Tour"
     region: US
-    status: Title
-    version: "00.18"
+    status: In-Game
+    version: "00.41"
     serial: SLUS-21278
 
   - game: "Star Ocean - Till the End of Time - Director's Cut"
@@ -1217,5 +1210,6 @@ games:
   - game: "Shin Sangoku Musou 2"
     region: TW
     status: Title
-    version: "00.29"
+    version: "00.41"
     serial: SLPM-65163
+    notes: "Reaches gameplay. Held at Title until it is compared with the stock BIOS."
