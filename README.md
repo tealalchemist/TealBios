@@ -1,6 +1,6 @@
 # TealBios
 
-![TealBios](res/TealBios.png)
+![TealBios](res/TealBios.webp)
 
 Download TealBios, set it up in PCSX2 and check game compatibility at
 [tealbios.com](https://tealbios.com).
