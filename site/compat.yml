@@ -473,6 +473,12 @@ games:
     serial: SCUS-97429
     link: "https://psxdatacenter.com/psx2/games2/SCUS-97429.html"
 
+  - game: "Jimmy Neutron - Boy Genius - Jet Fusion"
+    region: US
+    status: In-Game
+    version: "00.41"
+    serial: SLUS-20696
+
   - game: "JoJo no Kimyou na Bouken - Phantom Blood"
     region: JP
     status: In-Game
