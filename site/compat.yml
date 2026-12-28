@@ -1055,6 +1055,13 @@ games:
     version: "00.41"
     serial: SLUS-20387
 
+  - game: "Super Monkey Ball Adventure"
+    region: US
+    status: In-Game
+    version: "00.41"
+    serial: SLUS-21272
+    link: "https://psxdatacenter.com/psx2/games2/SLUS-21272.html"
+
   - game: "Super Robot Taisen Original Generations"
     region: JP
     status: In-Game
