@@ -56,7 +56,12 @@ void Cdvd::Update(ee_sif_command_context& sif, bool allow_rpc)
 
             if (state == EE_CDVD_MEDIA_READY && (flags & OSD_DISC_READY) == 0)
             {
-                state = EE_CDVD_MEDIA_DETECTING;
+                // The drive reports busy while it reads. A disc already reported
+                // ready stays ready until its media type changes.
+                if (m_media_state != EE_CDVD_MEDIA_READY || media_type != m_media_type)
+                {
+                    state = EE_CDVD_MEDIA_DETECTING;
+                }
             }
 
             SetMedia(media_type, state);
