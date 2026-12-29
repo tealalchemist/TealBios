@@ -15,7 +15,11 @@
 .section .text.start, "ax"
 .globl _start
 _start:
-    beq $zero, $zero, _start
+    // Street Fighter Alpha Anthology adds the word at 0x80000 to
+    // its overlay entry point. Stock EENULL starts with a zero word.
+    sll $zero, $zero, 0
+.Lidle:
+    beq $zero, $zero, .Lidle
     sll $zero, $zero, 0
 
 .org EE_NULL_CALLBACK_OFFSET

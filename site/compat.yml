@@ -1024,10 +1024,9 @@ games:
 
   - game: "Street Fighter Alpha Anthology"
     region: US
-    status: Title
-    version: "00.41"
+    status: In-Game
+    version: "00.42"
     serial: SLUS-21317
-    notes: "Crashes when selecting a game."
 
   - game: "Street Fighter EX3"
     region: US
