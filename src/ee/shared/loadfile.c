@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT-0
 
 #include <ee/shared/loadfile.h>
-#include <ee/shared/memory.h>
+#include <ee/runtime/memory.h>
 #include <ee/hw/addresses.h>
 #define LOG_COMPONENT "LOADFILE"
 #include <common/log.h>

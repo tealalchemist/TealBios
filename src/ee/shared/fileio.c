@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Teal Alchemist
 // SPDX-License-Identifier: MIT-0
 
-#include <ee/shared/memory.h>
+#include <ee/runtime/memory.h>
 #include <ee/shared/fileio.h>
 #include <ee/hw/addresses.h>
 #include <ee/shared/unaligned_read.h>

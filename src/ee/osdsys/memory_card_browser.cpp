@@ -5,7 +5,7 @@
 #include <common/log.h>
 #include <ee/hw/addresses.h>
 #include <ee/hw/mmio.h>
-#include <ee/shared/memory.h>
+#include <ee/runtime/memory.h>
 #include <ee/shared/sif.h>
 #include <ipc/memory_card.h>
 

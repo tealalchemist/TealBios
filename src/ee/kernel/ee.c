@@ -70,7 +70,7 @@ void kernel_restart_gs()
 
     qword packet = gif_tag(ARRAY_SIZE(registers), true, false, 0,
                            GIF_FORMAT_PACKED, 1, GIF_REG_A_D);
-    kernel_write_fifo(EE_GIF_FIFO, &packet, 1);
+    ee_fifo_write(EE_GIF_FIFO, &packet, 1);
 
     for (u32 i = 0; i < ARRAY_SIZE(registers); ++i)
     {
@@ -80,7 +80,7 @@ void kernel_restart_gs()
         }
 
         packet = gif_ad(0, registers[i]);
-        kernel_write_fifo(EE_GIF_FIFO, &packet, 1);
+        ee_fifo_write(EE_GIF_FIFO, &packet, 1);
     }
 
     while ((ee_mmio_read32(GIF_STAT) & GIF_STAT_FIFO_COUNT_MASK) != 0)
@@ -98,22 +98,6 @@ void kernel_reset_interrupts(u32 keep)
     const u32 clear = EE_INTC_LINES & ~keep;
     ee_mmio_write32(stat, ee_mmio_read32(stat) & clear);
     ee_mmio_write32(mask, ee_mmio_read32(mask) & clear);
-}
-
-void kernel_write_fifo(uptr fifo, const void *data, u32 count)
-{
-    const u8 *bytes = data;
-
-    for (u32 i = 0; i < count; ++i)
-    {
-        __asm__ volatile(".set push\n\t"
-                         ".set noreorder\n\t"
-                         ".set nomacro\n\t"
-                         "lq $8, 0(%0)\n\t"
-                         "sq $8, 0(%1)\n\t"
-                         ".set pop"
-                         :: "r"(bytes + i * 16), "r"(fifo) : "$8", "memory");
-    }
 }
 
 static void reset_dma()

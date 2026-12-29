@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Teal Alchemist
 # SPDX-License-Identifier: MIT-0
 
+add_subdirectory(runtime)
 add_subdirectory(shared)
 
 # EE executables, in the order of cmake/Modules.cmake.

@@ -19,6 +19,14 @@ converted when it is touched.
   `#include <iop/shared/boot_plan.h>`, never `#include "boot_plan.h"`.
   Generated headers follow the same rule.
 
+## EE libraries
+
+- `ee_runtime` holds the C runtime functions GCC may call on its own, such
+  as `memcpy` and `memset`. Its code makes no syscalls and keeps no state, so
+  the kernel can call it, including from exception handlers.
+- `ee_shared` holds code for EE programs that run under the kernel. It may
+  make syscalls, so the kernel must not link it.
+
 ## Layout
 
 - Each component under `src/<cpu>/` keeps its headers in the matching
@@ -245,6 +253,8 @@ static void receive_bind(void *packet_data, MAYBE_UNUSED void *argument)
 - Use the helpers in `include/<cpu>/hw/cop0.h` for coprocessor 0 registers
   rather than writing `mfc0` and `mtc0` inline. Add a helper there for a
   register that has none.
+- Use `ee_mmio_write128` and `ee_fifo_write` in `include/ee/hw/mmio.h` for
+  128-bit stores to hardware, rather than writing `lq` and `sq` inline.
 - Name constants in inline `asm` through operands rather than writing the
   number: `"addiu $v0, $zero, %[number]" :: [number] "i"(IOP_SYSCALL_SCHEDULE)`.
 - Headers included from assembly hold only `#define`s, so the assembler's

@@ -5,7 +5,7 @@
 
 #include <common/bit.h>
 #include <ee/hw/addresses.h>
-#include <ee/shared/memory.h>
+#include <ee/runtime/memory.h>
 
 static constexpr u32 bind_retries = 3;
 

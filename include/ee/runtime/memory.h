@@ -7,8 +7,8 @@
 #include <common/types.h>
 
 // The standard memory functions, declared here because the build uses no C
-// library headers. EE programs link these from ee_shared; IOP modules import
-// them from SYSCLIB through <iop/sysclib/sysclib.h>.
+// library headers. EE programs and the kernel link these from ee_runtime; IOP
+// modules import them from SYSCLIB through <iop/sysclib/sysclib.h>.
 
 EXTERN_C_BEGIN
 

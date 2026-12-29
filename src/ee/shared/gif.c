@@ -10,18 +10,6 @@ enum
     GIF_FIFO_CAPACITY = 16
 };
 
-static inline void gif_fifo_write(const qword *value)
-{
-    uptr fifo = EE_GIF_FIFO;
-    __asm__ volatile(".set push\n\t"
-                     ".set noreorder\n\t"
-                     ".set nomacro\n\t"
-                     "lq $8, 0(%0)\n\t"
-                     "sq $8, 0(%1)\n\t"
-                     ".set pop"
-                     :: "r"(value), "r"(fifo) : "$8", "memory");
-}
-
 void gif_path3_reset()
 {
     ee_mmio_write32(GIF_CTRL, GIF_CTRL_RESET);
@@ -47,6 +35,6 @@ void gif_path3_submit(const qword *packet, usize count)
         {
         }
 
-        gif_fifo_write(&packet[index]);
+        ee_mmio_write128(EE_GIF_FIFO, &packet[index]);
     }
 }

@@ -56,7 +56,7 @@ void kernel_reset_vif1()
 
     ee_mmio_write32(EE_VIF1_BASE + EE_VIF_REGISTER_FBRST, EE_VIF_FBRST_RESET);
     ee_mmio_write32(EE_VIF1_BASE + EE_VIF_REGISTER_STAT, 0);
-    kernel_write_fifo(EE_VIF1_FIFO, commands, ARRAY_SIZE(commands));
+    ee_fifo_write(EE_VIF1_FIFO, commands, ARRAY_SIZE(commands));
     kernel_reset_interrupts(EE_INTC_VIF1);
 }
 
@@ -93,7 +93,7 @@ void kernel_reset_vif0()
                      "sync.p\n\t"
                      ".set pop"
                      : "=&r"(reset) :: "memory");
-    kernel_write_fifo(EE_VIF0_FIFO, commands, ARRAY_SIZE(commands));
+    ee_fifo_write(EE_VIF0_FIFO, commands, ARRAY_SIZE(commands));
     kernel_reset_interrupts(EE_INTC_VIF0);
 }
 

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT-0
 
 #include <common/compiler.h>
-#include <ee/shared/memory.h>
+#include <ee/runtime/memory.h>
 
 #include <ee/hw/addresses.h>
 #include <ee/kernel/syscall.h>

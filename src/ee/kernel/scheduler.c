@@ -7,6 +7,7 @@
 #include <ee/hw/cop0.h>
 #include <ee/kernel/syscall.h>
 #include <ee/kernel/thread_context.h>
+#include <ee/runtime/memory.h>
 
 void kernel_set_gs_crt(s16 interlace, u16 mode, s16 frame);
 
@@ -373,17 +374,8 @@ static bool start_thread(struct thread_record *thread, u32 argument, u32 status)
     struct thread_context *context =
         &thread_contexts[thread - kernel_threads];
 
-    for (u32 index = 0; index < THREAD_CONTEXT_SIZE / sizeof(u32); ++index)
-    {
-        ((u32 *)context)[index] = 0;
-    }
-
-    u32 *fpu = (u32 *)&kernel_thread_fpu[thread - kernel_threads];
-
-    for (u32 index = 0; index < THREAD_FPU_CONTEXT_SIZE / sizeof(u32); ++index)
-    {
-        fpu[index] = 0;
-    }
+    memset(context, 0, sizeof(*context));
+    memset(&kernel_thread_fpu[thread - kernel_threads], 0, sizeof(kernel_thread_fpu[0]));
 
     context->registers[4].low = argument;
     context->registers[28].low = thread->gp;
@@ -642,20 +634,7 @@ static struct thread_context *reschedule(struct thread_context *context)
 
     if (current->state != 0)
     {
-        // Copy aligned quadwords without a C runtime dependency.
-        const u8 *source = (const u8 *)context;
-        u8 *destination = (u8 *)&thread_contexts[running];
-        for (u32 offset = 0; offset < sizeof(*context); offset += sizeof(qword))
-        {
-            __asm__ volatile(".set push\n\t"
-                             ".set noreorder\n\t"
-                             ".set nomacro\n\t"
-                             "lq $8, 0(%0)\n\t"
-                             "sq $8, 0(%1)\n\t"
-                             ".set pop"
-                             :: "r"(source + offset), "r"(destination + offset)
-                             : "$8", "memory");
-        }
+        memcpy(&thread_contexts[running], context, sizeof(*context));
         context = &thread_contexts[running];
         current->context_address = (u32)(uptr)context;
     }

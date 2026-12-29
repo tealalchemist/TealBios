@@ -4,7 +4,7 @@
 #include <ee/osdsys/renderer.hpp>
 
 #include <common/log.h>
-#include <ee/shared/memory.h>
+#include <ee/runtime/memory.h>
 #include <ee/hw/addresses.h>
 #include <ee/hw/gif.h>
 #include <ee/hw/gs.h>

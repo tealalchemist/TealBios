@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Teal Alchemist
 // SPDX-License-Identifier: MIT-0
 
-#include <ee/shared/memory.h>
+#include <ee/runtime/memory.h>
 #include <ee/shared/sif.h>
 #include <ee/shared/sif_command.h>
 #include <ee/shared/sif_rpc.h>

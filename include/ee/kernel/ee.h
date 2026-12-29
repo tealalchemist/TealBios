@@ -12,9 +12,6 @@ s32 kernel_reset_ee(u32 mask);
 // in keep.
 void kernel_reset_interrupts(u32 keep);
 
-// Writes count quadwords from 16-byte aligned data to a FIFO.
-void kernel_write_fifo(uptr fifo, const void *data, u32 count);
-
 void kernel_reset_vif0();
 void kernel_reset_vif1();
 void kernel_reset_vu0();

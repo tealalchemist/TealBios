@@ -65,7 +65,7 @@ bool kernel_reset_ipu()
         return false;
     }
 
-    kernel_write_fifo(IPU_INPUT_FIFO, quantization, sizeof(quantization) / 16);
+    ee_fifo_write(IPU_INPUT_FIFO, quantization, sizeof(quantization) / 16);
 
     if (!send_command(IPU_CMD_SETIQ_INTRA) || !send_command(IPU_CMD_SETIQ_NON_INTRA))
     {
@@ -80,7 +80,7 @@ bool kernel_reset_ipu()
         palette[index] = gray | (gray << 5) | (gray << 10);
     }
 
-    kernel_write_fifo(IPU_INPUT_FIFO, palette, sizeof(palette) / 16);
+    ee_fifo_write(IPU_INPUT_FIFO, palette, sizeof(palette) / 16);
 
     if (!send_command(IPU_CMD_SETVQ) || !send_command(IPU_CMD_SETTH))
     {

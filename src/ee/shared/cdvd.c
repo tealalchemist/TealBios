@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT-0
 
 #include <ee/shared/cdvd.h>
-#include <ee/shared/memory.h>
+#include <ee/runtime/memory.h>
 #include <ee/hw/addresses.h>
 
 bool ee_cdvd_bind(ee_sif_command_context *command,
