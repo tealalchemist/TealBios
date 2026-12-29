@@ -22,8 +22,6 @@ files:
     source: EENULL
   - name: EELOADCNF
     source: EELOADCNF
-  - name: OSDCNF
-    source: OSDCNF
   - name: VERSTR
     source: VERSTR
   - name: IOPBTCONF
@@ -104,12 +102,8 @@ files:
     source: VBLANK.irx
   - name: CDVDMAN
     source: CDVDMAN.irx
-  - name: XCDVDMAN
-    source: CDVDMAN.irx
   - name: SIO2MAN
     source: SIO2MAN.irx
-  - name: XLOADFILE
-    source: LOADFILE.irx
   - name: REBOOT
     source: REBOOT.irx
   - name: UDNL

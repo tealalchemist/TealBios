@@ -66,7 +66,6 @@ set(TEALBIOS_EE_MODULES
     rdram/RDRAM
     eenull/EENULL
     eeloadcnf/EELOADCNF
-    osdcnf/OSDCNF
     ps2logo/PS2LOGO.elf
 )
 
