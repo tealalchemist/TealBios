@@ -899,11 +899,10 @@ games:
 
   - game: "Silent Hill 2"
     region: US
-    status: Title
-    version: "00.37"
+    status: In-Game
+    version: "00.43"
     serial: SLUS-20228
     link: "https://psxdatacenter.com/psx2/games2/SLUS-20228.html"
-    notes: "Freezes during the first in-game cutscene."
 
   - game: "Silent Hill 3"
     region: US

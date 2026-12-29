@@ -157,7 +157,16 @@ static s32 remove_handler(u32 *head, u32 id)
     *link = handler->next;
     handler->enabled = 0;
     handler->entry = 0;
-    return 0;
+
+    // SCPH-39001 returns the number of handlers left on the channel.
+    // Silent Hill 2 uses it to decide whether to re-enable VBlank after
+    // removing its cutscene handler.
+    s32 remaining = 0;
+    for (u32 next = *head; next != 0; next = kernel_interrupt_handlers[next].next)
+    {
+        ++remaining;
+    }
+    return remaining;
 }
 
 s32 kernel_interrupt_set_enabled(u32 id, u32 enabled)
