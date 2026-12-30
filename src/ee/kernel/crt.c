@@ -326,22 +326,17 @@ static const struct crt_timing crt_timings[] =
     },
 };
 
-extern u32 kernel_osd_config;
-
-// Bits of kernel_osd_config that SetGsCrt reads, named by position.
-enum
-{
-    OSD_CONFIG_BIT0 = 1u << 0,
-    OSD_CONFIG_BIT1 = 1u << 1,
-};
-
 // Firmware configuration defaults for the emulator's absent OSD device.
 static u64 osd_device_config = 0x40;
 
-// osd_device_config fields, named by position.
+// osd_device_config fields. The offset fields are named by position.
 enum
 {
-    OSD_DEVICE_MODE = 1,
+    OSD_DEVICE_GCONT = 1u << 0, // SMODE1.GCONT for SetGsCrt; SetOsdDeviceMode sets it.
+    OSD_DEVICE_VHP = 1u << 1, // SMODE1.VHP for SetGsCrt.
+    OSD_DEVICE_REGION_SHIFT = 3,
+    OSD_DEVICE_REGION_MASK = 7u << OSD_DEVICE_REGION_SHIFT,
+    OSD_DEVICE_REGION_PAL = 2, // Auto mode (0) picks PAL for this region value.
     OSD_DEVICE_OFFSET_X_FIRST = 12,
     OSD_DEVICE_OFFSET_Y_FIRST = 18,
     OSD_DEVICE_OFFSET_WIDTH = 6,
@@ -361,7 +356,7 @@ u32 kernel_get_osd_capabilities()
 
 u32 kernel_set_osd_device_mode(u32 mode)
 {
-    osd_device_config = (osd_device_config & ~(u64)OSD_DEVICE_MODE) | (mode & OSD_DEVICE_MODE);
+    osd_device_config = (osd_device_config & ~(u64)OSD_DEVICE_GCONT) | (mode & OSD_DEVICE_GCONT);
     return 0; // The emulator's OSD device has no encoder ID bytes.
 }
 
@@ -535,11 +530,16 @@ static void wait_for_crt_pll()
 
 void kernel_set_gs_crt(s16 interlace, u16 mode, s16 frame)
 {
-    const u32 config = kernel_osd_config;
+    const u32 config = osd_device_config;
     const bool timing_only = mode == GS_CRT_MODE_NTSC_TIMING_ONLY
                           || mode == GS_CRT_MODE_PAL_TIMING_ONLY;
+    const u32 region = (config & OSD_DEVICE_REGION_MASK) >> OSD_DEVICE_REGION_SHIFT;
 
-    if (mode == GS_CRT_MODE_AUTO || mode == GS_CRT_MODE_REGION_DEFAULT)
+    if (mode == GS_CRT_MODE_AUTO && region == OSD_DEVICE_REGION_PAL)
+    {
+        mode = GS_CRT_MODE_PAL;
+    }
+    else if (mode == GS_CRT_MODE_AUTO || mode == GS_CRT_MODE_REGION_DEFAULT)
     {
         mode = GS_CRT_MODE_NTSC; // SCPH-39001 default region.
     }
@@ -568,7 +568,7 @@ void kernel_set_gs_crt(s16 interlace, u16 mode, s16 frame)
                          || timing->family == CRT_DVD;
     u64 gcont;
 
-    if (config & OSD_CONFIG_BIT0)
+    if (config & OSD_DEVICE_GCONT)
     {
         gcont = GS_SMODE1_GCONT;
     }
@@ -618,7 +618,7 @@ void kernel_set_gs_crt(s16 interlace, u16 mode, s16 frame)
             smode1 |= GS_SMODE1_BIT37;
         }
 
-        if (config & OSD_CONFIG_BIT1)
+        if (config & OSD_DEVICE_VHP)
         {
             smode1 |= GS_SMODE1_VHP;
         }
