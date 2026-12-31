@@ -654,6 +654,315 @@ struct thread_context *kernel_reschedule_interrupt(struct thread_context *contex
     return reschedule(context);
 }
 
+// Thread syscalls take 0 to mean the calling thread.
+static u32 resolve_thread_id(u32 id)
+{
+    if (id == 0)
+    {
+        return kernel_running_thread;
+    }
+
+    return id;
+}
+
+static s32 delete_thread(u32 id)
+{
+    if (id > 1 && id < THREAD_LIMIT && kernel_threads[id].state == THREAD_DORMANT)
+    {
+        recycle_thread(id);
+        return (s32)id;
+    }
+
+    return -1;
+}
+
+static s32 start_dormant_thread(u32 id, u32 argument, u32 status)
+{
+    if (id > 1 && id < THREAD_LIMIT && start_thread(&kernel_threads[id], argument, status))
+    {
+        return (s32)id;
+    }
+
+    return -1;
+}
+
+static s32 exit_thread()
+{
+    if (kernel_running_thread > 1)
+    {
+        struct thread_record *current = &kernel_threads[kernel_running_thread];
+        current->priority = current->initial_priority;
+        current->state = THREAD_DORMANT;
+    }
+
+    return -1;
+}
+
+static s32 exit_delete_thread()
+{
+    if (kernel_running_thread > 1)
+    {
+        recycle_thread(kernel_running_thread);
+    }
+
+    return -1;
+}
+
+static s32 terminate_thread(u32 id)
+{
+    if (id <= 1 || id >= THREAD_LIMIT || id == kernel_running_thread)
+    {
+        return -1;
+    }
+
+    struct thread_record *thread = &kernel_threads[id];
+
+    if (thread->state == 0 || thread->state == THREAD_DORMANT)
+    {
+        return -1;
+    }
+
+    thread->priority = thread->initial_priority;
+    thread->state = THREAD_DORMANT;
+    thread->wait_type = 0;
+    thread->wait_semaphore = 0;
+    thread->wakeup_count = 0;
+    thread->context_address = 0;
+    return (s32)id;
+}
+
+static s32 change_thread_priority(u32 id, u32 priority)
+{
+    const u32 target = resolve_thread_id(id);
+
+    if (target >= THREAD_LIMIT || priority >= EE_THREAD_PRIORITY_COUNT || kernel_threads[target].state == 0)
+    {
+        return -1;
+    }
+
+    struct thread_record *thread = &kernel_threads[target];
+
+    if (thread->state == THREAD_DORMANT)
+    {
+        return -1;
+    }
+
+    const s32 previous = (s32)thread->priority;
+    thread->priority = priority;
+
+    if (thread->state == THREAD_READY)
+    {
+        enqueue_thread(thread);
+    }
+    else if (thread->state == THREAD_RUNNING)
+    {
+        // Forbidden Siren 2's alarm callback gives its request
+        // worker and main thread the same priority. SCPH-39001's
+        // iChangeThreadPriority removes and reinserts the running
+        // thread in the ready list. Preserve that order when the
+        // interrupt returns so the queued worker can run first.
+        thread->ready_order = ++kernel_ready_order;
+    }
+
+    return previous;
+}
+
+// The interrupt variant rotates the queue without yielding, so only the
+// thread variant passes yield.
+static s32 rotate_thread_ready_queue(u32 priority, bool yield)
+{
+    if (priority >= EE_THREAD_PRIORITY_COUNT)
+    {
+        return -1;
+    }
+
+    u32 first = 0;
+
+    for (u32 candidate = 1; candidate < next_unused_thread; ++candidate)
+    {
+        const struct thread_record *thread = &kernel_threads[candidate];
+
+        if (thread->state == THREAD_READY && thread->priority == priority)
+        {
+            if (first == 0 || (s32)(thread->ready_order - kernel_threads[first].ready_order) < 0)
+            {
+                first = candidate;
+            }
+        }
+    }
+
+    if (first != 0)
+    {
+        struct thread_record *current = &kernel_threads[kernel_running_thread];
+
+        if (yield && current->priority == priority)
+        {
+            enqueue_thread(current);
+        }
+        else
+        {
+            enqueue_thread(&kernel_threads[first]);
+        }
+    }
+
+    return (s32)priority;
+}
+
+static s32 release_wait_thread(u32 id)
+{
+    if (id == 0 || id >= THREAD_LIMIT || kernel_threads[id].state == 0)
+    {
+        return -1;
+    }
+
+    struct thread_record *thread = &kernel_threads[id];
+
+    if ((thread->state & THREAD_WAITING) != 0)
+    {
+        cancel_thread_wait(thread);
+    }
+
+    return (s32)id;
+}
+
+static s32 sleep_thread()
+{
+    struct thread_record *current = &kernel_threads[kernel_running_thread];
+
+    if (current->wakeup_count != 0)
+    {
+        --current->wakeup_count;
+    }
+    else
+    {
+        current->wait_type = THREAD_WAIT_SLEEP;
+        current->state = THREAD_WAITING;
+    }
+
+    return (s32)kernel_running_thread;
+}
+
+static s32 wakeup_thread(u32 id)
+{
+    if (id == 0 || id >= THREAD_LIMIT || id == kernel_running_thread)
+    {
+        return -1;
+    }
+
+    struct thread_record *thread = &kernel_threads[id];
+
+    if (thread->state == 0 || thread->state == THREAD_DORMANT)
+    {
+        return -1;
+    }
+
+    if ((thread->state & THREAD_WAITING) != 0 && thread->wait_type == THREAD_WAIT_SLEEP)
+    {
+        finish_thread_wait(thread);
+    }
+    else
+    {
+        ++thread->wakeup_count;
+    }
+
+    return (s32)id;
+}
+
+static s32 cancel_wakeup_thread(u32 id)
+{
+    const u32 target = resolve_thread_id(id);
+
+    if (target >= THREAD_LIMIT || kernel_threads[target].state == 0)
+    {
+        return -1;
+    }
+
+    const s32 count = (s32)kernel_threads[target].wakeup_count;
+    kernel_threads[target].wakeup_count = 0;
+    return count;
+}
+
+// A thread can observe its own suspended status before the next blocking
+// operation, so suspending the calling thread returns to it.
+static s32 suspend_thread(u32 id, bool *resume_caller)
+{
+    if (id == 0 || id >= THREAD_LIMIT)
+    {
+        return -1;
+    }
+
+    struct thread_record *thread = &kernel_threads[id];
+
+    if (thread->state != THREAD_READY && thread->state != THREAD_RUNNING && thread->state != THREAD_WAITING)
+    {
+        return -1;
+    }
+
+    thread->state = (thread->state & THREAD_WAITING) | THREAD_SUSPENDED;
+
+    if (id == kernel_running_thread)
+    {
+        *resume_caller = true;
+    }
+
+    return (s32)id;
+}
+
+static s32 resume_thread(u32 id)
+{
+    if (id == 0 || id >= THREAD_LIMIT)
+    {
+        return -1;
+    }
+
+    struct thread_record *thread = &kernel_threads[id];
+
+    if ((thread->state & THREAD_SUSPENDED) == 0)
+    {
+        return -1;
+    }
+
+    if ((thread->state & THREAD_WAITING) != 0)
+    {
+        thread->state = THREAD_WAITING;
+    }
+    else
+    {
+        enqueue_thread(thread);
+    }
+
+    return (s32)id;
+}
+
+// Acquiring an available semaphore returns to the caller without scheduling.
+// Otherwise WaitSema blocks the caller and the poll variants fail.
+static s32 wait_semaphore(u32 id, bool block, bool *resume_caller)
+{
+    if (!valid_semaphore(id))
+    {
+        return -1;
+    }
+
+    if (kernel_semas[id].count != 0)
+    {
+        --kernel_semas[id].count;
+        *resume_caller = true;
+        return (s32)id;
+    }
+
+    if (!block)
+    {
+        return -1;
+    }
+
+    struct thread_record *current = &kernel_threads[kernel_running_thread];
+    current->ready_order = ++kernel_ready_order;
+    current->wait_semaphore = id;
+    current->wait_type = THREAD_WAIT_SEMAPHORE;
+    current->state = THREAD_WAITING;
+    return (s32)id;
+}
+
 // Calls that go straight back to the calling thread. Any other call may
 // switch threads before it returns.
 static bool returns_to_caller(s32 call)
@@ -682,6 +991,7 @@ static bool returns_to_caller(s32 call)
     case EE_SYSCALL_REFER_SEMAPHORE_STATUS:
     case EE_SYSCALL_I_REFER_SEMAPHORE_STATUS:
     case EE_SYSCALL_I_DELETE_SEMAPHORE:
+    case EE_SYSCALL_I_SIGNAL_SEMAPHORE:
         return true;
     default:
         return false;
@@ -693,283 +1003,76 @@ struct thread_context *kernel_schedule(struct thread_context *context)
     const s32 call = (s32)context->registers[3].dwords[0];
     const u32 id = context->registers[4].dwords[0];
     const u32 value = context->registers[5].dwords[0];
-    struct thread_record *current = &kernel_threads[kernel_running_thread];
+    bool resume_caller = false;
     s32 result = -1;
 
     switch (call)
     {
     case EE_SYSCALL_SET_GS_CRT:
+        // SetGsCrt returns nothing, so v0 is left unchanged.
         kernel_set_gs_crt((s16)id, (u16)value, (s16)context->registers[6].dwords[0]);
         return context;
     case EE_SYSCALL_DELETE_THREAD:
-        if (id > 1 && id < THREAD_LIMIT && kernel_threads[id].state == THREAD_DORMANT)
-        {
-            recycle_thread(id);
-            result = (s32)id;
-        }
-
+        result = delete_thread(id);
         break;
     case EE_SYSCALL_START_THREAD:
-        if (id > 1 && id < THREAD_LIMIT && start_thread(&kernel_threads[id], value, context->status))
-        {
-            result = (s32)id;
-        }
-
+        result = start_dormant_thread(id, value, context->status);
         break;
     case EE_SYSCALL_EXIT_THREAD:
-        if (kernel_running_thread > 1)
-        {
-            current->priority = current->initial_priority;
-            current->state = THREAD_DORMANT;
-        }
-
+        result = exit_thread();
         break;
     case EE_SYSCALL_EXIT_DELETE_THREAD:
-        if (kernel_running_thread > 1)
-        {
-            recycle_thread(kernel_running_thread);
-        }
-
+        result = exit_delete_thread();
         break;
     case EE_SYSCALL_TERMINATE_THREAD:
     case EE_SYSCALL_I_TERMINATE_THREAD:
     case -EE_SYSCALL_I_TERMINATE_THREAD:
-        if (id > 1 && id < THREAD_LIMIT && id != kernel_running_thread)
-        {
-            if (kernel_threads[id].state != 0 && kernel_threads[id].state != THREAD_DORMANT)
-            {
-                kernel_threads[id].priority = kernel_threads[id].initial_priority;
-                kernel_threads[id].state = THREAD_DORMANT;
-                kernel_threads[id].wait_type = 0;
-                kernel_threads[id].wait_semaphore = 0;
-                kernel_threads[id].wakeup_count = 0;
-                kernel_threads[id].context_address = 0;
-                result = (s32)id;
-            }
-        }
-
+        result = terminate_thread(id);
         break;
     case EE_SYSCALL_CHANGE_THREAD_PRIORITY:
     case EE_SYSCALL_I_CHANGE_THREAD_PRIORITY:
     case -EE_SYSCALL_I_CHANGE_THREAD_PRIORITY:
-    {
-        u32 target;
-
-        if (id == 0)
-        {
-            target = kernel_running_thread;
-        }
-        else
-        {
-            target = id;
-        }
-
-        if (target < THREAD_LIMIT && value < EE_THREAD_PRIORITY_COUNT && kernel_threads[target].state != 0)
-        {
-            if (kernel_threads[target].state != THREAD_DORMANT)
-            {
-                result = (s32)kernel_threads[target].priority;
-                kernel_threads[target].priority = value;
-
-                if (kernel_threads[target].state == THREAD_READY)
-                {
-                    enqueue_thread(&kernel_threads[target]);
-                }
-                else if (kernel_threads[target].state == THREAD_RUNNING)
-                {
-                    // Forbidden Siren 2's alarm callback gives its request
-                    // worker and main thread the same priority. SCPH-39001's
-                    // iChangeThreadPriority removes and reinserts the running
-                    // thread in the ready list. Preserve that order when the
-                    // interrupt returns so the queued worker can run first.
-                    kernel_threads[target].ready_order = ++kernel_ready_order;
-                }
-            }
-        }
-
+        result = change_thread_priority(id, value);
         break;
-    }
     case EE_SYSCALL_ROTATE_THREAD_READY_QUEUE:
+        result = rotate_thread_ready_queue(id, true);
+        break;
     case EE_SYSCALL_I_ROTATE_THREAD_READY_QUEUE:
     case -EE_SYSCALL_I_ROTATE_THREAD_READY_QUEUE:
-    {
-        if (id >= EE_THREAD_PRIORITY_COUNT)
-        {
-            break;
-        }
-
-        u32 first = 0;
-
-        for (u32 candidate = 1; candidate < next_unused_thread; ++candidate)
-        {
-            const struct thread_record *thread = &kernel_threads[candidate];
-
-            if (thread->state == THREAD_READY && thread->priority == id)
-            {
-                if (first == 0 || (s32)(thread->ready_order - kernel_threads[first].ready_order) < 0)
-                {
-                    first = candidate;
-                }
-            }
-        }
-
-        if (first != 0)
-        {
-            // The interrupt variant rotates the queue without yielding.
-            if (call == EE_SYSCALL_ROTATE_THREAD_READY_QUEUE && current->priority == id)
-            {
-                enqueue_thread(current);
-            }
-            else
-            {
-                enqueue_thread(&kernel_threads[first]);
-            }
-        }
-
-        result = (s32)id;
+        result = rotate_thread_ready_queue(id, false);
         break;
-    }
     case EE_SYSCALL_REFER_THREAD_STATUS:
     case EE_SYSCALL_I_REFER_THREAD_STATUS:
     case -EE_SYSCALL_I_REFER_THREAD_STATUS:
-        u32 thread_id;
-
-        if (id == 0)
-        {
-            thread_id = kernel_running_thread;
-        }
-        else
-        {
-            thread_id = id;
-        }
-
-        result = refer_thread(thread_id,
-                              (u32 *)(uptr)value);
+        result = refer_thread(resolve_thread_id(id), (u32 *)(uptr)value);
         break;
     case EE_SYSCALL_RELEASE_WAIT_THREAD:
     case EE_SYSCALL_I_RELEASE_WAIT_THREAD:
     case -EE_SYSCALL_I_RELEASE_WAIT_THREAD:
-        if (id > 0 && id < THREAD_LIMIT && kernel_threads[id].state != 0)
-        {
-            struct thread_record *thread = &kernel_threads[id];
-
-            if ((thread->state & THREAD_WAITING) != 0)
-            {
-                cancel_thread_wait(thread);
-            }
-
-            result = (s32)id;
-        }
-
+        result = release_wait_thread(id);
         break;
     case EE_SYSCALL_SLEEP_THREAD:
-        if (current->wakeup_count != 0)
-        {
-            --current->wakeup_count;
-        }
-        else
-        {
-            current->wait_type = THREAD_WAIT_SLEEP;
-            current->state = THREAD_WAITING;
-        }
-
-        result = (s32)kernel_running_thread;
+        result = sleep_thread();
         break;
     case EE_SYSCALL_WAKEUP_THREAD:
     case EE_SYSCALL_I_WAKEUP_THREAD:
     case -EE_SYSCALL_I_WAKEUP_THREAD:
-    {
-        const u32 target = id;
-
-        if (target > 0 && target < THREAD_LIMIT && target != kernel_running_thread)
-        {
-            struct thread_record *thread = &kernel_threads[target];
-
-            if (thread->state != 0 && thread->state != THREAD_DORMANT)
-            {
-                if ((thread->state & THREAD_WAITING) != 0 && thread->wait_type == THREAD_WAIT_SLEEP)
-                {
-                    finish_thread_wait(thread);
-                }
-                else
-                {
-                    ++thread->wakeup_count;
-                }
-
-                result = (s32)target;
-            }
-        }
-
+        result = wakeup_thread(id);
         break;
-    }
     case EE_SYSCALL_CANCEL_WAKEUP_THREAD:
     case EE_SYSCALL_I_CANCEL_WAKEUP_THREAD:
     case -EE_SYSCALL_I_CANCEL_WAKEUP_THREAD:
-    {
-        u32 target;
-
-        if (id == 0)
-        {
-            target = kernel_running_thread;
-        }
-        else
-        {
-            target = id;
-        }
-
-        if (target < THREAD_LIMIT && kernel_threads[target].state != 0)
-        {
-            result = (s32)kernel_threads[target].wakeup_count;
-            kernel_threads[target].wakeup_count = 0;
-        }
-
+        result = cancel_wakeup_thread(id);
         break;
-    }
     case EE_SYSCALL_SUSPEND_THREAD:
     case EE_SYSCALL_I_SUSPEND_THREAD:
     case -EE_SYSCALL_I_SUSPEND_THREAD:
-        if (id > 0 && id < THREAD_LIMIT)
-        {
-            struct thread_record *thread = &kernel_threads[id];
-
-            if (thread->state == THREAD_READY || thread->state == THREAD_RUNNING || thread->state == THREAD_WAITING)
-            {
-                thread->state = (thread->state & THREAD_WAITING) | THREAD_SUSPENDED;
-                result = (s32)id;
-
-                // A thread can observe its own suspended status before
-                // the next blocking operation.
-                if (id == kernel_running_thread)
-                {
-                    context->registers[2].low = id;
-                    return context;
-                }
-            }
-        }
-
+        result = suspend_thread(id, &resume_caller);
         break;
     case EE_SYSCALL_RESUME_THREAD:
     case EE_SYSCALL_I_RESUME_THREAD:
     case -EE_SYSCALL_I_RESUME_THREAD:
-        if (id > 0 && id < THREAD_LIMIT)
-        {
-            struct thread_record *thread = &kernel_threads[id];
-
-            if ((thread->state & THREAD_SUSPENDED) != 0)
-            {
-                if ((thread->state & THREAD_WAITING) != 0)
-                {
-                    thread->state = THREAD_WAITING;
-                }
-                else
-                {
-                    enqueue_thread(thread);
-                }
-
-                result = (s32)id;
-            }
-        }
-
+        result = resume_thread(id);
         break;
     case EE_SYSCALL_CREATE_SEMAPHORE:
         result = create_semaphore((const u32 *)(uptr)id);
@@ -984,42 +1087,24 @@ struct thread_context *kernel_schedule(struct thread_context *context)
     case -EE_SYSCALL_I_REFER_SEMAPHORE_STATUS:
         result = refer_semaphore(id, (u32 *)(uptr)value);
         break;
+    case EE_SYSCALL_SIGNAL_SEMAPHORE:
     case EE_SYSCALL_I_SIGNAL_SEMAPHORE:
     case -EE_SYSCALL_I_SIGNAL_SEMAPHORE:
-        context->registers[2].low = (u64)(s64)signal_semaphore(id);
-        return context;
-    case EE_SYSCALL_SIGNAL_SEMAPHORE:
         result = signal_semaphore(id);
         break;
     case EE_SYSCALL_WAIT_SEMAPHORE:
+        result = wait_semaphore(id, true, &resume_caller);
+        break;
     case EE_SYSCALL_POLL_SEMAPHORE:
     case EE_SYSCALL_I_POLL_SEMAPHORE:
     case -EE_SYSCALL_I_POLL_SEMAPHORE:
-        if (valid_semaphore(id))
-        {
-            if (kernel_semas[id].count != 0)
-            {
-                --kernel_semas[id].count;
-                // Acquiring an available semaphore does not schedule.
-                context->registers[2].low = id;
-                return context;
-            }
-            else if (call == EE_SYSCALL_WAIT_SEMAPHORE)
-            {
-                current->ready_order = ++kernel_ready_order;
-                current->wait_semaphore = id;
-                current->wait_type = THREAD_WAIT_SEMAPHORE;
-                current->state = THREAD_WAITING;
-                result = (s32)id;
-            }
-        }
-
+        result = wait_semaphore(id, false, &resume_caller);
         break;
     }
 
     context->registers[2].low = (u64)(s64)result;
 
-    if (returns_to_caller(call))
+    if (resume_caller || returns_to_caller(call))
     {
         return context;
     }
