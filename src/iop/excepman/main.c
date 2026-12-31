@@ -44,7 +44,7 @@ struct exception_manager_state
 struct iop_module_identity _irx_id =
 {
     .name = "Exception_Manager",
-    .version = 0x0101,
+    .version = IOP_MODULE_MAKE_VERSION(1, 1),
 };
 
 extern void *iop_excepman_exports();

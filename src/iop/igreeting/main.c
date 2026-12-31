@@ -12,7 +12,7 @@
 struct iop_module_identity _irx_id =
 {
     .name = "tealbios_igreeting",
-    .version = 0x0100,
+    .version = IOP_MODULE_MAKE_VERSION(1, 0),
 };
 
 /* Bound to the BIOS stdio library by the generated IOP ABI table. */

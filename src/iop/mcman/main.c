@@ -214,7 +214,7 @@ static u8 parent_scratch[MC_ENTRY_SIZE] ALIGN(16);
 struct iop_module_identity _irx_id =
 {
     .name = "TealBios MCMAN",
-    .version = 0x0101,
+    .version = IOP_MODULE_MAKE_VERSION(1, 1),
 };
 
 extern void *iop_mcman_exports();

@@ -45,7 +45,7 @@ static struct elf_program_header program_headers[LOADFILE_PROGRAM_HEADER_BATCH];
 struct iop_module_identity _irx_id =
 {
     .name = "TealBios LOADFILE",
-    .version = 0x0101,
+    .version = IOP_MODULE_MAKE_VERSION(1, 1),
 };
 
 static int read_exact(int descriptor, void *destination, u32 size)

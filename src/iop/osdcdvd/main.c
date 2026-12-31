@@ -15,7 +15,7 @@
 struct iop_module_identity _irx_id =
 {
     .name = "OSDCDVD",
-    .version = 0x0100,
+    .version = IOP_MODULE_MAKE_VERSION(1, 0),
 };
 
 u32 osd_disc_settings_rpc(int function, const u32 *words, u32 size);

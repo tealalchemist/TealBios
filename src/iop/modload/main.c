@@ -34,7 +34,7 @@ enum
 struct iop_module_identity _irx_id =
 {
     .name = "TealBios MODLOAD",
-    .version = 0x0209,
+    .version = IOP_MODULE_MAKE_VERSION(2, 9),
 };
 
 extern void *iop_modload_exports();

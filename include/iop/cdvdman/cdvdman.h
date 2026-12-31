@@ -5,9 +5,10 @@
 
 #include <common/compiler.h>
 #include <common/types.h>
+#include <iop/irx/module.h>
 
 // CDVDMAN's module version, matching SCPH-39001.
-#define IOP_CDVDMAN_MODULE_VERSION 0x0104
+#define IOP_CDVDMAN_MODULE_VERSION IOP_MODULE_MAKE_VERSION(1, 4)
 
 struct iop_cdvd_clock
 {

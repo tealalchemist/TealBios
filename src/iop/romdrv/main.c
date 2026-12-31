@@ -60,7 +60,7 @@ static struct rom_handle handles[ROM_HANDLE_COUNT];
 struct iop_module_identity _irx_id =
 {
     .name = "TealBios ROMDRV",
-    .version = 0x0100,
+    .version = IOP_MODULE_MAKE_VERSION(1, 0),
 };
 
 extern void *iop_romdrv_exports();

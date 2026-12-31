@@ -51,7 +51,7 @@ static int analog_enabled;
 struct iop_module_identity _irx_id =
 {
     .name = "TealBios PADMAN",
-    .version = 0x0114,
+    .version = IOP_MODULE_MAKE_VERSION(1, 20),
 };
 
 static void prepare_record(struct pad_old_record *record,

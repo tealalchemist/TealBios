@@ -17,7 +17,7 @@
 struct iop_module_identity _irx_id =
 {
     .name = "OSDAUDIO",
-    .version = 0x0100,
+    .version = IOP_MODULE_MAKE_VERSION(1, 0),
 };
 
 enum

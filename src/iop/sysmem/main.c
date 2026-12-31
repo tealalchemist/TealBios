@@ -35,7 +35,7 @@ struct sysmem_state
 struct iop_module_identity _irx_id =
 {
     .name = "System_Memory_Manager",
-    .version = 0x0101,
+    .version = IOP_MODULE_MAKE_VERSION(1, 1),
 };
 
 static struct sysmem_state state;

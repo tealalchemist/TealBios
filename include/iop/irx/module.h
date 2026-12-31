@@ -14,6 +14,9 @@ struct iop_module_identity
 STATIC_ASSERT(sizeof(struct iop_module_identity) == 8,
               "IRX identity ABI changed");
 
+// A module version: major in the high byte, minor in the low byte.
+#define IOP_MODULE_MAKE_VERSION(major, minor) (((major) << 8) | (minor))
+
 enum iop_module_result
 {
     IOP_MODULE_RESIDENT = 0,

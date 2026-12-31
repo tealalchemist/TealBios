@@ -133,7 +133,7 @@ static struct iop_timer_descriptor timers[TIMER_COUNT] =
 struct iop_module_identity _irx_id =
 {
     .name = TIMER_MODULE_NAME,
-    .version = 0x0101,
+    .version = IOP_MODULE_MAKE_VERSION(1, 1),
 };
 
 extern void *iop_timrman_exports();

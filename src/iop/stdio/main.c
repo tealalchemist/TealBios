@@ -22,7 +22,7 @@ static const char stdio_module_name[]
 struct iop_module_identity _irx_id =
 {
     .name = stdio_module_name,
-    .version = 0x0101,
+    .version = IOP_MODULE_MAKE_VERSION(1, 1),
 };
 extern void *iop_stdio_exports();
 

@@ -33,7 +33,7 @@ enum
 struct iop_module_identity _irx_id =
 {
     .name = "TealBios SIO2MAN",
-    .version = 0x0101,
+    .version = IOP_MODULE_MAKE_VERSION(1, 1),
 };
 
 extern void *iop_sio2man_exports();

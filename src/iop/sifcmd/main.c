@@ -131,7 +131,7 @@ static struct rpc_state rpc_state ALIGN(16);
 struct iop_module_identity _irx_id =
 {
     .name = "TealBios SIFCMD",
-    .version = 0x0101,
+    .version = IOP_MODULE_MAKE_VERSION(1, 1),
 };
 
 extern void *iop_sifcmd_exports();

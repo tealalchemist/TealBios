@@ -14,7 +14,7 @@
 struct iop_module_identity _irx_id =
 {
     .name = "TealBios SIFINIT",
-    .version = 0x0100,
+    .version = IOP_MODULE_MAKE_VERSION(1, 0),
 };
 
 static bool boot_flag_matches(int mode, unsigned word, u32 mask, u32 value)

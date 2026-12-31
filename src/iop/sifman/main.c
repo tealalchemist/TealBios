@@ -60,7 +60,7 @@ static int dma2_initialized;
 struct iop_module_identity _irx_id =
 {
     .name = "TealBios SIFMAN",
-    .version = 0x0101,
+    .version = IOP_MODULE_MAKE_VERSION(1, 1),
 };
 
 extern void *iop_sifman_exports();

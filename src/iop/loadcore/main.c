@@ -36,7 +36,7 @@ extern struct loadcore_library_table *loadcore_get_exports();
 struct iop_module_identity _irx_id =
 {
     .name = "Module_Manager",
-    .version = 0x0103,
+    .version = IOP_MODULE_MAKE_VERSION(1, 3),
 };
 
 static struct loadcore_state state;

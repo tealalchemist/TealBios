@@ -20,7 +20,7 @@
 struct iop_module_identity _irx_id =
 {
     .name = "TealBios UDNL",
-    .version = 0x0101,
+    .version = IOP_MODULE_MAKE_VERSION(1, 1),
 };
 
 extern void udnl_boot(struct udnl_reset_block *block,

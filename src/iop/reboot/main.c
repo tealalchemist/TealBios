@@ -31,7 +31,7 @@ enum
 struct iop_module_identity _irx_id =
 {
     .name = "TealBios REBOOT",
-    .version = 0x0101,
+    .version = IOP_MODULE_MAKE_VERSION(1, 1),
 };
 
 struct reboot_state

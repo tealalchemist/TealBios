@@ -51,7 +51,7 @@ static u8 completion_buffer[FILEIO_COMPLETION_SIZE] ALIGN(16);
 struct iop_module_identity _irx_id =
 {
     .name = "TealBios FILEIO",
-    .version = 0x0101,
+    .version = IOP_MODULE_MAKE_VERSION(1, 1),
 };
 
 static int handle_read(const u32 *request)

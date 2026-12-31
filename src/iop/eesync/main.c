@@ -16,7 +16,7 @@ extern void *iop_eesync_exports();
 struct iop_module_identity _irx_id =
 {
     .name = "TealBios EESYNC",
-    .version = 0x0100,
+    .version = IOP_MODULE_MAKE_VERSION(1, 0),
 };
 
 static int signal_ee(MAYBE_UNUSED void *unused, MAYBE_UNUSED int delayed)

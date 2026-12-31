@@ -69,7 +69,7 @@ struct interrupt_information
 struct iop_module_identity _irx_id =
 {
     .name = "Interrupt_Manager",
-    .version = 0x0101,
+    .version = IOP_MODULE_MAKE_VERSION(1, 1),
 };
 extern void *iop_intrman_exports();
 extern struct iop_exception_handler intrman_interrupt;

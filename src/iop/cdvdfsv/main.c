@@ -88,7 +88,7 @@ enum
 struct iop_module_identity _irx_id =
 {
     .name = "TealBios CDVDFSV",
-    .version = 0x0104,
+    .version = IOP_MODULE_MAKE_VERSION(1, 4),
 };
 
 static bool ee_ram_range(u32 address, u32 size)

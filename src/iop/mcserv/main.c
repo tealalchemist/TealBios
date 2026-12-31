@@ -45,7 +45,7 @@ STATIC_ASSERT(MCSERV_COMPLETION_SIZE >= sizeof(struct unaligned_read_data), "MCS
 struct iop_module_identity _irx_id =
 {
     .name = "TealBios MCSERV",
-    .version = 0x0101,
+    .version = IOP_MODULE_MAKE_VERSION(1, 1),
 };
 
 static int handle_get_info(u32 *request)
