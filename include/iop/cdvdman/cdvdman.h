@@ -6,6 +6,9 @@
 #include <common/compiler.h>
 #include <common/types.h>
 
+// CDVDMAN's module version, matching SCPH-39001.
+#define IOP_CDVDMAN_MODULE_VERSION 0x0104
+
 struct iop_cdvd_clock
 {
     u8 status;

@@ -73,7 +73,7 @@ struct cdrom_handle
 struct iop_module_identity _irx_id =
 {
     .name = "TealBios CDVDMAN",
-    .version = 0x0101,
+    .version = IOP_CDVDMAN_MODULE_VERSION,
 };
 extern void *iop_cdvdman_exports();
 

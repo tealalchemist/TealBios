@@ -80,6 +80,11 @@ static u8 read_buffer[CDVD_READ_BATCH * CDVD_SECTOR_BYTES] ALIGN(16);
 static struct cdvd_read_edges read_edges ALIGN(16);
 static u32 read_progress[4] ALIGN(16);
 
+enum
+{
+    CDVDFSV_DEBUG_MODE_RETAIL = 0,
+};
+
 struct iop_module_identity _irx_id =
 {
     .name = "TealBios CDVDFSV",
@@ -235,10 +240,12 @@ static void *handle_init(MAYBE_UNUSED int function, void *buffer, int size)
         mode = 0;
     }
 
+    // The sceCdInit reply: init result, CDVDFSV and CDVDMAN module versions,
+    // and debug mode.
     words[0] = iop_cdvd_init(mode);
-    words[1] = 0x0104;
-    words[2] = 0x0104;
-    words[3] = 0;
+    words[1] = _irx_id.version;
+    words[2] = IOP_CDVDMAN_MODULE_VERSION;
+    words[3] = CDVDFSV_DEBUG_MODE_RETAIL;
     iop_kernel_printf("TealBios CDVDFSV initialized mode=%d result=%d\n",
                       mode, words[0]);
     return buffer;
