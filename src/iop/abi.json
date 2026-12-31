@@ -203,10 +203,10 @@
       "name": "ssbusc",
       "version": 257,
       "symbols": {
-        "iop_ssbusc_set_register4": 4,
-        "iop_ssbusc_get_register5": 5,
-        "iop_ssbusc_set_register6": 6,
-        "iop_ssbusc_get_register7": 7,
+        "iop_ssbusc_set_port_delay": 4,
+        "iop_ssbusc_get_port_delay": 5,
+        "iop_ssbusc_set_port_base": 6,
+        "iop_ssbusc_get_port_base": 7,
         "iop_ssbusc_set_delay0": 8,
         "iop_ssbusc_get_delay0": 9,
         "iop_ssbusc_set_delay1": 10,
@@ -397,10 +397,10 @@
           "iop_cpu_resume_interrupts"
         ],
         "ssbusc@0101": [
-          "iop_ssbusc_set_register4",
-          "iop_ssbusc_get_register5",
-          "iop_ssbusc_set_register6",
-          "iop_ssbusc_get_register7"
+          "iop_ssbusc_set_port_delay",
+          "iop_ssbusc_get_port_delay",
+          "iop_ssbusc_set_port_base",
+          "iop_ssbusc_get_port_base"
         ],
         "romdrv@0201": [
           "iop_romdrv_register_volume"
@@ -1755,10 +1755,10 @@
           "iop_ssbusc_stub",
           "iop_ssbusc_initialize",
           "iop_ssbusc_stub",
-          "iop_ssbusc_set_register4",
-          "iop_ssbusc_get_register5",
-          "iop_ssbusc_set_register6",
-          "iop_ssbusc_get_register7",
+          "iop_ssbusc_set_port_delay",
+          "iop_ssbusc_get_port_delay",
+          "iop_ssbusc_set_port_base",
+          "iop_ssbusc_get_port_base",
           "iop_ssbusc_set_delay0",
           "iop_ssbusc_get_delay0",
           "iop_ssbusc_set_delay1",

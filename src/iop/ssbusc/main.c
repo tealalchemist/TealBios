@@ -103,22 +103,22 @@ int iop_ssbusc_initialize()
     return 0;
 }
 
-int iop_ssbusc_set_register4(int port, u32 value)
+int iop_ssbusc_set_port_delay(int port, u32 value)
 {
     return set_port_register(delay_addresses, port, value);
 }
 
-int iop_ssbusc_get_register5(int port)
+int iop_ssbusc_get_port_delay(int port)
 {
     return get_port_register(delay_addresses, port);
 }
 
-int iop_ssbusc_set_register6(int port, u32 value)
+int iop_ssbusc_set_port_base(int port, u32 value)
 {
     return set_port_register(base_addresses, port, value);
 }
 
-int iop_ssbusc_get_register7(int port)
+int iop_ssbusc_get_port_base(int port)
 {
     return get_port_register(base_addresses, port);
 }

@@ -4,10 +4,10 @@
 #pragma once
 
 int iop_ssbusc_initialize();
-int iop_ssbusc_set_register4(int port, unsigned int value);
-int iop_ssbusc_get_register5(int port);
-int iop_ssbusc_set_register6(int port, unsigned int value);
-int iop_ssbusc_get_register7(int port);
+int iop_ssbusc_set_port_delay(int port, unsigned int value);
+int iop_ssbusc_get_port_delay(int port);
+int iop_ssbusc_set_port_base(int port, unsigned int value);
+int iop_ssbusc_get_port_base(int port);
 int iop_ssbusc_set_delay0(unsigned int value);
 unsigned int iop_ssbusc_get_delay0();
 int iop_ssbusc_set_delay1(unsigned int value);
