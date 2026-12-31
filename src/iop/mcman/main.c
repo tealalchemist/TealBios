@@ -66,12 +66,7 @@ enum
     MC_BLOCK_PAGES = 16,
     MC_BLOCK_CACHE_SLOTS = 2,
 
-    // Superblock fields, by byte offset.
-    MC_SUPERBLOCK_CLUSTER_PAGES = 0x2a,
-    MC_SUPERBLOCK_ALLOCATION_OFFSET = 0x34,
-    MC_SUPERBLOCK_ALLOCATION_END = 0x38,
-    MC_SUPERBLOCK_ROOT_CLUSTER = 0x3c,
-    MC_SUPERBLOCK_INDIRECT_FAT = 0x50,
+    MC_SUPERBLOCK_MAGIC_SIZE = 28,
     MC_INDIRECT_FAT_LIMIT = 32,
 
     // FAT entries. Bit 31 marks an allocated cluster; the rest links to the
@@ -83,20 +78,12 @@ enum
     // The first cluster of an empty file.
     MC_NO_CLUSTER = 0xffffffff,
 
-    // Directory entries, by byte offset. A directory holds two per cluster.
-    // The root's entry count is the length of its "." entry; any other
-    // directory's count is the length of its entry in the parent.
+    // Directory entries. A directory holds two per cluster. The root's entry
+    // count is the length of its "." entry; any other directory's count is the
+    // length of its entry in the parent.
     MC_ENTRY_SIZE = 512,
     MC_ENTRIES_PER_CLUSTER = MC_CLUSTER_SIZE / MC_ENTRY_SIZE,
-    MC_ENTRY_MODE = 0,
-    MC_ENTRY_LENGTH = 4,
-    MC_ENTRY_CREATED = 8,
-    MC_ENTRY_CLUSTER = 16,
-    MC_ENTRY_PARENT_INDEX = 20,
-    MC_ENTRY_MODIFIED = 24,
-    MC_ENTRY_NAME = 64,
     MC_NAME_SIZE = 32,
-    MC_TIME_SIZE = 8,
     // The first entry after "." and "..".
     MC_FIRST_ENTRY = 2,
     MC_MODE_NEW_DIRECTORY = 0x8427,
@@ -105,14 +92,78 @@ enum
     MC_MODE_KIND_MASK = MC_ATTRIBUTE_EXISTS | MC_ATTRIBUTE_DIRECTORY | MC_ATTRIBUTE_FILE,
 };
 
+struct mc_datetime
+{
+    u8 reserved;
+    u8 second;
+    u8 minute;
+    u8 hour;
+    u8 day;
+    u8 month;
+    u16 year;
+};
+
+// The start of the superblock in page 0. Unnamed fields are reserved here.
+struct mc_superblock
+{
+    char magic[MC_SUPERBLOCK_MAGIC_SIZE];
+    u8 reserved0[14];
+    u16 cluster_pages;
+    u8 reserved1[8];
+    u32 allocation_offset;
+    u32 allocation_end;
+    u32 root_cluster;
+    u8 reserved2[16];
+    u32 indirect_fat[MC_INDIRECT_FAT_LIMIT];
+};
+
+STATIC_ASSERT(OFFSETOF(struct mc_superblock, cluster_pages) == 0x2a, "superblock layout changed");
+STATIC_ASSERT(OFFSETOF(struct mc_superblock, allocation_offset) == 0x34, "superblock layout changed");
+STATIC_ASSERT(OFFSETOF(struct mc_superblock, root_cluster) == 0x3c, "superblock layout changed");
+STATIC_ASSERT(OFFSETOF(struct mc_superblock, indirect_fat) == 0x50, "superblock layout changed");
+
+struct mc_directory_entry
+{
+    u16 mode;
+    u16 reserved1;
+    u32 length;
+    struct mc_datetime created;
+    u32 cluster;
+    // In a "." entry, the directory's index in its parent.
+    u32 parent_index;
+    struct mc_datetime modified;
+    u8 reserved2[32];
+    char name[MC_NAME_SIZE];
+    u8 reserved3[416];
+};
+
+STATIC_ASSERT(sizeof(struct mc_directory_entry) == MC_ENTRY_SIZE, "directory entry layout changed");
+STATIC_ASSERT(OFFSETOF(struct mc_directory_entry, cluster) == 16, "directory entry layout changed");
+STATIC_ASSERT(OFFSETOF(struct mc_directory_entry, modified) == 24, "directory entry layout changed");
+STATIC_ASSERT(OFFSETOF(struct mc_directory_entry, name) == 64, "directory entry layout changed");
+
+union mc_page
+{
+    u8 bytes[MC_PAGE_SIZE];
+    struct mc_superblock superblock;
+};
+
+// A cluster as raw data, FAT entries or directory entries.
+union mc_cluster
+{
+    u8 bytes[MC_CLUSTER_SIZE];
+    u32 fat[MC_FAT_ENTRIES_PER_CLUSTER];
+    struct mc_directory_entry entries[MC_ENTRIES_PER_CLUSTER];
+};
+
 static u8 input_buffer[MC_DMA_PACKET_LIMIT * MC_DMA_BUFFER_SIZE] ALIGN(16);
 static u8 output_buffer[MC_DMA_PACKET_LIMIT * MC_DMA_BUFFER_SIZE] ALIGN(16);
-static u8 page_buffer[MC_PAGE_SIZE] ALIGN(16);
-static u8 cluster_buffer[MC_CLUSTER_SIZE] ALIGN(16);
-static u8 directory_buffer[MC_CLUSTER_SIZE] ALIGN(16);
+static union mc_page page_buffer ALIGN(16);
+static union mc_cluster cluster_buffer ALIGN(16);
+static union mc_cluster directory_buffer ALIGN(16);
 static u8 write_buffer[MC_CLUSTER_SIZE] ALIGN(16);
-static u8 indirect_fat_buffer[MC_CLUSTER_SIZE] ALIGN(16);
-static u8 fat_buffer[MC_CLUSTER_SIZE] ALIGN(16);
+static union mc_cluster indirect_fat_buffer ALIGN(16);
+static union mc_cluster fat_buffer ALIGN(16);
 static int fat_cache_valid;
 static int fat_cache_port;
 static u32 fat_cache_index;
@@ -181,17 +232,6 @@ struct mc_directory
     struct mc_place count_holder;
 };
 
-struct mc_datetime
-{
-    u8 reserved;
-    u8 second;
-    u8 minute;
-    u8 hour;
-    u8 day;
-    u8 month;
-    u16 year;
-};
-
 struct mc_directory_result
 {
     struct mc_datetime created;
@@ -208,8 +248,8 @@ STATIC_ASSERT(sizeof(struct mc_directory_result) == 64,
               "MCMAN directory result ABI changed");
 
 // Entries for the write paths, kept off the caller's stack.
-static u8 entry_scratch[MC_ENTRY_SIZE] ALIGN(16);
-static u8 parent_scratch[MC_ENTRY_SIZE] ALIGN(16);
+static struct mc_directory_entry entry_scratch ALIGN(16);
+static struct mc_directory_entry parent_scratch ALIGN(16);
 
 struct iop_module_identity _irx_id =
 {
@@ -782,41 +822,17 @@ static int read_page(int port, int slot, u32 page, u8 *destination)
     return read_card_page(port, slot, page, destination);
 }
 
-static int has_superblock_magic(const u8 *page)
+static int has_superblock_magic(const struct mc_superblock *superblock)
 {
     static const char magic[] = "Sony PS2 Memory Card Format ";
-    return memcmp(page, magic, sizeof(magic) - 1) == 0;
-}
-
-static u16 read_u16(const u8 *data)
-{
-    return (u16)data[0] | ((u16)data[1] << 8);
-}
-
-static u32 read_u32(const u8 *data)
-{
-    return (u32)data[0] | ((u32)data[1] << 8)
-         | ((u32)data[2] << 16) | ((u32)data[3] << 24);
-}
-
-static void write_u16(u8 *data, u16 value)
-{
-    data[0] = (u8)value;
-    data[1] = (u8)(value >> 8);
-}
-
-static void write_u32(u8 *data, u32 value)
-{
-    data[0] = (u8)value;
-    data[1] = (u8)(value >> 8);
-    data[2] = (u8)(value >> 16);
-    data[3] = (u8)(value >> 24);
+    STATIC_ASSERT(sizeof(magic) - 1 == MC_SUPERBLOCK_MAGIC_SIZE, "superblock magic size changed");
+    return memcmp(superblock->magic, magic, MC_SUPERBLOCK_MAGIC_SIZE) == 0;
 }
 
 // Keeps the superblock fields the file system needs, for each port.
-static int load_superblock(int port, const u8 *superblock)
+static int load_superblock(int port, const struct mc_superblock *superblock)
 {
-    const u32 cluster_pages = read_u16(&superblock[MC_SUPERBLOCK_CLUSTER_PAGES]);
+    const u32 cluster_pages = superblock->cluster_pages;
 
     if (!has_superblock_magic(superblock) || cluster_pages == 0 || cluster_pages * card_page_size[port] > MC_CLUSTER_SIZE)
     {
@@ -824,14 +840,14 @@ static int load_superblock(int port, const u8 *superblock)
     }
 
     card_cluster_pages[port] = (u16)cluster_pages;
-    card_allocation_offset[port] = read_u32(&superblock[MC_SUPERBLOCK_ALLOCATION_OFFSET]);
-    card_allocation_end[port] = read_u32(&superblock[MC_SUPERBLOCK_ALLOCATION_END]);
-    card_root_cluster[port] = read_u32(&superblock[MC_SUPERBLOCK_ROOT_CLUSTER]);
+    card_allocation_offset[port] = superblock->allocation_offset;
+    card_allocation_end[port] = superblock->allocation_end;
+    card_root_cluster[port] = superblock->root_cluster;
     card_free_hint[port] = 0;
 
     for (u32 index = 0; index < MC_INDIRECT_FAT_LIMIT; ++index)
     {
-        card_indirect_fat[port][index] = read_u32(&superblock[MC_SUPERBLOCK_INDIRECT_FAT + index * 4]);
+        card_indirect_fat[port][index] = superblock->indirect_fat[index];
     }
 
     return 1;
@@ -845,7 +861,7 @@ static bool writable_card(int port)
     return pages && card_cluster_pages[port] * MC_PAGE_SIZE == MC_CLUSTER_SIZE;
 }
 
-static int names_equal(const u8 *entry_name, const char *name, u32 length)
+static int names_equal(const char *entry_name, const char *name, u32 length)
 {
     if (length > MC_NAME_SIZE || memcmp(entry_name, name, length) != 0)
     {
@@ -903,8 +919,8 @@ static int write_cluster(int port, int slot, u32 cluster, const u8 *source)
 }
 
 // Loads the FAT cluster holding the entry for relative cluster `cluster`
-// into fat_buffer, and returns the entry's byte offset there.
-static int load_fat_cluster(int port, int slot, u32 cluster, u32 *offset)
+// into fat_buffer, and returns the entry's index there.
+static int load_fat_cluster(int port, int slot, u32 cluster, u32 *entry)
 {
     const u32 fat_cluster_index = cluster / MC_FAT_ENTRIES_PER_CLUSTER;
     const u32 indirect_index = fat_cluster_index / MC_FAT_ENTRIES_PER_CLUSTER;
@@ -919,7 +935,7 @@ static int load_fat_cluster(int port, int slot, u32 cluster, u32 *offset)
     if (!fat_cache_valid || fat_cache_port != port || fat_cache_index != fat_cluster_index)
     {
         const u32 indirect_cluster = card_indirect_fat[port][indirect_index];
-        result = read_cluster(port, slot, indirect_cluster, indirect_fat_buffer);
+        result = read_cluster(port, slot, indirect_cluster, indirect_fat_buffer.bytes);
 
         if (result != MC_RESULT_SUCCESS)
         {
@@ -930,9 +946,9 @@ static int load_fat_cluster(int port, int slot, u32 cluster, u32 *offset)
             return result;
         }
 
-        const u32 fat_cluster = read_u32(&indirect_fat_buffer[indirect_entry * 4]);
+        const u32 fat_cluster = indirect_fat_buffer.fat[indirect_entry];
         fat_cache_valid = 0;
-        result = read_cluster(port, slot, fat_cluster, fat_buffer);
+        result = read_cluster(port, slot, fat_cluster, fat_buffer.bytes);
 
         if (result != MC_RESULT_SUCCESS)
         {
@@ -948,18 +964,18 @@ static int load_fat_cluster(int port, int slot, u32 cluster, u32 *offset)
         fat_cache_cluster = fat_cluster;
     }
 
-    *offset = (cluster % MC_FAT_ENTRIES_PER_CLUSTER) * 4;
+    *entry = cluster % MC_FAT_ENTRIES_PER_CLUSTER;
     return MC_RESULT_SUCCESS;
 }
 
 static int read_fat_entry(int port, int slot, u32 cluster, u32 *value)
 {
-    u32 offset;
-    const int result = load_fat_cluster(port, slot, cluster, &offset);
+    u32 entry;
+    const int result = load_fat_cluster(port, slot, cluster, &entry);
 
     if (result == MC_RESULT_SUCCESS)
     {
-        *value = read_u32(&fat_buffer[offset]);
+        *value = fat_buffer.fat[entry];
     }
 
     return result;
@@ -967,16 +983,16 @@ static int read_fat_entry(int port, int slot, u32 cluster, u32 *value)
 
 static int write_fat_entry(int port, int slot, u32 cluster, u32 value)
 {
-    u32 offset;
-    const int result = load_fat_cluster(port, slot, cluster, &offset);
+    u32 entry;
+    const int result = load_fat_cluster(port, slot, cluster, &entry);
 
     if (result != MC_RESULT_SUCCESS)
     {
         return result;
     }
 
-    write_u32(&fat_buffer[offset], value);
-    return write_cluster(port, slot, fat_cache_cluster, fat_buffer);
+    fat_buffer.fat[entry] = value;
+    return write_cluster(port, slot, fat_cache_cluster, fat_buffer.bytes);
 }
 
 static int next_allocated_cluster(int port, int slot, u32 cluster,
@@ -1105,7 +1121,7 @@ static int walk_chain(int port, int slot, u32 cluster, u32 steps, u32 *result_cl
 }
 
 static int read_directory_entry(int port, int slot, u32 first_cluster,
-                                u32 entry_index, u8 *entry)
+                                u32 entry_index, struct mc_directory_entry *entry)
 {
     u32 relative_cluster = 0;
     int result = walk_chain(port, slot, first_cluster, entry_index / MC_ENTRIES_PER_CLUSTER, &relative_cluster);
@@ -1116,18 +1132,19 @@ static int read_directory_entry(int port, int slot, u32 first_cluster,
     }
 
     result = read_cluster(port, slot, card_allocation_offset[port] + relative_cluster,
-                          cluster_buffer);
+                          cluster_buffer.bytes);
 
     if (result != MC_RESULT_SUCCESS)
     {
         return result;
     }
 
-    memcpy(entry, &cluster_buffer[(entry_index % MC_ENTRIES_PER_CLUSTER) * MC_ENTRY_SIZE], MC_ENTRY_SIZE);
+    memcpy(entry, &cluster_buffer.entries[entry_index % MC_ENTRIES_PER_CLUSTER], sizeof(*entry));
     return MC_RESULT_SUCCESS;
 }
 
-static int write_directory_entry(int port, int slot, const struct mc_place *place, const u8 *entry)
+static int write_directory_entry(int port, int slot, const struct mc_place *place,
+                                 const struct mc_directory_entry *entry)
 {
     u32 relative_cluster = 0;
     int result = walk_chain(port, slot, place->directory_cluster,
@@ -1139,20 +1156,20 @@ static int write_directory_entry(int port, int slot, const struct mc_place *plac
     }
 
     const u32 cluster = card_allocation_offset[port] + relative_cluster;
-    result = read_cluster(port, slot, cluster, directory_buffer);
+    result = read_cluster(port, slot, cluster, directory_buffer.bytes);
 
     if (result != MC_RESULT_SUCCESS)
     {
         return result;
     }
 
-    memcpy(&directory_buffer[(place->entry_index % MC_ENTRIES_PER_CLUSTER) * MC_ENTRY_SIZE], entry, MC_ENTRY_SIZE);
-    return write_cluster(port, slot, cluster, directory_buffer);
+    memcpy(&directory_buffer.entries[place->entry_index % MC_ENTRIES_PER_CLUSTER], entry, sizeof(*entry));
+    return write_cluster(port, slot, cluster, directory_buffer.bytes);
 }
 
 static int find_directory_entry(int port, int slot, u32 first_cluster,
                                 u32 entry_count, const char *name,
-                                u32 name_length, u8 *entry, u32 *found_index)
+                                u32 name_length, struct mc_directory_entry *entry, u32 *found_index)
 {
     u32 entry_index;
     int result;
@@ -1167,7 +1184,7 @@ static int find_directory_entry(int port, int slot, u32 first_cluster,
             return result;
         }
 
-        if ((read_u16(entry) & MC_ATTRIBUTE_EXISTS) != 0 && names_equal(&entry[MC_ENTRY_NAME], name, name_length))
+        if ((entry->mode & MC_ATTRIBUTE_EXISTS) != 0 && names_equal(entry->name, name, name_length))
         {
             *found_index = entry_index;
             return MC_RESULT_SUCCESS;
@@ -1179,7 +1196,8 @@ static int find_directory_entry(int port, int slot, u32 first_cluster,
 
 // Finds the entry a path names. `place`, when given, receives where the
 // entry is.
-static int resolve_path(int port, int slot, const char *path, u8 *entry, struct mc_place *place)
+static int resolve_path(int port, int slot, const char *path, struct mc_directory_entry *entry,
+                        struct mc_place *place)
 {
     u32 directory_cluster = card_root_cluster[port];
     u32 directory_entries;
@@ -1198,7 +1216,7 @@ static int resolve_path(int port, int slot, const char *path, u8 *entry, struct 
         return result;
     }
 
-    directory_entries = read_u32(&entry[MC_ENTRY_LENGTH]);
+    directory_entries = entry->length;
     component = path + 1;
 
     while (*component != 0)
@@ -1239,13 +1257,13 @@ static int resolve_path(int port, int slot, const char *path, u8 *entry, struct 
             return MC_RESULT_SUCCESS;
         }
 
-        if ((read_u16(entry) & MC_ATTRIBUTE_DIRECTORY) == 0)
+        if ((entry->mode & MC_ATTRIBUTE_DIRECTORY) == 0)
         {
             return MC_RESULT_DENIED;
         }
 
-        directory_cluster = read_u32(&entry[MC_ENTRY_CLUSTER]);
-        directory_entries = read_u32(&entry[MC_ENTRY_LENGTH]);
+        directory_cluster = entry->cluster;
+        directory_entries = entry->length;
         component = end + 1;
     }
 
@@ -1308,21 +1326,21 @@ static int open_directory(int port, int slot, const char *path, struct mc_direct
         directory->first_cluster = card_root_cluster[port];
         directory->count_holder.directory_cluster = card_root_cluster[port];
         directory->count_holder.entry_index = 0;
-        result = read_directory_entry(port, slot, card_root_cluster[port], 0, parent_scratch);
+        result = read_directory_entry(port, slot, card_root_cluster[port], 0, &parent_scratch);
     }
     else
     {
-        result = resolve_path(port, slot, path, parent_scratch, &directory->count_holder);
+        result = resolve_path(port, slot, path, &parent_scratch, &directory->count_holder);
 
-        if (result == MC_RESULT_SUCCESS && (read_u16(parent_scratch) & MC_ATTRIBUTE_DIRECTORY) == 0)
+        if (result == MC_RESULT_SUCCESS && (parent_scratch.mode & MC_ATTRIBUTE_DIRECTORY) == 0)
         {
             result = MC_RESULT_NO_ENTRY;
         }
 
-        directory->first_cluster = read_u32(&parent_scratch[MC_ENTRY_CLUSTER]);
+        directory->first_cluster = parent_scratch.cluster;
     }
 
-    directory->entries = read_u32(&parent_scratch[MC_ENTRY_LENGTH]);
+    directory->entries = parent_scratch.length;
     return result;
 }
 
@@ -1331,14 +1349,14 @@ static int find_free_entry(int port, int slot, const struct mc_directory *direct
 {
     for (u32 entry_index = MC_FIRST_ENTRY; entry_index < directory->entries; ++entry_index)
     {
-        const int result = read_directory_entry(port, slot, directory->first_cluster, entry_index, entry_scratch);
+        const int result = read_directory_entry(port, slot, directory->first_cluster, entry_index, &entry_scratch);
 
         if (result != MC_RESULT_SUCCESS)
         {
             return result;
         }
 
-        if ((read_u16(entry_scratch) & MC_ATTRIBUTE_EXISTS) == 0)
+        if ((entry_scratch.mode & MC_ATTRIBUTE_EXISTS) == 0)
         {
             *index = entry_index;
             return MC_RESULT_SUCCESS;
@@ -1368,8 +1386,8 @@ static int prepare_entry_cluster(int port, int slot, const struct mc_directory *
 
     if (result == MC_RESULT_SUCCESS)
     {
-        memset(directory_buffer, 0, sizeof(directory_buffer));
-        result = write_cluster(port, slot, card_allocation_offset[port] + added, directory_buffer);
+        memset(&directory_buffer, 0, sizeof(directory_buffer));
+        result = write_cluster(port, slot, card_allocation_offset[port] + added, directory_buffer.bytes);
     }
 
     if (result == MC_RESULT_SUCCESS)
@@ -1381,7 +1399,8 @@ static int prepare_entry_cluster(int port, int slot, const struct mc_directory *
 }
 
 // Writes `entry` at `index`, then counts it if it is past the old end.
-static int add_entry(int port, int slot, const struct mc_directory *directory, u32 index, const u8 *entry)
+static int add_entry(int port, int slot, const struct mc_directory *directory, u32 index,
+                     const struct mc_directory_entry *entry)
 {
     const struct mc_place place = {directory->first_cluster, index};
     int result = flush_cache();
@@ -1402,12 +1421,12 @@ static int add_entry(int port, int slot, const struct mc_directory *directory, u
     }
 
     result = read_directory_entry(port, slot, directory->count_holder.directory_cluster,
-                                  directory->count_holder.entry_index, parent_scratch);
+                                  directory->count_holder.entry_index, &parent_scratch);
 
     if (result == MC_RESULT_SUCCESS)
     {
-        write_u32(&parent_scratch[MC_ENTRY_LENGTH], index + 1);
-        result = write_directory_entry(port, slot, &directory->count_holder, parent_scratch);
+        parent_scratch.length = index + 1;
+        result = write_directory_entry(port, slot, &directory->count_holder, &parent_scratch);
     }
 
     if (result == MC_RESULT_SUCCESS)
@@ -1418,13 +1437,14 @@ static int add_entry(int port, int slot, const struct mc_directory *directory, u
     return result;
 }
 
-static void build_entry(u8 *entry, u16 mode, u32 length, u32 cluster, const char *name, u32 name_length)
+static void build_entry(struct mc_directory_entry *entry, u16 mode, u32 length, u32 cluster,
+                        const char *name, u32 name_length)
 {
-    memset(entry, 0, MC_ENTRY_SIZE);
-    write_u16(&entry[MC_ENTRY_MODE], mode);
-    write_u32(&entry[MC_ENTRY_LENGTH], length);
-    write_u32(&entry[MC_ENTRY_CLUSTER], cluster);
-    memcpy(&entry[MC_ENTRY_NAME], name, name_length);
+    memset(entry, 0, sizeof(*entry));
+    entry->mode = mode;
+    entry->length = length;
+    entry->cluster = cluster;
+    memcpy(entry->name, name, name_length);
 }
 
 static u32 name_length(const char *name)
@@ -1475,7 +1495,7 @@ static int begin_create(int port, int slot, const char *path, struct mc_director
 
     u32 existing;
     const bool exists = find_directory_entry(port, slot, directory->first_cluster, directory->entries, *name,
-                                             name_length(*name), entry_scratch, &existing) == MC_RESULT_SUCCESS;
+                                             name_length(*name), &entry_scratch, &existing) == MC_RESULT_SUCCESS;
 
     if (exists)
     {
@@ -1511,17 +1531,17 @@ static int make_directory(int port, int slot, const char *path)
     if (result == MC_RESULT_SUCCESS)
     {
         // "." records the directory's index in its parent; ".." is plain.
-        memset(directory_buffer, 0, sizeof(directory_buffer));
-        build_entry(directory_buffer, MC_MODE_NEW_DIRECTORY, 0, 0, ".", 1);
-        write_u32(&directory_buffer[MC_ENTRY_PARENT_INDEX], index);
-        build_entry(&directory_buffer[MC_ENTRY_SIZE], MC_MODE_NEW_DIRECTORY, 0, 0, "..", 2);
-        result = write_cluster(port, slot, card_allocation_offset[port] + cluster, directory_buffer);
+        memset(&directory_buffer, 0, sizeof(directory_buffer));
+        build_entry(&directory_buffer.entries[0], MC_MODE_NEW_DIRECTORY, 0, 0, ".", 1);
+        directory_buffer.entries[0].parent_index = index;
+        build_entry(&directory_buffer.entries[1], MC_MODE_NEW_DIRECTORY, 0, 0, "..", 2);
+        result = write_cluster(port, slot, card_allocation_offset[port] + cluster, directory_buffer.bytes);
     }
 
     if (result == MC_RESULT_SUCCESS)
     {
-        build_entry(entry_scratch, MC_MODE_NEW_DIRECTORY, MC_FIRST_ENTRY, cluster, name, name_length(name));
-        result = add_entry(port, slot, &parent, index, entry_scratch);
+        build_entry(&entry_scratch, MC_MODE_NEW_DIRECTORY, MC_FIRST_ENTRY, cluster, name, name_length(name));
+        result = add_entry(port, slot, &parent, index, &entry_scratch);
     }
 
     flush_cache();
@@ -1547,8 +1567,8 @@ static int create_file(int port, int slot, const char *path, struct mc_place *pl
 
     if (result == MC_RESULT_SUCCESS)
     {
-        build_entry(entry_scratch, MC_MODE_NEW_FILE, 0, MC_NO_CLUSTER, name, name_length(name));
-        result = add_entry(port, slot, &parent, index, entry_scratch);
+        build_entry(&entry_scratch, MC_MODE_NEW_FILE, 0, MC_NO_CLUSTER, name, name_length(name));
+        result = add_entry(port, slot, &parent, index, &entry_scratch);
         place->directory_cluster = parent.first_cluster;
         place->entry_index = index;
     }
@@ -1558,24 +1578,20 @@ static int create_file(int port, int slot, const char *path, struct mc_place *pl
 }
 
 static void translate_directory_entry(struct mc_directory_result *result,
-                                      const u8 *entry)
+                                      const struct mc_directory_entry *entry)
 {
-    u32 index;
     memset(result, 0, sizeof(*result));
-    memcpy(&result->created, &entry[MC_ENTRY_CREATED], sizeof(result->created));
-    memcpy(&result->modified, &entry[MC_ENTRY_MODIFIED], sizeof(result->modified));
-    result->attributes = read_u16(&entry[MC_ENTRY_MODE]);
-    result->reserved1 = read_u16(&entry[2]);
+    result->created = entry->created;
+    result->modified = entry->modified;
+    result->attributes = entry->mode;
+    result->reserved1 = entry->reserved1;
 
     if ((result->attributes & MC_ATTRIBUTE_DIRECTORY) == 0)
     {
-        result->size = read_u32(&entry[MC_ENTRY_LENGTH]);
+        result->size = entry->length;
     }
 
-    for (index = 0; index < sizeof(result->name); ++index)
-    {
-        result->name[index] = (char)entry[MC_ENTRY_NAME + index];
-    }
+    memcpy(result->name, entry->name, sizeof(result->name));
 }
 
 static int get_directory_entries(int port, int slot, int maximum,
@@ -1588,7 +1604,7 @@ static int get_directory_entries(int port, int slot, int maximum,
     int result;
 
     result = read_cluster(port, slot, allocation_offset + relative_cluster,
-                          cluster_buffer);
+                          cluster_buffer.bytes);
 
     if (result != MC_RESULT_SUCCESS)
     {
@@ -1600,13 +1616,13 @@ static int get_directory_entries(int port, int slot, int maximum,
 
     if (entry_count == 0)
     {
-        entry_count = read_u32(&cluster_buffer[MC_ENTRY_LENGTH]);
+        entry_count = cluster_buffer.entries[0].length;
     }
 
     for (entry_index = MC_FIRST_ENTRY; entry_index < entry_count && written < maximum; ++entry_index)
     {
         const u32 entry_in_cluster = entry_index % MC_ENTRIES_PER_CLUSTER;
-        const u8 *entry;
+        const struct mc_directory_entry *entry;
 
         if (entry_in_cluster == 0)
         {
@@ -1619,7 +1635,7 @@ static int get_directory_entries(int port, int slot, int maximum,
             }
 
             result = read_cluster(port, slot, allocation_offset + relative_cluster,
-                                  cluster_buffer);
+                                  cluster_buffer.bytes);
 
             if (result != MC_RESULT_SUCCESS)
             {
@@ -1632,9 +1648,9 @@ static int get_directory_entries(int port, int slot, int maximum,
             }
         }
 
-        entry = &cluster_buffer[entry_in_cluster * MC_ENTRY_SIZE];
+        entry = &cluster_buffer.entries[entry_in_cluster];
 
-        if (entry_index < *cursor || (read_u16(entry) & MC_ATTRIBUTE_EXISTS) == 0)
+        if (entry_index < *cursor || (entry->mode & MC_ATTRIBUTE_EXISTS) == 0)
         {
             continue;
         }
@@ -1687,9 +1703,9 @@ int iop_mc_detect_card(int port, int slot)
     if (result == MC_RESULT_SUCCESS)
     {
         card_type[port] = MC_TYPE_PS2;
-        result = read_card_page(port, slot, 0, page_buffer);
+        result = read_card_page(port, slot, 0, page_buffer.bytes);
         card_format[port] = result == MC_RESULT_SUCCESS
-                         && load_superblock(port, page_buffer);
+                         && load_superblock(port, &page_buffer.superblock);
     }
     else
     {
@@ -1718,7 +1734,8 @@ static int use_card(int port, int slot)
     return MC_RESULT_SUCCESS;
 }
 
-static int claim_descriptor(int port, int slot, const u8 *entry, const struct mc_place *place, int writable)
+static int claim_descriptor(int port, int slot, const struct mc_directory_entry *entry,
+                            const struct mc_place *place, int writable)
 {
     for (u32 descriptor = 0; descriptor < MC_DESCRIPTOR_LIMIT; ++descriptor)
     {
@@ -1731,8 +1748,8 @@ static int claim_descriptor(int port, int slot, const u8 *entry, const struct mc
             file->port = port;
             file->slot = slot;
             file->writable = writable;
-            file->first_cluster = read_u32(&entry[MC_ENTRY_CLUSTER]);
-            file->size = read_u32(&entry[MC_ENTRY_LENGTH]);
+            file->first_cluster = entry->cluster;
+            file->size = entry->length;
             file->directory_cluster = place->directory_cluster;
             file->entry_index = place->entry_index;
             file->cursor_cluster = MC_NO_CLUSTER;
@@ -1745,7 +1762,7 @@ static int claim_descriptor(int port, int slot, const u8 *entry, const struct mc
 
 int iop_mc_open(int port, int slot, const char *name, int flags)
 {
-    u8 entry[MC_ENTRY_SIZE];
+    struct mc_directory_entry entry;
     struct mc_place place;
     int result;
 
@@ -1780,7 +1797,7 @@ int iop_mc_open(int port, int slot, const char *name, int flags)
         return MC_RESULT_DENIED;
     }
 
-    result = resolve_path(port, slot, name, entry, &place);
+    result = resolve_path(port, slot, name, &entry, &place);
 
     if (result != MC_RESULT_SUCCESS && writable && (flags & MC_OPEN_CREATE) != 0)
     {
@@ -1788,7 +1805,7 @@ int iop_mc_open(int port, int slot, const char *name, int flags)
 
         if (result == MC_RESULT_SUCCESS)
         {
-            result = read_directory_entry(port, slot, place.directory_cluster, place.entry_index, entry);
+            result = read_directory_entry(port, slot, place.directory_cluster, place.entry_index, &entry);
         }
     }
 
@@ -1797,12 +1814,12 @@ int iop_mc_open(int port, int slot, const char *name, int flags)
         return result;
     }
 
-    if ((read_u16(entry) & MC_ATTRIBUTE_DIRECTORY) != 0)
+    if ((entry.mode & MC_ATTRIBUTE_DIRECTORY) != 0)
     {
         return MC_RESULT_DENIED;
     }
 
-    const int descriptor = claim_descriptor(port, slot, entry, &place, writable);
+    const int descriptor = claim_descriptor(port, slot, &entry, &place, writable);
     const bool truncate = writable && (flags & MC_OPEN_TRUNCATE) != 0;
 
     if (descriptor < 0 || !truncate || file_descriptors[descriptor].first_cluster == MC_NO_CLUSTER)
@@ -1852,14 +1869,14 @@ int iop_mc_close(int descriptor)
 
     if (result == MC_RESULT_SUCCESS)
     {
-        result = read_directory_entry(file->port, file->slot, place.directory_cluster, place.entry_index, entry_scratch);
+        result = read_directory_entry(file->port, file->slot, place.directory_cluster, place.entry_index, &entry_scratch);
     }
 
     if (result == MC_RESULT_SUCCESS)
     {
-        write_u32(&entry_scratch[MC_ENTRY_LENGTH], file->size);
-        write_u32(&entry_scratch[MC_ENTRY_CLUSTER], file->first_cluster);
-        result = write_directory_entry(file->port, file->slot, &place, entry_scratch);
+        entry_scratch.length = file->size;
+        entry_scratch.cluster = file->first_cluster;
+        result = write_directory_entry(file->port, file->slot, &place, &entry_scratch);
     }
 
     const int flushed = flush_cache();
@@ -1987,7 +2004,7 @@ int iop_mc_read(int descriptor, void *data, int size)
         {
             result = read_cluster(file->port, file->slot,
                                   card_allocation_offset[file->port] + relative_cluster,
-                                  cluster_buffer);
+                                  cluster_buffer.bytes);
         }
 
         if (result != MC_RESULT_SUCCESS)
@@ -2000,7 +2017,7 @@ int iop_mc_read(int descriptor, void *data, int size)
             amount = remaining;
         }
 
-        memcpy(destination, &cluster_buffer[cluster_offset], amount);
+        memcpy(destination, &cluster_buffer.bytes[cluster_offset], amount);
         destination += amount;
         file->offset += amount;
         remaining -= amount;
@@ -2120,7 +2137,7 @@ int iop_mc_format(MAYBE_UNUSED int port, MAYBE_UNUSED int slot)
 int iop_mc_get_directory(int port, int slot, const char *name, int flags, int maximum,
              void *entries)
 {
-    u8 entry[MC_ENTRY_SIZE];
+    struct mc_directory_entry entry;
     int detect_result;
     int wildcard;
     int result;
@@ -2182,14 +2199,14 @@ int iop_mc_get_directory(int port, int slot, const char *name, int flags, int ma
 
         memcpy(directory, name, length - 2);
         directory[length - 2] = 0;
-        result = resolve_path(port, slot, directory, entry, nullptr);
+        result = resolve_path(port, slot, directory, &entry, nullptr);
 
         if (result != MC_RESULT_SUCCESS)
         {
             return result;
         }
 
-        if ((read_u16(entry) & MC_ATTRIBUTE_DIRECTORY) == 0)
+        if ((entry.mode & MC_ATTRIBUTE_DIRECTORY) == 0)
         {
             return MC_RESULT_DENIED;
         }
@@ -2200,8 +2217,7 @@ int iop_mc_get_directory(int port, int slot, const char *name, int flags, int ma
         }
 
         return get_directory_entries(port, slot, maximum, entries,
-                                     &subdirectory_cursor[port], read_u32(&entry[MC_ENTRY_CLUSTER]),
-                                     read_u32(&entry[MC_ENTRY_LENGTH]));
+                                     &subdirectory_cursor[port], entry.cluster, entry.length);
     }
 
     if (!wildcard)
@@ -2212,11 +2228,11 @@ int iop_mc_get_directory(int port, int slot, const char *name, int flags, int ma
         }
         else
         {
-            result = resolve_path(port, slot, name, entry, nullptr);
+            result = resolve_path(port, slot, name, &entry, nullptr);
 
             if (result == MC_RESULT_SUCCESS)
             {
-                translate_directory_entry(entries, entry);
+                translate_directory_entry(entries, &entry);
                 result = 1;
             }
         }
@@ -2239,22 +2255,22 @@ int iop_mc_get_directory(int port, int slot, const char *name, int flags, int ma
 }
 
 // Whether a directory has no entries besides "." and "..".
-static int directory_empty(int port, int slot, const u8 *directory_entry, bool *empty)
+static int directory_empty(int port, int slot, const struct mc_directory_entry *directory_entry, bool *empty)
 {
-    const u32 first_cluster = read_u32(&directory_entry[MC_ENTRY_CLUSTER]);
-    const u32 entries = read_u32(&directory_entry[MC_ENTRY_LENGTH]);
+    const u32 first_cluster = directory_entry->cluster;
+    const u32 entries = directory_entry->length;
     *empty = true;
 
     for (u32 index = MC_FIRST_ENTRY; index < entries; ++index)
     {
-        const int result = read_directory_entry(port, slot, first_cluster, index, parent_scratch);
+        const int result = read_directory_entry(port, slot, first_cluster, index, &parent_scratch);
 
         if (result != MC_RESULT_SUCCESS)
         {
             return result;
         }
 
-        if ((read_u16(parent_scratch) & MC_ATTRIBUTE_EXISTS) != 0)
+        if ((parent_scratch.mode & MC_ATTRIBUTE_EXISTS) != 0)
         {
             *empty = false;
             return MC_RESULT_SUCCESS;
@@ -2282,7 +2298,7 @@ int iop_mc_delete(int port, int slot, const char *name, int flags)
 
     if (result == MC_RESULT_SUCCESS)
     {
-        result = resolve_path(port, slot, name, entry_scratch, &place);
+        result = resolve_path(port, slot, name, &entry_scratch, &place);
     }
 
     if (result != MC_RESULT_SUCCESS)
@@ -2290,13 +2306,13 @@ int iop_mc_delete(int port, int slot, const char *name, int flags)
         return result;
     }
 
-    const u16 mode = read_u16(&entry_scratch[MC_ENTRY_MODE]);
+    const u16 mode = entry_scratch.mode;
     const bool directory = (mode & MC_ATTRIBUTE_DIRECTORY) != 0;
 
     if (directory)
     {
         bool empty;
-        result = directory_empty(port, slot, entry_scratch, &empty);
+        result = directory_empty(port, slot, &entry_scratch, &empty);
 
         if (result != MC_RESULT_SUCCESS)
         {
@@ -2310,9 +2326,9 @@ int iop_mc_delete(int port, int slot, const char *name, int flags)
     }
 
     // Hide the entry, then free what it pointed at.
-    const u32 first_cluster = read_u32(&entry_scratch[MC_ENTRY_CLUSTER]);
-    write_u16(&entry_scratch[MC_ENTRY_MODE], (u16)(mode & ~MC_ATTRIBUTE_EXISTS));
-    result = write_directory_entry(port, slot, &place, entry_scratch);
+    const u32 first_cluster = entry_scratch.cluster;
+    entry_scratch.mode = (u16)(mode & ~MC_ATTRIBUTE_EXISTS);
+    result = write_directory_entry(port, slot, &place, &entry_scratch);
 
     if (result == MC_RESULT_SUCCESS)
     {
@@ -2370,7 +2386,7 @@ int iop_mc_set_file_info(int port, int slot, const char *name, void *info, int f
 
     if (result == MC_RESULT_SUCCESS)
     {
-        result = resolve_path(port, slot, name, entry_scratch, &place);
+        result = resolve_path(port, slot, name, &entry_scratch, &place);
     }
 
     if (result != MC_RESULT_SUCCESS)
@@ -2380,21 +2396,21 @@ int iop_mc_set_file_info(int port, int slot, const char *name, void *info, int f
 
     if ((flags & MC_INFO_CREATED) != 0)
     {
-        memcpy(&entry_scratch[MC_ENTRY_CREATED], &details->created, MC_TIME_SIZE);
+        entry_scratch.created = details->created;
     }
 
     if ((flags & MC_INFO_MODIFIED) != 0)
     {
-        memcpy(&entry_scratch[MC_ENTRY_MODIFIED], &details->modified, MC_TIME_SIZE);
+        entry_scratch.modified = details->modified;
     }
 
     if ((flags & MC_INFO_ATTRIBUTES) != 0)
     {
-        const u16 kind = read_u16(&entry_scratch[MC_ENTRY_MODE]) & MC_MODE_KIND_MASK;
-        write_u16(&entry_scratch[MC_ENTRY_MODE], (u16)((details->attributes & ~MC_MODE_KIND_MASK) | kind));
+        const u16 kind = entry_scratch.mode & MC_MODE_KIND_MASK;
+        entry_scratch.mode = (u16)((details->attributes & ~MC_MODE_KIND_MASK) | kind);
     }
 
-    result = write_directory_entry(port, slot, &place, entry_scratch);
+    result = write_directory_entry(port, slot, &place, &entry_scratch);
     const int flushed = flush_cache();
 
     if (result == MC_RESULT_SUCCESS)
