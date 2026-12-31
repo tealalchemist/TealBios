@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT-0
 
 #include <ee/osdsys/vram_layout.hpp>
+#include <common/bit.h>
 
 bool VramAllocation::IsValid() const noexcept
 {
@@ -19,7 +20,7 @@ VramAllocation VramLayout::Allocate(
         return {};
     }
 
-    const u32 address = AlignUp(m_cursor, alignment);
+    const u32 address = ALIGN_UP(m_cursor, alignment);
 
     if (address > Capacity || size > Capacity - address)
     {
@@ -86,47 +87,42 @@ u32 VramLayout::StorageSize(
     case GS_PSMCT24:
     case GS_PSMZ32:
     case GS_PSMZ24:
-        storageWidth = AlignUp(storageWidth, 8);
-        storageHeight = AlignUp(storageHeight, 8);
+        storageWidth = ALIGN_UP(storageWidth, 8);
+        storageHeight = ALIGN_UP(storageHeight, 8);
         bytes = storageWidth * storageHeight * 4;
         break;
     case GS_PSMCT16:
     case GS_PSMCT16S:
     case GS_PSMZ16:
     case GS_PSMZ16S:
-        storageWidth = AlignUp(storageWidth, 16);
-        storageHeight = AlignUp(storageHeight, 8);
+        storageWidth = ALIGN_UP(storageWidth, 16);
+        storageHeight = ALIGN_UP(storageHeight, 8);
         bytes = storageWidth * storageHeight * 2;
         break;
     case GS_PSMT8:
-        storageWidth = AlignUp(storageWidth, 128);
-        storageHeight = AlignUp(storageHeight, 64);
+        storageWidth = ALIGN_UP(storageWidth, 128);
+        storageHeight = ALIGN_UP(storageHeight, 64);
         bytes = storageWidth * storageHeight;
         break;
     case GS_PSMT8H:
-        storageWidth = AlignUp(storageWidth, 64);
-        storageHeight = AlignUp(storageHeight, 32);
+        storageWidth = ALIGN_UP(storageWidth, 64);
+        storageHeight = ALIGN_UP(storageHeight, 32);
         bytes = storageWidth * storageHeight * 4;
         break;
     case GS_PSMT4:
-        storageWidth = AlignUp(storageWidth, 128);
-        storageHeight = AlignUp(storageHeight, 128);
+        storageWidth = ALIGN_UP(storageWidth, 128);
+        storageHeight = ALIGN_UP(storageHeight, 128);
         bytes = storageWidth * storageHeight / 2;
         break;
     case GS_PSMT4HL:
     case GS_PSMT4HH:
-        storageWidth = AlignUp(storageWidth, 64);
-        storageHeight = AlignUp(storageHeight, 32);
+        storageWidth = ALIGN_UP(storageWidth, 64);
+        storageHeight = ALIGN_UP(storageHeight, 32);
         bytes = storageWidth * storageHeight * 4;
         break;
     default:
         return 0;
     }
 
-    return AlignUp(bytes, BlockAlignment);
-}
-
-u32 VramLayout::AlignUp(u32 value, u32 alignment) noexcept
-{
-    return (value + alignment - 1) & ~(alignment - 1);
+    return ALIGN_UP(bytes, BlockAlignment);
 }

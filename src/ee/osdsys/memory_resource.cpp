@@ -2,20 +2,11 @@
 // SPDX-License-Identifier: MIT-0
 
 #include <ee/osdsys/memory_resource.hpp>
+#include <common/bit.h>
 
 static constexpr bool IsPowerOfTwo(usize value)
 {
     return value != 0 && (value & (value - 1)) == 0;
-}
-
-static constexpr usize AlignUp(usize value, usize alignment)
-{
-    return (value + alignment - 1) & ~(alignment - 1);
-}
-
-static constexpr usize AlignDown(usize value, usize alignment)
-{
-    return value & ~(alignment - 1);
 }
 
 void* MemoryResource::Allocate(usize size, usize alignment)
@@ -55,7 +46,7 @@ FreeListMemoryResource::FreeListMemoryResource(void* memory, usize size)
   , m_available{0}
 {
     const usize begin = reinterpret_cast<usize>(memory);
-    const usize alignedBegin = AlignUp(begin, alignof(FreeBlock));
+    const usize alignedBegin = ALIGN_UP(begin, alignof(FreeBlock));
 
     if (alignedBegin < begin || size < alignedBegin - begin)
     {
@@ -63,7 +54,7 @@ FreeListMemoryResource::FreeListMemoryResource(void* memory, usize size)
     }
 
     const usize adjustment = alignedBegin - begin;
-    const usize alignedSize = AlignDown(size - adjustment, alignof(FreeBlock));
+    const usize alignedSize = ALIGN_DOWN(size - adjustment, alignof(FreeBlock));
 
     if (alignedSize < sizeof(FreeBlock))
     {
@@ -94,7 +85,7 @@ void* FreeListMemoryResource::DoAllocate(usize size, usize alignment)
     while (block != nullptr)
     {
         const usize blockAddress = reinterpret_cast<usize>(block);
-        const usize headerAddress = AlignUp(
+        const usize headerAddress = ALIGN_UP(
             blockAddress + sizeof(AllocationHeader), alignment)
             - sizeof(AllocationHeader);
         const usize memoryAddress = headerAddress + sizeof(AllocationHeader);
@@ -105,7 +96,7 @@ void* FreeListMemoryResource::DoAllocate(usize size, usize alignment)
         }
 
         const usize requestedEnd = memoryAddress + size;
-        const usize allocationEnd = AlignUp(requestedEnd, alignof(FreeBlock));
+        const usize allocationEnd = ALIGN_UP(requestedEnd, alignof(FreeBlock));
 
         if (allocationEnd < requestedEnd)
         {

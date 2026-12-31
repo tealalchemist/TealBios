@@ -4,6 +4,7 @@
 // HEAPLIB creates heaps in memory from SYSMEM and allocates within them.
 // THREADMAN uses it.
 
+#include <common/bit.h>
 #include <common/compiler.h>
 #include <common/log.h>
 #include <common/types.h>
@@ -50,11 +51,6 @@ struct iop_module_identity _irx_id =
 };
 
 extern void *iop_heaplib_exports();
-
-static usize align_up(usize value, usize alignment)
-{
-    return (value + alignment - 1) & ~(alignment - 1);
-}
 
 static int valid_heap(const struct heap *heap)
 {
@@ -168,7 +164,7 @@ static void *allocate_from_arena(struct heap_arena *arena, usize requested)
         return 0;
     }
 
-    usize needed = align_up(requested, HEAP_ALIGNMENT) + sizeof(struct heap_block);
+    usize needed = ALIGN_UP(requested, HEAP_ALIGNMENT) + sizeof(struct heap_block);
 
     if (needed < MINIMUM_BLOCK_SIZE)
     {
@@ -332,7 +328,7 @@ void *iop_create_heap(int size, int flags)
         requested = 0;
     }
 
-    size = (int)align_up((usize)(requested), 4);
+    size = (int)ALIGN_UP((usize)requested, 4);
 
     if (size < (int)(sizeof(struct heap) + MINIMUM_BLOCK_SIZE))
     {
@@ -427,7 +423,7 @@ void *iop_allocate_heap_memory(void *handle, usize size)
         return 0;
     }
 
-    usize required = align_up(size, HEAP_ALIGNMENT) +
+    usize required = ALIGN_UP(size, HEAP_ALIGNMENT) +
                      sizeof(struct heap_arena) + sizeof(struct heap_block);
     usize growth = configured / 2;
 
@@ -436,7 +432,7 @@ void *iop_allocate_heap_memory(void *handle, usize size)
         growth = required;
     }
 
-    growth = align_up(growth, HEAP_ALIGNMENT);
+    growth = ALIGN_UP(growth, HEAP_ALIGNMENT);
     arena = iop_allocate_system_memory((int)(heap->growth_and_mode & 1),
                                        (u32)growth, 0);
 

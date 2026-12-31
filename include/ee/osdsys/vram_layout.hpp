@@ -38,7 +38,6 @@ public:
 private:
     [[nodiscard]] static u32 StorageSize(
         u16 width, u16 height, gs_pixel_format format) noexcept;
-    [[nodiscard]] static u32 AlignUp(u32 value, u32 alignment) noexcept;
 
     u32 m_cursor{};
     bool m_exhausted{};
