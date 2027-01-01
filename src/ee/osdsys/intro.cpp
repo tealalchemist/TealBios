@@ -1132,7 +1132,7 @@ bool PlayIntro(const u8* data, usize size, OsdUi& ui, Gamepad& gamepad)
                 audio_fading = true;
             }
 
-            const bool skipped = gamepad.WasPressed(Button::Start) || gamepad.WasPressed(Button::Cross);
+            const bool skipped = gamepad.WasPressed(Button::Start) || gamepad.WasPressed(ui.ConfirmButton());
 
             if (skipped && !audio_fading)
             {

@@ -124,6 +124,11 @@ void Renderer::SetButtonStyle(u32 style)
     m_glyphs.SetButtonStyle(style);
 }
 
+void Renderer::SetConfirmButton(bool circle)
+{
+    m_glyphs.SetConfirmButton(circle);
+}
+
 void Renderer::Initialize()
 {
     const auto& display = Display();

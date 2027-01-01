@@ -5,7 +5,7 @@
 #include <ee/osdsys/osd_scene.hpp>
 
 // Hint text pieces, joined with OSD_HINT_GAP.
-#define HINT_BACK OSD_HINT_CIRCLE " Back"
+#define HINT_BACK OSD_HINT_BACK " Back"
 
 struct TextEntry
 {
@@ -29,16 +29,16 @@ static constexpr TextEntry english[] =
     { "NO_BOOT_PROGRAM", "This disc has no valid boot program." },
     { "LAUNCH_FAILED", "Unable to load program." },
 
-    { "HINT_SELECT", OSD_HINT_CROSS " Select" },
-    { "HINT_SELECT_BACK", OSD_HINT_CROSS " Select" OSD_HINT_GAP HINT_BACK },
+    { "HINT_SELECT", OSD_HINT_CONFIRM " Select" },
+    { "HINT_SELECT_BACK", OSD_HINT_CONFIRM " Select" OSD_HINT_GAP HINT_BACK },
     { "HINT_BACK", HINT_BACK },
     { "HINT_ICON", OSD_HINT_STICK " Rotate" OSD_HINT_GAP OSD_HINT_ZOOM " Zoom" },
-    { "HINT_SAVES", OSD_HINT_CROSS " Details" OSD_HINT_GAP OSD_HINT_SLOTS " Switch Slot"
+    { "HINT_SAVES", OSD_HINT_CONFIRM " Details" OSD_HINT_GAP OSD_HINT_SLOTS " Switch Slot"
                          OSD_HINT_GAP HINT_BACK },
     { "HINT_EMPTY_SLOT", OSD_HINT_SLOTS " Switch Slot" OSD_HINT_GAP HINT_BACK },
     { "HINT_SAVE_DETAILS", OSD_HINT_TRIANGLE " Copy" OSD_HINT_GAP OSD_HINT_SQUARE " Delete"
                                OSD_HINT_GAP HINT_BACK },
-    { "HINT_OK", OSD_HINT_CROSS " OK" },
+    { "HINT_OK", OSD_HINT_CONFIRM " OK" },
 
     { "SETTINGS_SAVE_FAILED", "Could not save settings" },
     { "SETTING_AUTO_BOOT", "Auto Boot" },

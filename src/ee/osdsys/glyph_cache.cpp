@@ -16,6 +16,12 @@ static_assert((glyph_bucket_count & (glyph_bucket_count - 1)) == 0);
 static constexpr u32 prompt_first = 0xf000;
 static constexpr u32 prompt_end = 0xf200;
 static constexpr u32 prompt_alternate = 0x100;
+// OSD_HINT_CONFIRM and OSD_HINT_BACK, and the cross and circle prompts in
+// res/fonts/osd.yml that they stand for.
+static constexpr u32 confirm_codepoint = 0xf0f0;
+static constexpr u32 back_codepoint = 0xf0f1;
+static constexpr u32 cross_codepoint = 0xf002;
+static constexpr u32 circle_codepoint = 0xf001;
 static constexpr u16 no_cell = 0xffff;
 static constexpr u32 replacement_codepoint = 0xfffd;
 
@@ -67,6 +73,7 @@ void GlyphCache::Initialize(const u8* asset, u32 atlas_address)
     m_frame = 0;
     m_filled = FONT_GLYPH_COUNT;
     m_xbox = false;
+    m_confirm_circle = false;
 
     for (u32 bucket = 0; bucket < glyph_bucket_count; ++bucket)
     {
@@ -101,6 +108,11 @@ void GlyphCache::SetButtonStyle(u32 style)
     m_xbox = style == OSD_BUTTONS_XBOX;
 }
 
+void GlyphCache::SetConfirmButton(bool circle)
+{
+    m_confirm_circle = circle;
+}
+
 void GlyphCache::BeginFrame()
 {
     ++m_frame;
@@ -108,6 +120,17 @@ void GlyphCache::BeginFrame()
 
 s32 GlyphCache::Find(u32 codepoint)
 {
+    if (codepoint == confirm_codepoint || codepoint == back_codepoint)
+    {
+        const bool cross = (codepoint == confirm_codepoint) != m_confirm_circle;
+        codepoint = circle_codepoint;
+
+        if (cross)
+        {
+            codepoint = cross_codepoint;
+        }
+    }
+
     // Hint text names the PlayStation prompts; the Xbox style draws the
     // prompt for the same button instead.
     if (m_xbox && codepoint >= prompt_first && codepoint < prompt_end)

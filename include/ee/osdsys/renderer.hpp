@@ -14,6 +14,8 @@ public:
     void LoadFont(const u8* asset);
     // OSD_BUTTONS_PLAYSTATION or OSD_BUTTONS_XBOX prompts in hint text.
     void SetButtonStyle(u32 style);
+    // Whether hint text's confirm button is circle, and back is cross.
+    void SetConfirmButton(bool circle);
     void Initialize();
     void BeginFrame();
     const gs_display_config& Display() const;

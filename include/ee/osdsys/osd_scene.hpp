@@ -133,7 +133,7 @@ struct OsdSubmenuFade
 };
 
 OsdSubmenuFade OsdSubmenuTransition(u32 frame);
-// Button hints at the bottom left of every screen: ✕ first, ○ Back last.
+// Button hints at the bottom left of every screen: confirm first, Back last.
 // An optional second line sits above, for the save icon controls.
 void DrawHintBar(const gs_display_config& display, const Font& font, StringView hint,
                  float opacity, u16 shift = 0, StringView upper = {});
@@ -147,6 +147,10 @@ void DrawHintBar(const gs_display_config& display, const Font& font, StringView 
 #define OSD_HINT_SLOTS "\uF005 \uF006"
 #define OSD_HINT_ZOOM "\uF007 \uF008"
 #define OSD_HINT_STICK "\uF009"
+// The confirm and back buttons: cross and circle, or the other way round in
+// Japanese menus. The glyph cache picks the glyph when drawing.
+#define OSD_HINT_CONFIRM "\uF0F0"
+#define OSD_HINT_BACK "\uF0F1"
 
 // The title of a ring screen, above the ring at its left edge.
 void DrawScreenTitle(const gs_display_config& display, const Font& font, StringView text,

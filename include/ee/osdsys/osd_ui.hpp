@@ -15,6 +15,7 @@ class Cdvd;
 struct Font;
 enum class SettingId : u8;
 class Gamepad;
+enum class Button : u8;
 class IntroAudio;
 
 enum class OsdScreen : u8
@@ -65,8 +66,12 @@ public:
     void AfterPresent(bool menu_audio = true);
     void Draw() const;
     void DrawEntrance(float cube_opacity, float text_opacity) const;
+    // Cross and circle, or circle and cross in Japanese menus.
+    Button ConfirmButton() const;
+    Button BackButton() const;
 
 private:
+    void ApplyUiLanguage();
     int ReadStickNavigation();
     bool Confirm();
     void Back();
@@ -128,6 +133,7 @@ private:
     u32 m_selection{ 1 };
     u32 m_options;
     bool m_auto_boot_pending;
+    bool m_confirm_circle{};
     u32 m_startup_frames{};
     u32 m_no_disc_frames{};
     u32 m_setting{};

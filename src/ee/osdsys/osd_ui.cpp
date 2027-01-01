@@ -233,6 +233,36 @@ OsdUi::OsdUi(Gamepad& gamepad, Cdvd& cdvd, MemoryCardBrowser& memory_cards,
     , m_options{ options }
     , m_auto_boot_pending{ (options & OSD_SETTING_AUTO_BOOT) != 0 }
 {
+    ApplyUiLanguage();
+}
+
+// Japanese menus confirm with circle and go back with cross, as Japanese
+// consoles do. The menus follow the Language setting.
+void OsdUi::ApplyUiLanguage()
+{
+    const GameConfig game = ResolveGameConfig(m_options, m_system_info.m_region_code);
+    m_confirm_circle = game.m_language == GameLanguage::Japanese;
+    g_renderer->SetConfirmButton(m_confirm_circle);
+}
+
+Button OsdUi::ConfirmButton() const
+{
+    if (m_confirm_circle)
+    {
+        return Button::Circle;
+    }
+
+    return Button::Cross;
+}
+
+Button OsdUi::BackButton() const
+{
+    if (m_confirm_circle)
+    {
+        return Button::Cross;
+    }
+
+    return Button::Circle;
 }
 
 int OsdUi::ReadStickNavigation()
@@ -278,7 +308,7 @@ void OsdUi::Update()
         UpdateMainMenu(navigate_up, navigate_down);
         break;
     case OsdScreen::OpeningMemoryCards:
-        if (m_gamepad.WasPressed(Button::Circle))
+        if (m_gamepad.WasPressed(BackButton()))
         {
             Back();
             m_screen = OsdScreen::ClosingMemoryCards;
@@ -332,7 +362,7 @@ void OsdUi::Update()
             ++m_failure_frame;
         }
 
-        if (m_gamepad.WasPressed(Button::Circle))
+        if (m_gamepad.WasPressed(BackButton()))
         {
             Back();
             m_return_frame = 0;
@@ -413,7 +443,7 @@ void OsdUi::UpdateMainMenu(bool navigate_up, bool navigate_down)
 
         ++m_startup_frames;
         const bool navigated = navigate_up || navigate_down;
-        const bool pressed = m_gamepad.IsDown(Button::Circle) || m_gamepad.WasPressed(Button::Cross);
+        const bool pressed = m_gamepad.IsDown(BackButton()) || m_gamepad.WasPressed(ConfirmButton());
         const bool timed_out = m_startup_frames >= startup_timeout_frames;
         const bool unbootable = m_no_disc_frames >= no_disc_frames_limit
             || m_cdvd.GetMediaState() == EE_CDVD_MEDIA_UNSUPPORTED
@@ -446,7 +476,7 @@ void OsdUi::UpdateMainMenu(bool navigate_up, bool navigate_down)
         m_yaw_velocity += 0.10f;
     }
 
-    if (!m_gamepad.WasPressed(Button::Cross))
+    if (!m_gamepad.WasPressed(ConfirmButton()))
     {
         return;
     }
@@ -521,12 +551,12 @@ void OsdUi::UpdateMemoryCards(bool navigate_up, bool navigate_down)
         m_yaw_velocity += slot_direction * 0.10f;
     }
 
-    if (m_gamepad.WasPressed(Button::Circle))
+    if (m_gamepad.WasPressed(BackButton()))
     {
         Back();
         m_screen = OsdScreen::ClosingMemoryCards;
     }
-    else if (m_gamepad.WasPressed(Button::Cross) && m_memory_cards.HasSaves())
+    else if (m_gamepad.WasPressed(ConfirmButton()) && m_memory_cards.HasSaves())
     {
         Confirm();
         m_overlay_frame = 0;
@@ -547,7 +577,7 @@ void OsdUi::UpdateSaveDetails()
         return;
     }
 
-    if (m_gamepad.WasPressed(Button::Circle))
+    if (m_gamepad.WasPressed(BackButton()))
     {
         Back();
         m_overlay_closing = true;
@@ -583,12 +613,12 @@ void OsdUi::UpdateSaveAction(bool navigate_up, bool navigate_down)
     switch (m_action_view)
     {
     case SaveDetailsView::Confirm:
-        if (m_gamepad.WasPressed(Button::Circle))
+        if (m_gamepad.WasPressed(BackButton()))
         {
             Back();
             m_screen = OsdScreen::SaveDetails;
         }
-        else if (m_gamepad.WasPressed(Button::Cross) && !navigate_up && !navigate_down)
+        else if (m_gamepad.WasPressed(ConfirmButton()) && !navigate_up && !navigate_down)
         {
             if (m_action_selected && m_memory_cards.StartAction(m_save_action))
             {
@@ -616,7 +646,7 @@ void OsdUi::UpdateSaveAction(bool navigate_up, bool navigate_down)
 
         break;
     default:
-        if (m_gamepad.WasPressed(Button::Cross) || m_gamepad.WasPressed(Button::Circle))
+        if (m_gamepad.WasPressed(ConfirmButton()) || m_gamepad.WasPressed(BackButton()))
         {
             const bool deleted = m_save_action == SaveAction::Delete
                 && m_memory_cards.ActionState() == SaveActionState::Succeeded;
@@ -717,7 +747,7 @@ void OsdUi::UpdateSettings(bool navigate_up, bool navigate_down)
             SubmenuSettings(m_submenu, count);
         }
 
-        if (m_gamepad.WasPressed(Button::Circle))
+        if (m_gamepad.WasPressed(BackButton()))
         {
             Back();
 
@@ -747,7 +777,7 @@ void OsdUi::UpdateSettings(bool navigate_up, bool navigate_down)
             m_yaw_velocity += 0.10f;
         }
 
-        if (m_gamepad.WasPressed(Button::Cross))
+        if (m_gamepad.WasPressed(ConfirmButton()))
         {
             Confirm();
             const SettingId setting = ActiveSetting();
@@ -835,7 +865,7 @@ void OsdUi::UpdateSettings(bool navigate_up, bool navigate_down)
         SetOsdAccessibility(OptionsWithChoice());
     }
 
-    if (m_gamepad.WasPressed(Button::Circle))
+    if (m_gamepad.WasPressed(BackButton()))
     {
         Back();
         m_overlay_closing = true;
@@ -857,13 +887,14 @@ void OsdUi::UpdateSettings(bool navigate_up, bool navigate_down)
             SetOsdAccessibility(m_options);
         }
     }
-    else if (m_gamepad.WasPressed(Button::Cross))
+    else if (m_gamepad.WasPressed(ConfirmButton()))
     {
         const u32 options = OptionsWithChoice();
 
         if (options != m_options)
         {
             m_options = options;
+            ApplyUiLanguage();
             const bool saved = m_cdvd.WriteSettings(m_sif, m_options);
             m_notice_frames = 0;
 
@@ -989,7 +1020,7 @@ void OsdUi::UpdateSystemInfo()
         ++m_overlay_frame;
     }
 
-    if (m_gamepad.WasPressed(Button::Circle))
+    if (m_gamepad.WasPressed(BackButton()))
     {
         Back();
         m_overlay_closing = true;

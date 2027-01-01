@@ -10,5 +10,5 @@ constexpr usize intro_capacity = 8192;
 class Gamepad;
 class OsdUi;
 
-// Start or Cross skips to the fade into the menu.
+// Start or the confirm button skips to the fade into the menu.
 bool PlayIntro(const u8* data, usize size, OsdUi& ui, Gamepad& gamepad);

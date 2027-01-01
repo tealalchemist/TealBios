@@ -27,6 +27,8 @@ public:
     void UploadBaseGlyphs() const;
     // OSD_BUTTONS_PLAYSTATION or OSD_BUTTONS_XBOX prompts in hint text.
     void SetButtonStyle(u32 style);
+    // Whether hint text's confirm button is circle, and back is cross.
+    void SetConfirmButton(bool circle);
     // Marks the glyphs used from here on as used this frame.
     void BeginFrame();
     // The cell holding codepoint. A bank glyph not in the atlas is loaded into
@@ -48,6 +50,7 @@ private:
     u32 m_filled;
     s32 m_replacement;
     bool m_xbox;
+    bool m_confirm_circle;
     u32 m_codepoints[glyph_slot_count];
     u32 m_last_used[glyph_slot_count];
     u16 m_next[glyph_slot_count];
