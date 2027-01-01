@@ -1,0 +1,141 @@
+# SPDX-FileCopyrightText: 2026 Teal Alchemist
+# SPDX-License-Identifier: MIT-0
+
+# The site's English text. Each key fills the placeholder of the same name in
+# site/index.html, except the region names, which label the compatibility
+# table's flags. Text is HTML and may use the page's other placeholders, such
+# as $project_url. Every language has the same keys; the build checks this.
+
+# The name of this language, shown as a link on the other languages' pages.
+language_name: English
+
+title: "TealBios: a free PS2 BIOS for PCSX2 and other emulators"
+description: >-
+  TealBios is a free, open source PlayStation 2 BIOS for PCSX2 and other
+  emulators. Download it and play PS2 games without dumping a BIOS from a console.
+preview_alt: The TealBios logo built from teal cubes
+
+logo_label: TealBios home
+nav_download: Download
+nav_setup: Setup
+nav_compatibility: Compatibility
+nav_faq: FAQ
+nav_source: Source
+nav_legal: Legal
+
+hero_heading: A free PS2 BIOS for emulators
+hero_text: >-
+  TealBios is an open source reimplementation of the PlayStation&nbsp;2 BIOS.
+  Use it with PCSX2 or another emulator that needs a PS2 BIOS, and play games
+  without dumping one from a console. The DVD player, HDD support and PS1
+  compatibility are not included.
+# {version} is the release tag, such as v00.25, and {date} its date.
+download: Download
+download_version: Download {version}
+released: Released {date}
+all_releases: All releases
+
+contents_heading: What's in the download
+contents_menu: The BIOS with its menu, for playing games.
+contents_headless: >-
+  No menu. It boots the inserted disc and reports problems with a screen
+  colour, for emulator development and automated tests.
+warning: >-
+  Do not flash TealBios to a real PlayStation&nbsp;2. It is designed
+  only for emulation.
+
+setup_heading: Using TealBios with PCSX2
+setup_unzip: Download TealBios and unzip it.
+setup_copy: >-
+  Copy <code>TealBios.bin</code> into PCSX2's BIOS folder. PCSX2 shows where that
+  folder is under <strong>Settings &rsaquo; BIOS</strong>, and the first-run setup asks
+  for it too.
+setup_select: >-
+  In <strong>Settings &rsaquo; BIOS</strong>, refresh the list if needed and select
+  TealBios.
+setup_start: Start a game as usual.
+setup_other: >-
+  Other emulators that run the real BIOS work the same way: point them at
+  <code>TealBios.bin</code> wherever they ask for a PS2 BIOS file.
+
+compat_heading: Compatibility
+compat_tested: $compat_count games tested so far, all in $compat_emulator.
+status_complete: Complete
+status_in_game: In-Game
+status_title: Title
+status_boot: Boot
+status_no_boot: No Boot
+legend_complete: Playable start to finish with no known issues.
+legend_in_game: Reaches gameplay.
+legend_title: Reaches the title screen. Gameplay not tested.
+legend_boot: Boots, but doesn't reach the title screen.
+legend_no_boot: Fails before showing anything.
+compat_find: Find a game
+# Shown while the list is filtered. {count} is the games shown, {total} all of them.
+compat_shown: "{count} of {total} games"
+table_game: Game
+table_serial: Serial
+table_region: Region
+table_status: Status
+table_version: Tested on
+table_notes: Notes
+compat_source: >-
+  Serials, titles and game pages from
+  <a href="https://psxdatacenter.com/psx2/">PlayStation 2 DataCenter</a>.
+region_us: United States
+region_jp: Japan
+region_tw: Taiwan
+region_pal: PAL (Europe)
+
+faq_heading: Questions
+faq_bios_question: Do I need a PS2 BIOS to use PCSX2?
+faq_bios_answer: >-
+  Yes. PCSX2 runs the PlayStation&nbsp;2's own BIOS to boot games, so it needs a BIOS
+  file. Normally that means dumping one from your console. TealBios is a free
+  replacement you can download instead.
+faq_emulators_question: Does it work with emulators other than PCSX2?
+faq_emulators_answer: >-
+  TealBios is developed and tested with PCSX2. AetherSX2 is based on PCSX2, so it
+  should work too, but it isn't tested.
+faq_sony_question: Does TealBios contain Sony's BIOS?
+faq_sony_answer: >-
+  No. TealBios contains no Sony firmware, and building it needs none. How it was
+  developed is described in the <a href="$project_url/-/blob/main/LEGAL.md">legal
+  notice</a>.
+faq_games_question: Which games work?
+faq_games_answer: >-
+  See the <a href="#compatibility">compatibility list</a>. If a game misbehaves with
+  TealBios but works with a dumped BIOS, please
+  <a href="$project_url/-/issues">report it</a>.
+faq_regions_question: Can I play games from other regions?
+faq_regions_answer: >-
+  Yes. TealBios boots US, Japanese and PAL discs alike. Games may choose their
+  language from the Language setting in Settings, where Auto
+  picks English. Others ignore it and offer their own language screen.
+faq_saves_question: Will my saves carry over from another BIOS?
+faq_saves_answer: >-
+  Memory card saves will. They are stored in PCSX2's memory card files, which work
+  with any BIOS. Save states are different: a state made with another BIOS still
+  loads, but PCSX2 warns it may be unstable. When you switch, load your game from a
+  memory card save instead.
+faq_dump_question: Should I use TealBios if I can dump my own console's BIOS?
+faq_dump_answer: >-
+  A dumped BIOS is still the most compatible choice. TealBios is for when you don't
+  have one, and for emulator development.
+faq_real_ps2_question: Can I use TealBios on a real PS2?
+faq_real_ps2_answer: >-
+  No. TealBios is designed only for emulation. Do not flash it to a real
+  PlayStation&nbsp;2.
+faq_dvd_question: Why doesn't it play DVDs or PS1 games?
+faq_dvd_answer: >-
+  The DVD player, HDD support and PS1 compatibility are separate parts of the
+  console's software that TealBios doesn't reimplement yet.
+
+footer_licence: >-
+  TealBios is licensed under <a href="$project_url/-/blob/main/LICENSE.txt">MIT No
+  Attribution</a>.
+footer_trademarks: >-
+  TealBios and Teal Alchemist are not affiliated with, endorsed by, or sponsored by
+  Sony Group Corporation, Sony Interactive Entertainment Inc., or their subsidiaries or
+  affiliates. PlayStation and PS2 are trademarks or registered trademarks of Sony
+  Interactive Entertainment Inc., used here only to describe compatibility.

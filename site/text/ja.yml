@@ -1,0 +1,106 @@
+# SPDX-FileCopyrightText: 2026 Teal Alchemist
+# SPDX-License-Identifier: MIT-0
+
+# The site's Japanese text; en.yml describes the keys. Keep each value on one
+# line: a folded line break becomes a space, which Japanese text doesn't use.
+
+language_name: 日本語
+
+title: "TealBios: PCSX2などのエミュレーター向けの無料PS2 BIOS"
+description: >-
+  TealBiosは、PCSX2などのエミュレーター向けの無料でオープンソースのPlayStation 2 BIOSです。本体からBIOSを吸い出さなくても、ダウンロードするだけでPS2のゲームを遊べます。
+preview_alt: ティール色のキューブで作られたTealBiosのロゴ
+
+logo_label: TealBios ホーム
+nav_download: ダウンロード
+nav_setup: 使い方
+nav_compatibility: 互換性
+nav_faq: よくある質問
+nav_source: ソースコード
+nav_legal: 法的情報
+
+hero_heading: エミュレーター向けの無料PS2 BIOS
+hero_text: >-
+  TealBiosは、PlayStation&nbsp;2のBIOSをオープンソースで再実装したものです。PCSX2など、PS2のBIOSが必要なエミュレーターで使えば、本体からBIOSを吸い出さずにゲームを遊べます。DVDプレーヤー、HDD対応、PS1互換機能は含まれていません。
+download: ダウンロード
+download_version: ダウンロード {version}
+released: "{date} 公開"
+all_releases: すべてのリリース
+
+contents_heading: ダウンロードの内容
+contents_menu: メニュー付きのBIOSです。ゲームを遊ぶときはこちらを使います。
+contents_headless: >-
+  メニューのないBIOSです。挿入されたディスクを起動し、問題があれば画面の色で知らせます。エミュレーターの開発や自動テスト向けです。
+warning: >-
+  TealBiosを実機のPlayStation&nbsp;2に書き込まないでください。エミュレーター専用に作られています。
+
+setup_heading: PCSX2でTealBiosを使う
+setup_unzip: TealBiosをダウンロードして展開します。
+setup_copy: >-
+  <code>TealBios.bin</code>をPCSX2のBIOSフォルダーにコピーします。フォルダーの場所は<strong>設定 &rsaquo; BIOS</strong>に表示され、初回起動時のセットアップでも指定を求められます。
+setup_select: >-
+  <strong>設定 &rsaquo; BIOS</strong>で、必要に応じて一覧を更新し、TealBiosを選びます。
+setup_start: いつもどおりゲームを起動します。
+setup_other: >-
+  実機のBIOSを使うほかのエミュレーターでも同じです。PS2のBIOSファイルを指定する場所で<code>TealBios.bin</code>を選んでください。
+
+compat_heading: 互換性
+compat_tested: これまでに${compat_count}本のゲームを${compat_emulator}でテストしました。
+status_complete: 完全動作
+status_in_game: ゲーム内
+status_title: タイトル
+status_boot: 起動
+status_no_boot: 起動せず
+legend_complete: 既知の問題なく最後まで遊べます。
+legend_in_game: ゲームプレイまで進めます。
+legend_title: タイトル画面まで進みます。ゲームプレイは未確認です。
+legend_boot: 起動しますが、タイトル画面までは進みません。
+legend_no_boot: 何も表示されないまま止まります。
+compat_find: ゲームを検索
+compat_shown: "{total}本中{count}本"
+table_game: ゲーム
+table_serial: 型番
+table_region: 地域
+table_status: 状態
+table_version: テストした版
+table_notes: 備考
+compat_source: >-
+  型番、タイトル、ゲームのページは<a href="https://psxdatacenter.com/psx2/">PlayStation 2 DataCenter</a>によります。備考は英語のみです。
+region_us: アメリカ
+region_jp: 日本
+region_tw: 台湾
+region_pal: PAL（ヨーロッパ）
+
+faq_heading: よくある質問
+faq_bios_question: PCSX2を使うにはPS2のBIOSが必要ですか？
+faq_bios_answer: >-
+  はい。PCSX2はゲームの起動にPlayStation&nbsp;2自身のBIOSを使うため、BIOSファイルが必要です。通常は本体から吸い出しますが、代わりに無料でダウンロードできるのがTealBiosです。
+faq_emulators_question: PCSX2以外のエミュレーターでも使えますか？
+faq_emulators_answer: >-
+  TealBiosはPCSX2で開発とテストをしています。AetherSX2はPCSX2をもとにしているので動くはずですが、テストはしていません。
+faq_sony_question: TealBiosにソニーのBIOSは含まれていますか？
+faq_sony_answer: >-
+  いいえ。TealBiosにはソニーのファームウェアは一切含まれておらず、ビルドにも必要ありません。開発の方法は<a href="$project_url/-/blob/main/LEGAL.md">法的情報</a>（英語）で説明しています。
+faq_games_question: どのゲームが動きますか？
+faq_games_answer: >-
+  <a href="#compatibility">互換性リスト</a>をご覧ください。吸い出したBIOSでは正常に動くのにTealBiosでは問題が起きるゲームがあれば、<a href="$project_url/-/issues">報告</a>をお願いします。
+faq_regions_question: ほかの地域のゲームも遊べますか？
+faq_regions_answer: >-
+  はい。TealBiosは北米版、日本版、PAL版のディスクをどれも起動できます。ゲームによっては、設定の「言語」から表示言語を選びます。「自動」では英語になります。この設定を使わず、独自の言語選択画面を出すゲームもあります。
+faq_saves_question: ほかのBIOSで作ったセーブデータは引き継げますか？
+faq_saves_answer: >-
+  メモリーカードのセーブデータは引き継げます。PCSX2のメモリーカードファイルに保存されていて、どのBIOSでも使えます。ステートセーブは別で、ほかのBIOSで作ったステートも読み込めますが、PCSX2に不安定になるおそれがあると警告されます。切り替えるときは、メモリーカードのセーブデータからゲームを再開してください。
+faq_dump_question: 自分の本体からBIOSを吸い出せる場合でもTealBiosを使うべきですか？
+faq_dump_answer: >-
+  互換性が最も高いのは、今でも吸い出したBIOSです。TealBiosは、BIOSを持っていない場合や、エミュレーターの開発に向いています。
+faq_real_ps2_question: 実機のPS2でTealBiosを使えますか？
+faq_real_ps2_answer: >-
+  いいえ。TealBiosはエミュレーター専用に作られています。実機のPlayStation&nbsp;2に書き込まないでください。
+faq_dvd_question: DVDやPS1のゲームが再生できないのはなぜですか？
+faq_dvd_answer: >-
+  DVDプレーヤー、HDD対応、PS1互換機能は本体ソフトウェアの別の部分で、TealBiosではまだ再実装していません。
+
+footer_licence: >-
+  TealBiosは<a href="$project_url/-/blob/main/LICENSE.txt">MIT No Attribution</a>ライセンスで公開されています。
+footer_trademarks: >-
+  TealBiosおよびTeal Alchemistは、ソニーグループ株式会社、株式会社ソニー・インタラクティブエンタテインメント、またはそれらの子会社・関連会社とは提携しておらず、承認や後援も受けていません。PlayStationおよびPS2は株式会社ソニー・インタラクティブエンタテインメントの商標または登録商標であり、本サイトでは互換性の説明のためにのみ使用しています。

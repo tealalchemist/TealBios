@@ -144,6 +144,11 @@ The standalone project manifest packs all modules used by the PS2 boot lists.
 after each release, reading the newest release's version and date from GitLab.
 The compatibility table comes from `site/compat.yml`; its header lists the
 allowed regions and statuses, and `test_site` checks every entry.
+The page's text is in `site/text/<language>.yml`: each key fills the
+placeholder of the same name in `site/index.html`. English is the page at the
+top of the site and Japanese is under `ja/`. The build fails if a language's
+keys differ from English's or a key has no placeholder. Compatibility notes
+are written only in English.
 The build adds a hash of each stylesheet, script and SVG to its links, so
 browsers fetch a file again only after it changes. To preview it locally:
 

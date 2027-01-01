@@ -1,7 +1,8 @@
 <!DOCTYPE html>
 <!-- SPDX-FileCopyrightText: 2026 Teal Alchemist -->
 <!-- SPDX-License-Identifier: MIT-0 -->
-<html lang="en">
+<!-- The page's text comes from text/<language>.yml. -->
+<html lang="$lang">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -15,28 +16,26 @@ $head_tags
 </head>
 <body>
 <header class="bar">
-  <a class="logo" href="./" aria-label="TealBios home">$logo</a>
+  <a class="logo" href="./" aria-label="$logo_label">$logo</a>
   <nav>
-    <a href="#download">Download</a>
-    <a href="#setup">Setup</a>
-    <a href="#compatibility">Compatibility</a>
-    <a href="#faq">FAQ</a>
-    <a href="$project_url">Source</a>
-    <a href="$project_url/-/blob/main/LEGAL.md">Legal</a>
+    <a href="#download">$nav_download</a>
+    <a href="#setup">$nav_setup</a>
+    <a href="#compatibility">$nav_compatibility</a>
+    <a href="#faq">$nav_faq</a>
+    <a href="$project_url">$nav_source</a>
+    <a href="$project_url/-/blob/main/LEGAL.md">$nav_legal</a>
+    $language_link
   </nav>
 </header>
 
 <main>
   <section class="hero">
     <div class="pitch">
-      <h1>A free PS2 BIOS for emulators</h1>
-      <p>TealBios is an open source reimplementation of the PlayStation&nbsp;2 BIOS.
-        Use it with PCSX2 or another emulator that needs a PS2 BIOS, and play games
-        without dumping one from a console. The DVD player, HDD support and PS1
-        compatibility are not included.</p>
+      <h1>$hero_heading</h1>
+      <p>$hero_text</p>
       <div id="download" class="download">
         <a class="button" href="$download_url">$download_label</a>
-        <p class="meta">$release_date<a href="$project_url/-/releases">All releases</a></p>
+        <p class="meta">$release_date<a href="$project_url/-/releases">$all_releases</a></p>
       </div>
     </div>
     <figure class="cube">
@@ -45,115 +44,89 @@ $head_tags
   </section>
 
   <section class="contents">
-    <h2>What's in the download</h2>
+    <h2>$contents_heading</h2>
     <dl>
       <dt><code>TealBios.bin</code></dt>
-      <dd>The BIOS with its menu, for playing games.</dd>
+      <dd>$contents_menu</dd>
       <dt><code>TealBios-headless.bin</code></dt>
-      <dd>No menu. It boots the inserted disc and reports problems with a screen
-        colour, for emulator development and automated tests.</dd>
+      <dd>$contents_headless</dd>
     </dl>
-    <p class="warning">Do not flash TealBios to a real PlayStation&nbsp;2. It is designed
-      only for emulation.</p>
+    <p class="warning">$warning</p>
   </section>
 
   <section id="setup" class="setup">
-    <h2>Using TealBios with PCSX2</h2>
+    <h2>$setup_heading</h2>
     <ol>
-      <li>Download TealBios and unzip it.</li>
-      <li>Copy <code>TealBios.bin</code> into PCSX2's BIOS folder. PCSX2 shows where that
-        folder is under <strong>Settings &rsaquo; BIOS</strong>, and the first-run setup asks
-        for it too.</li>
-      <li>In <strong>Settings &rsaquo; BIOS</strong>, refresh the list if needed and select
-        TealBios.</li>
-      <li>Start a game as usual.</li>
+      <li>$setup_unzip</li>
+      <li>$setup_copy</li>
+      <li>$setup_select</li>
+      <li>$setup_start</li>
     </ol>
-    <p>Other emulators that run the real BIOS work the same way: point them at
-      <code>TealBios.bin</code> wherever they ask for a PS2 BIOS file.</p>
+    <p>$setup_other</p>
   </section>
 
   <section id="compatibility" class="compat">
-    <h2>Compatibility</h2>
-    <p>$compat_count games tested so far, all in $compat_emulator.</p>
+    <h2>$compat_heading</h2>
+    <p>$compat_tested</p>
     $compat_summary
     <dl class="legend">
-      <dt><span class="status status-complete">Complete</span></dt>
-      <dd>Playable start to finish with no known issues.</dd>
-      <dt><span class="status status-in-game">In-Game</span></dt>
-      <dd>Reaches gameplay.</dd>
-      <dt><span class="status status-title">Title</span></dt>
-      <dd>Reaches the title screen. Gameplay not tested.</dd>
-      <dt><span class="status status-boot">Boot</span></dt>
-      <dd>Boots, but doesn't reach the title screen.</dd>
-      <dt><span class="status status-no-boot">No Boot</span></dt>
-      <dd>Fails before showing anything.</dd>
+      <dt><span class="status status-complete">$status_complete</span></dt>
+      <dd>$legend_complete</dd>
+      <dt><span class="status status-in-game">$status_in_game</span></dt>
+      <dd>$legend_in_game</dd>
+      <dt><span class="status status-title">$status_title</span></dt>
+      <dd>$legend_title</dd>
+      <dt><span class="status status-boot">$status_boot</span></dt>
+      <dd>$legend_boot</dd>
+      <dt><span class="status status-no-boot">$status_no_boot</span></dt>
+      <dd>$legend_no_boot</dd>
     </dl>
     <p class="filter" hidden>
-      <label for="compat-filter">Find a game</label>
+      <label for="compat-filter">$compat_find</label>
       <input id="compat-filter" type="search" autocomplete="off" spellcheck="false">
-      <span id="compat-shown" class="shown" aria-live="polite"></span>
+      <span id="compat-shown" class="shown" aria-live="polite" data-format="$compat_shown"></span>
     </p>
     <div class="table-wrap">
       <table>
         <thead>
-          <tr><th scope="col">Game</th><th scope="col">Serial</th><th scope="col">Region</th>
-            <th scope="col">Status</th><th scope="col">Tested on</th><th scope="col">Notes</th></tr>
+          <tr><th scope="col">$table_game</th><th scope="col">$table_serial</th><th scope="col">$table_region</th>
+            <th scope="col">$table_status</th><th scope="col">$table_version</th><th scope="col">$table_notes</th></tr>
         </thead>
         <tbody id="compat-rows">
 $compat_rows
         </tbody>
       </table>
     </div>
-    <p class="source">Serials, titles and game pages from
-      <a href="https://psxdatacenter.com/psx2/">PlayStation 2 DataCenter</a>.</p>
+    <p class="source">$compat_source</p>
   </section>
   <section id="faq" class="faq">
-    <h2>Questions</h2>
+    <h2>$faq_heading</h2>
     <dl>
-      <dt>Do I need a PS2 BIOS to use PCSX2?</dt>
-      <dd>Yes. PCSX2 runs the PlayStation&nbsp;2's own BIOS to boot games, so it needs a BIOS
-        file. Normally that means dumping one from your console. TealBios is a free
-        replacement you can download instead.</dd>
-      <dt>Does it work with emulators other than PCSX2?</dt>
-      <dd>TealBios is developed and tested with PCSX2. AetherSX2 is based on PCSX2, so it
-        should work too, but it isn't tested.</dd>
-      <dt>Does TealBios contain Sony's BIOS?</dt>
-      <dd>No. TealBios contains no Sony firmware, and building it needs none. How it was
-        developed is described in the <a href="$project_url/-/blob/main/LEGAL.md">legal
-        notice</a>.</dd>
-      <dt>Which games work?</dt>
-      <dd>See the <a href="#compatibility">compatibility list</a>. If a game misbehaves with
-        TealBios but works with a dumped BIOS, please
-        <a href="$project_url/-/issues">report it</a>.</dd>
-      <dt>Can I play games from other regions?</dt>
-      <dd>Yes. TealBios boots US, Japanese and PAL discs alike. Games may choose their
-        language from the Language setting in Settings, where Auto
-        picks English. Others ignore it and offer their own language screen.</dd>
-      <dt>Will my saves carry over from another BIOS?</dt>
-      <dd>Memory card saves will. They are stored in PCSX2's memory card files, which work
-        with any BIOS. Save states are different: a state made with another BIOS still
-        loads, but PCSX2 warns it may be unstable. When you switch, load your game from a
-        memory card save instead.</dd>
-      <dt>Should I use TealBios if I can dump my own console's BIOS?</dt>
-      <dd>A dumped BIOS is still the most compatible choice. TealBios is for when you don't
-        have one, and for emulator development.</dd>
-      <dt>Can I use TealBios on a real PS2?</dt>
-      <dd>No. TealBios is designed only for emulation. Do not flash it to a real
-        PlayStation&nbsp;2.</dd>
-      <dt>Why doesn't it play DVDs or PS1 games?</dt>
-      <dd>The DVD player, HDD support and PS1 compatibility are separate parts of the
-        console's software that TealBios doesn't reimplement yet.</dd>
+      <dt>$faq_bios_question</dt>
+      <dd>$faq_bios_answer</dd>
+      <dt>$faq_emulators_question</dt>
+      <dd>$faq_emulators_answer</dd>
+      <dt>$faq_sony_question</dt>
+      <dd>$faq_sony_answer</dd>
+      <dt>$faq_games_question</dt>
+      <dd>$faq_games_answer</dd>
+      <dt>$faq_regions_question</dt>
+      <dd>$faq_regions_answer</dd>
+      <dt>$faq_saves_question</dt>
+      <dd>$faq_saves_answer</dd>
+      <dt>$faq_dump_question</dt>
+      <dd>$faq_dump_answer</dd>
+      <dt>$faq_real_ps2_question</dt>
+      <dd>$faq_real_ps2_answer</dd>
+      <dt>$faq_dvd_question</dt>
+      <dd>$faq_dvd_answer</dd>
     </dl>
   </section>
 </main>
 
 <footer>
-  <p>TealBios is licensed under <a href="$project_url/-/blob/main/LICENSE.txt">MIT No
-    Attribution</a>.</p>
-  <p>TealBios and Teal Alchemist are not affiliated with, endorsed by, or sponsored by
-    Sony Group Corporation, Sony Interactive Entertainment Inc., or their subsidiaries or
-    affiliates. PlayStation and PS2 are trademarks or registered trademarks of Sony
-    Interactive Entertainment Inc., used here only to describe compatibility.</p>
+  <p>$footer_licence</p>
+  <p>$footer_trademarks</p>
 </footer>
 </body>
 </html>

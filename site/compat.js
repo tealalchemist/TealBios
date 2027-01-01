@@ -32,7 +32,9 @@ function update() {
   });
 
   const filtered = query || status;
-  shown.textContent = filtered ? `${count} of ${rows.length} games` : '';
+  // The page gives the wording, such as "{count} of {total} games".
+  const text = shown.dataset.format.replace('{count}', count).replace('{total}', rows.length);
+  shown.textContent = filtered ? text : '';
 }
 
 // Choosing the status already chosen shows every status again.

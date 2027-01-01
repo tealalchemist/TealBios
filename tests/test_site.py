@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Teal Alchemist
 # SPDX-License-Identifier: MIT-0
 
-"""Checks the compatibility list and that the project site builds."""
+"""Checks the compatibility list, the site's text and that the project site builds."""
 import hashlib
 from pathlib import Path
 import re
@@ -66,11 +66,21 @@ class CompatTests(unittest.TestCase):
         _, entries = self.load('- {game: A, region: US, status: In-Game, version: "00.01", serial: SLUS-21111, '
                                'link: "https://example.com/a"}\n'
                                '- {game: B, region: JP, status: Title, version: "00.01"}\n')
-        rows = SITE['compat_rows'](entries, {'flags.svg': '01234567'})
+        text = SITE['load_text'](ROOT / 'site/text')['en']
+        rows = SITE['compat_rows'](entries, {'flags.svg': '01234567'}, text)
         self.assertIn('<tr data-status="In-Game">', rows)
         self.assertIn('<td class="serial"><a href="https://example.com/a">SLUS-21111</a></td>', rows)
         self.assertIn('<td class="serial"></td>', rows)
         self.assertIn('flags.svg?v=01234567#US', rows)
+        self.assertIn('aria-label="United States"', rows)
+
+    def test_rows_in_another_language_mark_english_notes(self):
+        _, entries = self.load('- {game: A, region: JP, status: Boot, version: "00.01", notes: Hangs}\n')
+        text = SITE['load_text'](ROOT / 'site/text')['ja']
+        rows = SITE['compat_rows'](entries, {'flags.svg': '01234567'}, text, 'ja', '../')
+        self.assertIn('<td class="notes" lang="en">Hangs</td>', rows)
+        self.assertIn('>起動</span>', rows)
+        self.assertIn('href="../flags.svg?v=01234567#JP"', rows)
 
     def test_requires_emulator(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -78,6 +88,31 @@ class CompatTests(unittest.TestCase):
             path.write_text('games: []\n')
             with self.assertRaisesRegex(ValueError, 'emulator'):
                 SITE['load_compat'](path)
+
+
+class TextTests(unittest.TestCase):
+    def write(self, directory, code, text):
+        (Path(directory) / f'{code}.yml').write_text(text, encoding='utf-8')
+
+    def test_every_language_has_the_same_keys(self):
+        texts = SITE['load_text'](ROOT / 'site/text')
+        self.assertEqual(set(texts), set(SITE['LANGUAGES']))
+
+    def test_rejects_a_missing_key(self):
+        english = (ROOT / 'site/text/en.yml').read_text(encoding='utf-8')
+        with tempfile.TemporaryDirectory() as directory:
+            self.write(directory, 'en', english)
+            self.write(directory, 'ja', english.replace('nav_faq: FAQ\n', ''))
+            with self.assertRaisesRegex(ValueError, "missing \\['nav_faq'\\]"):
+                SITE['load_text'](Path(directory))
+
+    def test_rejects_a_key_without_a_placeholder(self):
+        with self.assertRaisesRegex(ValueError, 'no placeholder'):
+            SITE['render_page']('<p>$shown</p>', {'shown': 'A', 'unshown': 'B'}, {})
+
+    def test_text_may_use_build_values(self):
+        page = SITE['render_page']('<p>$tested</p>', {'tested': '$count games'}, {'count': 3})
+        self.assertEqual(page, '<p>3 games</p>')
 
 
 class BuildTests(unittest.TestCase):
@@ -94,6 +129,23 @@ class BuildTests(unittest.TestCase):
             self.assertIn('Download v00.00', page)
             self.assertIn('Released 2026-01-02', page)
             self.assertFalse((output / 'compat.yml').exists())
+            self.assertFalse((output / 'text').exists())
+            self.assertIn('<a href="ja/" hreflang="ja" lang="ja">日本語</a>', page)
+
+    def test_japanese_page_builds(self):
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / 'public'
+            subprocess.run([sys.executable, str(ROOT / 'tools/build_site.py'), '--output', str(output),
+                            '--version', 'v00.00', '--date', '2026-01-02', '--project-url', 'https://example.com/tealbios'],
+                           check=True, capture_output=True)
+            page = (output / 'ja/index.html').read_text(encoding='utf-8')
+            self.assertNotIn('$', page)
+            self.assertIn('<html lang="ja">', page)
+            self.assertIn('ダウンロード v00.00', page)
+            self.assertIn('<a href="../" hreflang="en" lang="en">English</a>', page)
+            self.assertIn('Ratchet &amp; Clank', page)
+            for name in SITE['ASSETS']:
+                self.assertIsNone(re.search(rf'(href|src)="{re.escape(name)}', page), name)
 
     def test_asset_links_carry_a_content_hash(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -124,8 +176,12 @@ class BuildTests(unittest.TestCase):
             self.assertTrue((output / 'preview.png').exists())
             self.assertIn('Sitemap: https://pages.example.com/tealbios/sitemap.xml',
                           (output / 'robots.txt').read_text())
-            self.assertIn('<loc>https://pages.example.com/tealbios/</loc>',
-                          (output / 'sitemap.xml').read_text())
+            sitemap = (output / 'sitemap.xml').read_text()
+            self.assertIn('<loc>https://pages.example.com/tealbios/</loc>', sitemap)
+            self.assertIn('<loc>https://pages.example.com/tealbios/ja/</loc>', sitemap)
+            self.assertIn('<link rel="alternate" hreflang="ja" href="https://pages.example.com/tealbios/ja/">', page)
+            japanese = (output / 'ja/index.html').read_text(encoding='utf-8')
+            self.assertIn('<link rel="canonical" href="https://pages.example.com/tealbios/ja/">', japanese)
 
     def test_site_builds_without_a_release(self):
         with tempfile.TemporaryDirectory() as directory:
