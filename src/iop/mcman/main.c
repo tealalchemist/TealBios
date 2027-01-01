@@ -12,6 +12,7 @@
 // other way: the entry is hidden first, then its clusters are freed.
 
 #include <common/compiler.h>
+#include <common/strings.h>
 #include <common/types.h>
 #include <ipc/memory_card.h>
 #include <iop/loadcore/loadcore.h>
@@ -824,9 +825,7 @@ static int read_page(int port, int slot, u32 page, u8 *destination)
 
 static int has_superblock_magic(const struct mc_superblock *superblock)
 {
-    static const char magic[] = "Sony PS2 Memory Card Format ";
-    STATIC_ASSERT(sizeof(magic) - 1 == MC_SUPERBLOCK_MAGIC_SIZE, "superblock magic size changed");
-    return memcmp(superblock->magic, magic, MC_SUPERBLOCK_MAGIC_SIZE) == 0;
+    return string_starts_with(superblock->magic, "Sony PS2 Memory Card Format ");
 }
 
 // Keeps the superblock fields the file system needs, for each port.
@@ -1449,14 +1448,7 @@ static void build_entry(struct mc_directory_entry *entry, u16 mode, u32 length, 
 
 static u32 name_length(const char *name)
 {
-    u32 length = 0;
-
-    while (length < MC_NAME_SIZE && name[length] != 0)
-    {
-        ++length;
-    }
-
-    return length;
+    return (u32)string_length_bounded(name, MC_NAME_SIZE);
 }
 
 // Checks the card can take a write and splits the path. Leaves the parent
@@ -2181,12 +2173,7 @@ int iop_mc_get_directory(int port, int slot, const char *name, int flags, int ma
 
     // A trailing /* enumerates the resolved directory using the same
     // continuation rules as the root search.
-    u32 length = 0;
-
-    while (length < 1024 && name[length] != 0)
-    {
-        ++length;
-    }
+    const u32 length = (u32)string_length_bounded(name, 1024);
 
     if (length > 3 && length < 1024 && name[length - 2] == '/' && name[length - 1] == '*')
     {

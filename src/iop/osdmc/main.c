@@ -8,6 +8,7 @@
 
 #include <common/bit.h>
 #include <common/compiler.h>
+#include <common/strings.h>
 #include <common/types.h>
 #include <ipc/memory_card.h>
 #include <ipc/osd_memory_card.h>
@@ -89,8 +90,6 @@ typedef union job_request
     osd_card_copy_request copy;
     osd_card_free_request free;
 } job_request;
-
-static const char icon_system_magic[] = {'P', 'S', '2', 'D'};
 
 // Root entries while scanning; a save's files while deleting or copying.
 static card_entry root_entries[OSD_CARD_SAVE_LIMIT] ALIGN(16);
@@ -189,7 +188,7 @@ static void read_icon_system(u32 port, const char *name)
     iop_mc_close(descriptor);
 
     const bool long_enough = bytes >= (int)OSD_CARD_ICON_SYSTEM_MINIMUM;
-    const bool has_magic = memcmp(record.icon_system, icon_system_magic, sizeof(icon_system_magic)) == 0;
+    const bool has_magic = string_starts_with((const char *)record.icon_system, "PS2D");
     if (!long_enough || !has_magic)
     {
         return;

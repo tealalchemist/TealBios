@@ -6,8 +6,9 @@
 // driver named in the path, such as `rom0:`.
 
 #include <common/compiler.h>
-#include <common/types.h>
 #include <common/log.h>
+#include <common/strings.h>
+#include <common/types.h>
 #include <iop/intrman/intrman.h>
 #include <iop/ioman/ioman.h>
 #include <iop/loadcore/loadcore.h>
@@ -41,17 +42,6 @@ struct iop_module_identity _irx_id =
 };
 
 extern void *iop_ioman_exports();
-
-static int strings_equal(const char *left, const char *right)
-{
-    while (*left != 0 && *left == *right)
-    {
-        ++left;
-        ++right;
-    }
-
-    return *left == *right;
-}
 
 static int tty_initialize(MAYBE_UNUSED struct iop_device *device)
 {
@@ -278,7 +268,7 @@ int iop_add_driver(struct iop_device *device)
 
     for (index = 0; index < IOMAN_DEVICE_LIMIT; ++index)
     {
-        if (devices[index] != 0 && strings_equal(devices[index]->name, device->name))
+        if (devices[index] != 0 && string_equals(devices[index]->name, device->name))
         {
             iop_cpu_resume_interrupts(interrupt_state);
             return -1;
@@ -316,7 +306,7 @@ int iop_delete_driver(const char *name)
 
     for (index = 0; index < IOMAN_DEVICE_LIMIT; ++index)
     {
-        if (devices[index] != 0 && strings_equal(devices[index]->name, name))
+        if (devices[index] != 0 && string_equals(devices[index]->name, name))
         {
             int result = devices[index]->operations->deinitialize(
                 devices[index]);

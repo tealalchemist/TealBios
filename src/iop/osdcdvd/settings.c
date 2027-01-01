@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Teal Alchemist
 // SPDX-License-Identifier: MIT-0
 
+#include <common/strings.h>
 #include <ipc/osd_status.h>
 #include <iop/sysclib/sysclib.h>
 #include <iop/shared/cdvd_scmd.h>
@@ -47,7 +48,12 @@ enum
     SETTINGS_VERSION_CURRENT = SETTINGS_VERSION_ACCESSIBILITY,
 };
 
-static const char settings_tag[4] = {'T', 'B', 'O', 'S'};
+static const char settings_tag[] = "TBOS";
+
+enum
+{
+    SETTINGS_TAG_SIZE = sizeof(settings_tag) - 1,
+};
 
 static bool status_command(u8 number, const u8 *input, u32 size)
 {
@@ -108,7 +114,7 @@ static u8 checksum(const u8* block)
 
 static bool has_settings_tag(const u8* block)
 {
-    return memcmp(block, settings_tag, sizeof(settings_tag)) == 0;
+    return string_starts_with((const char *)block, settings_tag);
 }
 
 static bool is_language(u32 language)
@@ -305,7 +311,7 @@ static u32 block_settings(const u8* block)
 
 static void store_settings(u8* block, u32 settings)
 {
-    memcpy(block, settings_tag, sizeof(settings_tag));
+    memcpy(block, settings_tag, SETTINGS_TAG_SIZE);
     block[SETTINGS_VERSION] = SETTINGS_VERSION_CURRENT;
     block[SETTINGS_FLAGS] = settings & OSD_SETTING_FLAG_MASK;
 

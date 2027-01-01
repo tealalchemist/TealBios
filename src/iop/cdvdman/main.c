@@ -5,6 +5,7 @@
 // and DMA sector reads. It also registers the `cdrom` IOMAN device.
 
 #include <common/compiler.h>
+#include <common/strings.h>
 #include <common/types.h>
 #include <iop/cdvdman/cdvdman.h>
 #include <iop/dmacman/dmacman.h>
@@ -102,16 +103,6 @@ static bool separator(char character)
     return character == '/' || character == '\\';
 }
 
-static u8 uppercase(u8 character)
-{
-    if (character >= 'a' && character <= 'z')
-    {
-        return character - ('a' - 'A');
-    }
-
-    return character;
-}
-
 static bool name_matches(const u8 *name, u32 size,
                          const char *component, u32 length)
 {
@@ -126,7 +117,7 @@ static bool name_matches(const u8 *name, u32 size,
 
     for (u32 index = 0; index < length; ++index)
     {
-        if (index >= size || uppercase(name[index]) != uppercase((u8)component[index]))
+        if (index >= size || character_to_upper((char)name[index]) != character_to_upper(component[index]))
         {
             return false;
         }

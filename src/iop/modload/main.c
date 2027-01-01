@@ -6,6 +6,7 @@
 
 #include <common/bit.h>
 #include <common/compiler.h>
+#include <common/strings.h>
 #include <common/types.h>
 #include <iop/intrman/intrman.h>
 #include <iop/ioman/ioman.h>
@@ -205,18 +206,6 @@ int iop_reboot_start(const char *command, u32 flags)
     return iop_cpu_execute_kernel_mode(execute_iopboot, command, flags);
 }
 
-static u32 string_length(const char *text)
-{
-    u32 length = 0;
-
-    while (text[length] != 0)
-    {
-        ++length;
-    }
-
-    return length;
-}
-
 static int read_file(const char *path, void **image, u32 *size)
 {
     int descriptor = iop_open(path, IOP_OPEN_READ_ONLY, 0);
@@ -358,7 +347,7 @@ static int start_image(struct iop_module_information *module,
                        const char *arguments, int *module_result)
 {
     int argc = 1;
-    u32 path_size = string_length(path) + 1;
+    u32 path_size = (u32)string_length(path) + 1;
     u32 used = 0;
     int result;
 
