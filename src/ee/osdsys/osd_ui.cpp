@@ -236,12 +236,22 @@ OsdUi::OsdUi(Gamepad& gamepad, Cdvd& cdvd, MemoryCardBrowser& memory_cards,
     ApplyUiLanguage();
 }
 
-// Japanese menus confirm with circle and go back with cross, as Japanese
-// consoles do. The menus follow the Language setting.
+// The menus follow the Language setting: Japanese, or English for the
+// languages not translated yet. Japanese menus confirm with circle and go
+// back with cross, as Japanese consoles do.
 void OsdUi::ApplyUiLanguage()
 {
     const GameConfig game = ResolveGameConfig(m_options, m_system_info.m_region_code);
-    m_confirm_circle = game.m_language == GameLanguage::Japanese;
+    const bool japanese = game.m_language == GameLanguage::Japanese;
+    UiLanguage language = UiLanguage::English;
+
+    if (japanese)
+    {
+        language = UiLanguage::Japanese;
+    }
+
+    SetUiLanguage(language);
+    m_confirm_circle = japanese;
     g_renderer->SetConfirmButton(m_confirm_circle);
 }
 

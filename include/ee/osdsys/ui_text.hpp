@@ -35,6 +35,15 @@ struct TextKey
     const char* m_name;
 };
 
+// The languages the menus are translated into.
+enum class UiLanguage : u8
+{
+    English,
+    Japanese,
+};
+
+void SetUiLanguage(UiLanguage language);
+
 // The text key names in the UI language. Text the language lacks falls back
 // to English, and text English lacks shows the key's name.
 StringView Tr(TextKey key);
