@@ -4,6 +4,7 @@
 #include <ee/osdsys/accent.hpp>
 
 #include <ee/osdsys/math.hpp>
+#include <ee/osdsys/ui_text.hpp>
 #include <ipc/osd_status.h>
 
 struct AccentColor
@@ -26,9 +27,10 @@ static constexpr AccentColor accent_colors[] =
 };
 static_assert(ARRAY_SIZE(accent_colors) == OSD_ACCENT_COUNT);
 
-static constexpr StringView accent_names[] =
+static constexpr TextKey accent_names[] =
 {
-    "Teal", "Blue", "Purple", "Pink", "Amber", "Green", "Silver",
+    "ACCENT_TEAL", "ACCENT_BLUE", "ACCENT_PURPLE", "ACCENT_PINK", "ACCENT_AMBER", "ACCENT_GREEN",
+    "ACCENT_SILVER",
 };
 static_assert(ARRAY_SIZE(accent_names) == OSD_ACCENT_COUNT);
 
@@ -46,7 +48,7 @@ void SetOsdAccent(u32 index)
 
 StringView OsdAccentName(u32 index)
 {
-    return accent_names[index];
+    return Tr(accent_names[index]);
 }
 
 Color OsdAccent(u8 intensity, u8 alpha)

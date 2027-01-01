@@ -5,6 +5,7 @@
 
 #include <common/log.h>
 #include <ee/osdsys/math.hpp>
+#include <ee/osdsys/ui_text.hpp>
 #include <ipc/osd_status.h>
 #include <ee/shared/kernel.h>
 
@@ -32,16 +33,23 @@ enum : u32
     OSD_CONFIG2_DATE_FORMAT_SHIFT = 6,
 };
 
-static constexpr StringView language_names[] =
+static constexpr TextKey language_names[] =
 {
-    "Japanese", "English", "French", "Spanish", "German", "Italian", "Dutch", "Portuguese",
+    "LANGUAGE_JAPANESE", "LANGUAGE_ENGLISH", "LANGUAGE_FRENCH", "LANGUAGE_SPANISH",
+    "LANGUAGE_GERMAN", "LANGUAGE_ITALIAN", "LANGUAGE_DUTCH", "LANGUAGE_PORTUGUESE",
 };
 static_assert(ARRAY_SIZE(language_names) == OSD_LANGUAGE_COUNT);
 
-static constexpr StringView time_format_names[] = { "24-Hour", "12-Hour" };
+static constexpr TextKey time_format_names[] =
+{
+    "TIME_FORMAT_24_HOUR", "TIME_FORMAT_12_HOUR",
+};
 static_assert(ARRAY_SIZE(time_format_names) == OSD_TIME_FORMAT_COUNT);
 
-static constexpr StringView date_format_names[] = { "YYYY/MM/DD", "MM/DD/YYYY", "DD/MM/YYYY" };
+static constexpr TextKey date_format_names[] =
+{
+    "DATE_FORMAT_YEAR_FIRST", "DATE_FORMAT_MONTH_FIRST", "DATE_FORMAT_DAY_FIRST",
+};
 static_assert(ARRAY_SIZE(date_format_names) == OSD_DATE_FORMAT_COUNT);
 
 // UTC offsets in quarter hours, from UTC-12:00 to UTC+14:00.
@@ -66,17 +74,17 @@ static constexpr u8 ZoneValue(s32 quarter_hours)
 
 StringView GameLanguageName(GameLanguage language)
 {
-    return language_names[static_cast<u32>(language)];
+    return Tr(language_names[static_cast<u32>(language)]);
 }
 
 StringView TimeFormatName(u32 format)
 {
-    return time_format_names[format];
+    return Tr(time_format_names[format]);
 }
 
 StringView DateFormatName(u32 format)
 {
-    return date_format_names[format];
+    return Tr(date_format_names[format]);
 }
 
 u32 TimeZoneCount()

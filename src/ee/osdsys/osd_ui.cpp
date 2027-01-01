@@ -17,6 +17,7 @@
 #include <ee/osdsys/game_config.hpp>
 #include <ee/osdsys/osd_scene.hpp>
 #include <ee/osdsys/renderer.hpp>
+#include <ee/osdsys/ui_text.hpp>
 
 static constexpr u32 overlay_frames = 12;
 // Before a disc boots, the cube glides to the centre and brightens, lingers,
@@ -68,55 +69,27 @@ enum class SettingId : u8
     HighContrast,
 };
 
-static constexpr StringView setting_names[] =
+static constexpr TextKey setting_names[] =
 {
-    "Auto Boot",
-    "Play Startup Animation",
-    "Audio",
-    "Ambient Sound",
-    "Menu Sound Effects",
-    "Accent Color",
-    "Button Prompts",
-    "Accessibility",
-    "Game Settings",
-    "System Info",
-    "Language",
-    "Aspect Ratio",
-    "Time Format",
-    "Date Format",
-    "Time Zone",
-    "Daylight Saving",
-    "Reduced Motion",
-    "High Contrast",
+    "SETTING_AUTO_BOOT", "SETTING_PLAY_INTRO", "SETTING_AUDIO", "SETTING_AMBIENT_SOUND",
+    "SETTING_MENU_EFFECTS", "SETTING_ACCENT_COLOR", "SETTING_BUTTON_PROMPTS",
+    "SETTING_ACCESSIBILITY", "SETTING_GAME_SETTINGS", "SETTING_SYSTEM_INFO", "SETTING_LANGUAGE",
+    "SETTING_ASPECT", "SETTING_TIME_FORMAT", "SETTING_DATE_FORMAT", "SETTING_TIME_ZONE",
+    "SETTING_DAYLIGHT_SAVING", "SETTING_REDUCED_MOTION", "SETTING_HIGH_CONTRAST",
 };
 static_assert(ARRAY_SIZE(setting_names) == static_cast<u32>(SettingId::HighContrast) + 1);
 
-// Shown under the ring and the choices: one or two lines per setting.
-static constexpr StringView setting_descriptions[][2] =
+// Shown under the ring and the choices: up to two lines, split by '\n'.
+static constexpr TextKey setting_descriptions[] =
 {
-    { "Start the disc right away at startup.",
-      "Press a button to stay in the menu." },
-    { "Show the startup animation before the menu.", "" },
-    { "Ambient sound and menu sound effects.", "" },
-    { "Play the background ambience in the menus.", "" },
-    { "Play sounds when moving and selecting in the menus.", "" },
-    { "The color of the cube, its lights and the menu", "highlights." },
-    { "The controller buttons shown in the menu hints.", "" },
-    { "Motion and contrast options for the menus.", "" },
-    { "Language, display and clock settings that games", "may read." },
-    { "Version, build and licence details.", "" },
-    { "Games that offer more than one language may use",
-      "this to choose one. Auto follows the BIOS region." },
-    { "Games that support widescreen may use this", "option to start in 16:9." },
-    { "Games that show the time may use this format.", "" },
-    { "Games that show dates, such as on saves, may use", "this format." },
-    { "Games that show the time may use this to show", "your local time." },
-    { "Turn on while daylight saving time is in effect.",
-      "Games may use this to show your local time." },
-    { "Keep the cube still and fade menus in place", "instead of sliding them." },
-    { "Draw menu text, hints and the connection", "indicator brighter." },
+    "DESCRIPTION_AUTO_BOOT", "DESCRIPTION_PLAY_INTRO", "DESCRIPTION_AUDIO",
+    "DESCRIPTION_AMBIENT_SOUND", "DESCRIPTION_MENU_EFFECTS", "DESCRIPTION_ACCENT_COLOR",
+    "DESCRIPTION_BUTTON_PROMPTS", "DESCRIPTION_ACCESSIBILITY", "DESCRIPTION_GAME_SETTINGS",
+    "DESCRIPTION_SYSTEM_INFO", "DESCRIPTION_LANGUAGE", "DESCRIPTION_ASPECT",
+    "DESCRIPTION_TIME_FORMAT", "DESCRIPTION_DATE_FORMAT", "DESCRIPTION_TIME_ZONE",
+    "DESCRIPTION_DAYLIGHT_SAVING", "DESCRIPTION_REDUCED_MOTION", "DESCRIPTION_HIGH_CONTRAST",
 };
-static_assert(ARRAY_SIZE(setting_descriptions) == ARRAY_SIZE(setting_names));
+static_assert(ARRAY_SIZE(setting_descriptions) == static_cast<u32>(SettingId::HighContrast) + 1);
 
 static constexpr SettingId main_settings[] =
 {
@@ -146,13 +119,18 @@ static constexpr float idle_yaw_velocity = 0.012f;
 // Moving to another setting shrinks its icon away and grows the next in, by
 // this much a frame each way.
 static constexpr float settings_icon_swap_step = 0.125f;
-static constexpr StringView aspect_names[] = { "Standard (4:3)", "Widescreen (16:9)" };
+static constexpr TextKey aspect_names[] =
+{
+    "ASPECT_STANDARD", "ASPECT_WIDESCREEN",
+};
+static_assert(ARRAY_SIZE(aspect_names) == 2);
+// Brand names, the same in every language.
 static constexpr StringView button_prompt_names[] = { "PlayStation", "Xbox" };
 static_assert(ARRAY_SIZE(button_prompt_names) == OSD_BUTTONS_COUNT);
 
 static StringView SettingName(SettingId id)
 {
-    return setting_names[static_cast<u32>(id)];
+    return Tr(setting_names[static_cast<u32>(id)]);
 }
 
 // The settings of the submenu that entry opens.
@@ -1123,14 +1101,11 @@ static void DrawMenu(const gs_display_config& display, const Font& font,
               u32 selection, float menu_position,
               const DiscEntry& disc, float opacity = 1.0f)
 {
-    constexpr StringView memory_cards{"Memory Cards"};
-    constexpr StringView settings{"Settings"};
-
     const StringView entries[] =
     {
         disc.m_label,
-        memory_cards,
-        settings,
+        Tr("MEMORY_CARDS"),
+        Tr("SETTINGS"),
     };
 
     const OsdRing ring
@@ -1163,7 +1138,7 @@ static void DrawMenu(const gs_display_config& display, const Font& font,
                      340, detail);
     }
 
-    DrawHintBar(display, font, OSD_HINT_CROSS " Select", opacity);
+    DrawHintBar(display, font, Tr("HINT_SELECT"), opacity);
 }
 
 void OsdUi::DrawMemoryCardTransition() const
@@ -1235,10 +1210,10 @@ static StringView LaunchFailureMessage(OsdScreen screen)
 {
     if (screen == OsdScreen::InvalidConfiguration)
     {
-        return StringView{"This disc has no valid boot program."};
+        return Tr("NO_BOOT_PROGRAM");
     }
 
-    return StringView{"Unable to load program."};
+    return Tr("LAUNCH_FAILED");
 }
 
 // The message sits under the centred cube, with the Back hint.
@@ -1254,7 +1229,7 @@ static void DrawLaunchMessage(const gs_display_config& display, const Font& font
     };
 
     DrawCenteredText(display, font, message, display.width / 2, 340, color);
-    DrawHintBar(display, font, OSD_HINT_BACK, opacity);
+    DrawHintBar(display, font, Tr("HINT_BACK"), opacity);
 }
 
 // glide runs from 0 with the cube in its menu spot to 1 at the centre.
@@ -1408,12 +1383,22 @@ static void DrawDescription(const gs_display_config& display, const Font& font, 
         .m_alpha = static_cast<u8>(0x78 * opacity),
     };
 
-    const auto& lines = setting_descriptions[static_cast<u32>(setting)];
+    const StringView text = Tr(setting_descriptions[static_cast<u32>(setting)]);
+    u16 y = 340;
 
-    for (u32 line = 0; line < ARRAY_SIZE(lines); ++line)
+    for (usize start = 0; start < text.Size();)
     {
-        FontDrawText(&display, &font, lines[line].Data(), lines[line].Size(), osd_ring_left,
-                     340 + line * 28, description);
+        usize end = start;
+
+        while (end < text.Size() && text[end] != '\n')
+        {
+            ++end;
+        }
+
+        FontDrawText(&display, &font, text.Data() + start, end - start, osd_ring_left, y,
+                     description);
+        y += 28;
+        start = end + 1;
     }
 }
 
@@ -1479,7 +1464,8 @@ void OsdUi::DrawSettings() const
 
     if (ring_opacity > 0.0f && main_fade > 0.0f)
     {
-        DrawScreenTitle(display, font, "Settings", ring_opacity * main_fade, entry_shift);
+        DrawScreenTitle(display, font, Tr("SETTINGS"), ring_opacity * main_fade,
+                        entry_shift);
         DrawSettingsRing(display, font, main_settings, ARRAY_SIZE(main_settings), m_setting,
                          m_settings_position, entry_shift, ring_opacity * main_fade);
     }
@@ -1505,7 +1491,7 @@ void OsdUi::DrawSettings() const
                 .m_alpha = static_cast<u8>(0x68 * ring_opacity),
             };
 
-            constexpr StringView text{"Could not save settings"};
+            const StringView text = Tr("SETTINGS_SAVE_FAILED");
             FontDrawText(&display, &font, text.Data(), text.Size(), osd_ring_left, 340, notice);
         }
         else
@@ -1524,7 +1510,7 @@ void OsdUi::DrawSettings() const
         }
     }
 
-    constexpr StringView select_hint{OSD_HINT_CROSS " Select" OSD_HINT_GAP OSD_HINT_BACK};
+    const StringView select_hint = Tr("HINT_SELECT_BACK");
 
     if (ring_opacity > 0.0f)
     {
@@ -1557,7 +1543,7 @@ void OsdUi::DrawSettings() const
     const SettingId setting = ActiveSetting();
     DrawScreenTitle(display, font, SettingName(setting), opacity);
 
-    char name_buffer[32];
+    char name_buffer[64];
     const OsdRing ring
     {
         .m_display = display,
@@ -1602,7 +1588,7 @@ StringView OsdUi::ChoiceName(u32 index, char* buffer, usize capacity) const
     switch (ActiveSetting())
     {
     case SettingId::Aspect:
-        return aspect_names[index];
+        return Tr(aspect_names[index]);
     case SettingId::TimeFormat:
         return TimeFormatName(index);
     case SettingId::DateFormat:
@@ -1618,10 +1604,10 @@ StringView OsdUi::ChoiceName(u32 index, char* buffer, usize capacity) const
     default:
         if (index == 0)
         {
-            return StringView{"Off"};
+            return Tr("OFF");
         }
 
-        return StringView{"On"};
+        return Tr("ON");
     }
 
     if (index > 0)
@@ -1632,25 +1618,9 @@ StringView OsdUi::ChoiceName(u32 index, char* buffer, usize capacity) const
     // Auto shows the language it resolves to.
     const u32 auto_settings = osd_setting_set(m_options, OSD_SETTING_LANGUAGE_MASK,
                                               OSD_SETTING_LANGUAGE_SHIFT, OSD_LANGUAGE_AUTO);
-    const StringView parts[] =
-    {
-        "Auto (",
-        GameLanguageName(ResolveGameConfig(auto_settings, m_system_info.m_region_code).m_language),
-        ")",
-    };
-
-    usize size = 0;
-
-    for (const auto& part : parts)
-    {
-        for (usize offset = 0; offset < part.Size() && size + 1 < capacity; ++offset)
-        {
-            buffer[size++] = part.Data()[offset];
-        }
-    }
-
-    buffer[size] = '\0';
-    return StringView{ buffer, size };
+    const StringView language =
+        GameLanguageName(ResolveGameConfig(auto_settings, m_system_info.m_region_code).m_language);
+    return TrFormat("LANGUAGE_AUTO", language, buffer, capacity);
 }
 
 void OsdUi::DrawSystemInfo(const Font& font, float opacity) const
@@ -1680,23 +1650,33 @@ void OsdUi::DrawSystemInfo(const Font& font, float opacity) const
     constexpr u16 first_row = 150;
     constexpr u16 licence_row = first_row + 6 * row_spacing + 16;
 
+    const auto known = [](const char* text)
+    {
+        if (text[0] == '\0')
+        {
+            return Tr("UNKNOWN");
+        }
+
+        return StringView{text};
+    };
+
     const StringView rows[][2] =
     {
-        { "Version", StringView{ m_system_info.m_version } },
-        { "Region", StringView{ m_system_info.m_region } },
-        { "Type", StringView{ m_system_info.m_type } },
-        { "Build Date", StringView{ m_system_info.m_date } },
-        { "Revision", TEALBIOS_BUILD_REVISION },
-        { "Video", "640x480 progressive" },
+        { Tr("INFO_VERSION"), known(m_system_info.m_version) },
+        { Tr("INFO_REGION"), SystemRegionName(m_system_info) },
+        { Tr("INFO_TYPE"), SystemTypeName(m_system_info) },
+        { Tr("INFO_BUILD_DATE"), known(m_system_info.m_date) },
+        { Tr("INFO_REVISION"), TEALBIOS_BUILD_REVISION },
+        { Tr("INFO_VIDEO"), Tr("INFO_VIDEO_MODE") },
     };
 
-    constexpr StringView licences[] =
+    const StringView licences[] =
     {
-        "TealBios is released under MIT-0.",
-        "Zen Maru Gothic font: SIL Open Font License 1.1",
+        Tr("LICENCE_TEAL_BIOS"),
+        Tr("LICENCE_FONT"),
     };
 
-    DrawScreenTitle(display, font, "System Info", opacity);
+    DrawScreenTitle(display, font, Tr("SETTING_SYSTEM_INFO"), opacity);
 
     for (u32 index = 0; index < ARRAY_SIZE(rows); ++index)
     {
@@ -1713,7 +1693,7 @@ void OsdUi::DrawSystemInfo(const Font& font, float opacity) const
                      licence_row + index * row_spacing, normal);
     }
 
-    DrawHintBar(display, font, OSD_HINT_BACK, opacity);
+    DrawHintBar(display, font, Tr("HINT_BACK"), opacity);
 }
 
 void OsdUi::Draw() const
@@ -1847,44 +1827,44 @@ DiscEntry OsdUi::MenuDiscEntry() const
     case EE_CDVD_MEDIA_READY:
         break;
     case EE_CDVD_MEDIA_DETECTING:
-        return { "Reading...", {}, false };
+        return { Tr("READING"), {}, false };
     case EE_CDVD_MEDIA_UNSUPPORTED:
         break;
     default:
-        return { "No Disc", "No disc is inserted.", false };
+        return { Tr("NO_DISC"), Tr("NO_DISC_DETAIL"), false };
     }
 
     if (m_cdvd.GetMediaState() == EE_CDVD_MEDIA_UNSUPPORTED)
     {
-        StringView reason{"This disc type is not supported."};
+        StringView reason = Tr("UNSUPPORTED_DISC_TYPE");
 
         switch (m_cdvd.GetMediaType())
         {
         case EE_CDVD_TYPE_PS1_CD:
         case EE_CDVD_TYPE_PS1_CDDA:
-            reason = "PS1 discs are not supported.";
+            reason = Tr("UNSUPPORTED_PS1_DISC");
             break;
         case EE_CDVD_TYPE_AUDIO_CD:
-            reason = "Audio CDs are not supported.";
+            reason = Tr("UNSUPPORTED_AUDIO_CD");
             break;
         case EE_CDVD_TYPE_VIDEO_DVD:
-            reason = "Video DVDs are not supported.";
+            reason = Tr("UNSUPPORTED_VIDEO_DVD");
             break;
         default:
             break;
         }
 
-        return { "Unsupported Disc", reason, false };
+        return { Tr("UNSUPPORTED_DISC"), reason, false };
     }
 
     switch (m_disc_check)
     {
     case DiscCheck::Bootable:
-        return { "Boot Disc", StringView{ m_disc_detail }, true };
+        return { Tr("BOOT_DISC"), StringView{ m_disc_detail }, true };
     case DiscCheck::Invalid:
-        return { "Boot Disc", "This disc has no valid boot program.", false };
+        return { Tr("BOOT_DISC"), Tr("NO_BOOT_PROGRAM"), false };
     default:
-        return { "Reading...", {}, false };
+        return { Tr("READING"), {}, false };
     }
 }
 

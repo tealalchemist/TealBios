@@ -137,7 +137,8 @@ OsdSubmenuFade OsdSubmenuTransition(u32 frame);
 // An optional second line sits above, for the save icon controls.
 void DrawHintBar(const gs_display_config& display, const Font& font, StringView hint,
                  float opacity, u16 shift = 0, StringView upper = {});
-// Hint text pieces, joined with OSD_HINT_GAP.
+// Button glyphs for hint text, whose lines live in the UI text tables. Pieces
+// are joined with OSD_HINT_GAP.
 #define OSD_HINT_GAP "    "
 #define OSD_HINT_CROSS "\uF002"
 #define OSD_HINT_CIRCLE "\uF001"
@@ -146,8 +147,6 @@ void DrawHintBar(const gs_display_config& display, const Font& font, StringView 
 #define OSD_HINT_SLOTS "\uF005 \uF006"
 #define OSD_HINT_ZOOM "\uF007 \uF008"
 #define OSD_HINT_STICK "\uF009"
-#define OSD_HINT_BACK OSD_HINT_CIRCLE " Back"
-#define OSD_HINT_ICON OSD_HINT_STICK " Rotate" OSD_HINT_GAP OSD_HINT_ZOOM " Zoom"
 
 // The title of a ring screen, above the ring at its left edge.
 void DrawScreenTitle(const gs_display_config& display, const Font& font, StringView text,

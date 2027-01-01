@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT-0
 
 #include <ee/osdsys/system_info.hpp>
+#include <ee/osdsys/ui_text.hpp>
 
 // ROMVER is "VVVVRTYYYYMMDD": version, region, console type and build date.
 static constexpr s32 romver_length = 14;
@@ -24,32 +25,43 @@ static bool IsDigit(u8 value)
     return value >= '0' && value <= '9';
 }
 
-static const char* RegionName(u8 region)
+StringView SystemRegionName(const SystemInfo& info)
 {
-    switch (region)
+    switch (info.m_region_code)
     {
+    case 0:
+        return Tr("UNKNOWN");
     case 'J':
-        return "Japan";
+        return Tr("REGION_JAPAN");
     case 'A':
-        return "North America";
+        return Tr("REGION_NORTH_AMERICA");
     case 'E':
-        return "Europe";
+        return Tr("REGION_EUROPE");
     case 'H':
-        return "Asia";
+        return Tr("REGION_ASIA");
     case 'C':
-        return "China";
+        return Tr("REGION_CHINA");
     default:
-        return nullptr;
+        return StringView{&info.m_region_code, 1};
+    }
+}
+
+StringView SystemTypeName(const SystemInfo& info)
+{
+    switch (info.m_type_code)
+    {
+    case 'C':
+        return Tr("TYPE_CONSOLE");
+    case 'D':
+        return Tr("TYPE_DEVELOPMENT");
+    default:
+        return Tr("UNKNOWN");
     }
 }
 
 SystemInfo ParseRomVersion(const volatile u8* data, s32 size)
 {
     SystemInfo info{};
-    CopyText(info.m_version, sizeof(info.m_version), "Unknown");
-    CopyText(info.m_region, sizeof(info.m_region), "Unknown");
-    CopyText(info.m_type, sizeof(info.m_type), "Unknown");
-    CopyText(info.m_date, sizeof(info.m_date), "Unknown");
 
     if (data == nullptr || size < romver_length)
     {
@@ -78,26 +90,7 @@ SystemInfo ParseRomVersion(const volatile u8* data, s32 size)
     CopyText(info.m_version, sizeof(info.m_version), version);
 
     info.m_region_code = static_cast<char>(text[4]);
-    const char* region = RegionName(text[4]);
-
-    if (region != nullptr)
-    {
-        CopyText(info.m_region, sizeof(info.m_region), region);
-    }
-    else
-    {
-        const char letter[] = { static_cast<char>(text[4]), '\0' };
-        CopyText(info.m_region, sizeof(info.m_region), letter);
-    }
-
-    if (text[5] == 'C')
-    {
-        CopyText(info.m_type, sizeof(info.m_type), "Console");
-    }
-    else if (text[5] == 'D')
-    {
-        CopyText(info.m_type, sizeof(info.m_type), "Development");
-    }
+    info.m_type_code = static_cast<char>(text[5]);
 
     const char date[] = { static_cast<char>(text[6]), static_cast<char>(text[7]),
                           static_cast<char>(text[8]), static_cast<char>(text[9]), '-',

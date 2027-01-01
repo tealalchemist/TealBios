@@ -63,6 +63,7 @@ tealbios_add_osdsys(osdsys_elf OSDSYS
     system_info.cpp
     texture.cpp
     thread.cpp
+    ui_text.cpp
     vram_layout.cpp
     "${osd_font_FONT_SOURCE}")
 add_dependencies(osdsys_elf osd_font_font)

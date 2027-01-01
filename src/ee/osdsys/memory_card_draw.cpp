@@ -9,6 +9,7 @@
 #include <ee/osdsys/osd_scene.hpp>
 #include <ee/osdsys/renderer.hpp>
 #include <ee/osdsys/strings.hpp>
+#include <ee/osdsys/ui_text.hpp>
 
 // Icon animation loop length: the file's frame length in 60 Hz ticks, or a
 // fixed time per frame, clamped to a range.
@@ -462,7 +463,7 @@ static void DrawSlotTitle(const gs_display_config& display, const Font& font, u3
         .m_alpha = static_cast<u8>(0x60 * opacity),
     };
 
-    const StringView parts[] = { "Memory Card", "1", "/", "2" };
+    const StringView parts[] = { Tr("MEMORY_CARD"), "1", "/", "2" };
     constexpr u16 gap = 7;
     // The number of the slot on screen is bright.
     Color colors[] = { bright, dim, dim, dim };
@@ -559,32 +560,29 @@ void MemoryCardBrowser::DrawTitles(float pulse_phase, float opacity, u16 shift) 
             .m_alpha = static_cast<u8>(0x78 * list_opacity),
         };
 
-        StringView text{"No saves"};
+        StringView text = Tr("NO_SAVES");
 
         if (state == MemoryCardSlotState::Reading)
         {
-            text = StringView{"Reading..."};
+            text = Tr("READING");
         }
         else if (state == MemoryCardSlotState::NoCard)
         {
-            text = StringView{"No memory card"};
+            text = Tr("NO_MEMORY_CARD");
         }
 
         FontDrawText(&display, &font, text.Data(), text.Size(), osd_ring_left + list_shift,
                      static_cast<u16>(osd_ring_y), color);
     }
 
-    constexpr StringView saves_hint{OSD_HINT_CROSS " Details" OSD_HINT_GAP OSD_HINT_SLOTS
-                                    " Switch Slot" OSD_HINT_GAP OSD_HINT_BACK};
-    constexpr StringView empty_hint{OSD_HINT_SLOTS " Switch Slot" OSD_HINT_GAP OSD_HINT_BACK};
-
     if (state == MemoryCardSlotState::Saves)
     {
-        DrawHintBar(display, font, saves_hint, opacity, shift, OSD_HINT_ICON);
+        DrawHintBar(display, font, Tr("HINT_SAVES"), opacity, shift,
+                    Tr("HINT_ICON"));
     }
     else
     {
-        DrawHintBar(display, font, empty_hint, opacity, shift);
+        DrawHintBar(display, font, Tr("HINT_EMPTY_SLOT"), opacity, shift);
     }
 }
 
@@ -671,59 +669,47 @@ static u16 DrawWrappedSaveTitle(const gs_display_config& display, const Font& fo
     return DrawWrappedText(display, font, second, x, y, title_width, color, centered);
 }
 
-// Copies text, replacing '#' with a memory card's number.
-static StringView WithCardNumber(char* buffer, usize size, const char* text, u32 port)
+// Formats id with '#' as a memory card's number.
+static StringView WithCardNumber(char* buffer, usize size, TextKey id, u32 port)
 {
-    usize length = 0;
-
-    for (; text[length] != '\0' && length + 1 < size; ++length)
-    {
-        buffer[length] = text[length];
-
-        if (text[length] == '#')
-        {
-            buffer[length] = static_cast<char>('1' + port);
-        }
-    }
-
-    buffer[length] = '\0';
-    return StringView{buffer, length};
+    const char number[] = { static_cast<char>('1' + port) };
+    return TrFormat(id, StringView{number, 1}, buffer, size);
 }
 
-static const char* ActionResultText(SaveAction action, SaveActionState state, u32 error)
+static TextKey ActionResultText(SaveAction action, SaveActionState state, u32 error)
 {
     if (state == SaveActionState::Succeeded)
     {
         if (action == SaveAction::Copy)
         {
-            return "Copied to Memory Card #";
+            return "SAVE_COPIED";
         }
 
-        return "Save deleted";
+        return "SAVE_DELETED";
     }
 
     switch (error)
     {
     case OSD_CARD_ERROR_NO_CARD:
-        return "No memory card in slot #";
+        return "CARD_ERROR_NO_CARD";
     case OSD_CARD_ERROR_UNFORMATTED:
-        return "Memory Card # is not formatted";
+        return "CARD_ERROR_UNFORMATTED";
     case OSD_CARD_ERROR_FULL:
-        return "Not enough space on Memory Card #";
+        return "CARD_ERROR_FULL";
     case OSD_CARD_ERROR_EXISTS:
-        return "Memory Card # already has this save";
+        return "CARD_ERROR_EXISTS";
     case OSD_CARD_ERROR_TOO_MANY_FILES:
-        return "This save has too many files to copy";
+        return "CARD_ERROR_TOO_MANY_FILES";
     default:
         break;
     }
 
     if (action == SaveAction::Copy)
     {
-        return "Could not copy the save";
+        return "COPY_FAILED";
     }
 
-    return "Could not delete the save";
+    return "DELETE_FAILED";
 }
 
 void MemoryCardBrowser::DrawDetails(float pulse_phase, float opacity, SaveDetailsView view,
@@ -743,22 +729,18 @@ void MemoryCardBrowser::DrawDetails(float pulse_phase, float opacity, SaveDetail
         g_renderer->CacheFontGlyphs(title);
     }
 
-    constexpr StringView details_hint{OSD_HINT_TRIANGLE " Copy" OSD_HINT_GAP OSD_HINT_SQUARE " Delete"
-                                      OSD_HINT_GAP OSD_HINT_BACK};
-    constexpr StringView confirm_hint{OSD_HINT_CROSS " Select" OSD_HINT_GAP OSD_HINT_BACK};
-    constexpr StringView result_hint{OSD_HINT_CROSS " OK"};
-    StringView hint = details_hint;
+    StringView hint = Tr("HINT_SAVE_DETAILS");
 
     switch (view)
     {
     case SaveDetailsView::Confirm:
-        hint = confirm_hint;
+        hint = Tr("HINT_SELECT_BACK");
         break;
     case SaveDetailsView::Working:
         hint = StringView{""};
         break;
     case SaveDetailsView::Result:
-        hint = result_hint;
+        hint = Tr("HINT_OK");
         break;
     default:
         break;
@@ -794,26 +776,26 @@ void MemoryCardBrowser::DrawDetails(float pulse_phase, float opacity, SaveDetail
         const u16 center_x = display.width / 2;
         // A copy's messages name the card it goes to.
         u32 card = m_port;
-        const char* question = "Delete this save?";
-        StringView verb{"Delete"};
-        StringView working{"Deleting..."};
+        TextKey question = "DELETE_QUESTION";
+        StringView verb = Tr("DELETE");
+        StringView working = Tr("DELETING");
 
         if (action == SaveAction::Copy)
         {
             card = m_port ^ 1;
-            question = "Copy this save to Memory Card #?";
-            verb = StringView{"Copy"};
-            working = StringView{"Copying..."};
+            question = "COPY_QUESTION";
+            verb = Tr("COPY");
+            working = Tr("COPYING");
         }
 
-        char text[48];
+        char text[128];
         DrawCenteredText(display, font, WithCardNumber(text, sizeof(text), question, card), center_x, 80, header);
         DrawWrappedSaveTitle(display, font, save, center_x, 138, 560, normal, true);
 
         switch (view)
         {
         case SaveDetailsView::Confirm:
-            DrawMenuEntry(display, font, "Cancel", center_x, 300, !action_selected,
+            DrawMenuEntry(display, font, Tr("CANCEL"), center_x, 300, !action_selected,
                           header, normal, header.m_alpha);
             DrawMenuEntry(display, font, verb, center_x, 338, action_selected,
                           header, normal, header.m_alpha);
@@ -823,7 +805,7 @@ void MemoryCardBrowser::DrawDetails(float pulse_phase, float opacity, SaveDetail
             break;
         default:
         {
-            const char* result = ActionResultText(action, m_action_state, m_action_error);
+            const TextKey result = ActionResultText(action, m_action_state, m_action_error);
             DrawCenteredText(display, font, WithCardNumber(text, sizeof(text), result, card), center_x, 318,
                              header);
             break;
@@ -835,7 +817,7 @@ void MemoryCardBrowser::DrawDetails(float pulse_phase, float opacity, SaveDetail
     }
 
     const u16 y = DrawWrappedSaveTitle(display, font, save, label_x, 138, title_width, header, false);
-    DrawHintBar(display, font, hint, opacity, 0, OSD_HINT_ICON);
+    DrawHintBar(display, font, hint, opacity, 0, Tr("HINT_ICON"));
 
     char size[] = "0000000KB";
     const u32 size_kb = save.m_size_bytes / 1024 + (save.m_size_bytes % 1024 != 0);
@@ -854,7 +836,7 @@ void MemoryCardBrowser::DrawDetails(float pulse_phase, float opacity, SaveDetail
         size[digits + index] = suffix[index];
     }
 
-    StringView size_value{"Unavailable"};
+    StringView size_value = Tr("UNAVAILABLE");
 
     if (save.m_size_known)
     {
@@ -871,7 +853,7 @@ void MemoryCardBrowser::DrawDetails(float pulse_phase, float opacity, SaveDetail
     WriteDigits(modified + 8, save.m_modified_day, 2);
     WriteDigits(modified + 11, save.m_modified_hour, 2);
     WriteDigits(modified + 14, save.m_modified_minute, 2);
-    StringView modified_value{"Unavailable"};
+    StringView modified_value = Tr("UNAVAILABLE");
 
     if (valid_date)
     {
@@ -887,7 +869,7 @@ void MemoryCardBrowser::DrawDetails(float pulse_phase, float opacity, SaveDetail
     };
 
     char free_space[] = "0000000KB";
-    StringView free_value{"Checking..."};
+    StringView free_value = Tr("CHECKING");
 
     if (m_free_known[m_port])
     {
@@ -909,7 +891,7 @@ void MemoryCardBrowser::DrawDetails(float pulse_phase, float opacity, SaveDetail
         free_value = StringView{free_space, free_digits + sizeof(suffix) - 1};
     }
 
-    draw_row("Size:", size_value, y + 16);
-    draw_row("Last Modified:", modified_value, y + 44);
-    draw_row("Card Free:", free_value, y + 72);
+    draw_row(Tr("SAVE_SIZE"), size_value, y + 16);
+    draw_row(Tr("SAVE_MODIFIED"), modified_value, y + 44);
+    draw_row(Tr("CARD_FREE"), free_value, y + 72);
 }
