@@ -154,7 +154,7 @@ static constexpr TextEntry english[] =
     { "CHECKING", "Checking..." },
 };
 
-// Japanese. A draft; it needs review by a native speaker.
+// Japanese, reviewed by a native speaker.
 #define HINT_BACK_JA OSD_HINT_BACK " 戻る"
 
 static constexpr TextEntry japanese[] =
