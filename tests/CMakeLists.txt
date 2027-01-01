@@ -52,6 +52,8 @@ tealbios_add_host_test(test_shared_boot_plan
 tealbios_add_host_test(test_shared_reset_data
     SOURCES "${iop_shared}/reset_data.c")
 tealbios_add_host_test(test_vblank)
+tealbios_add_host_test(test_ee_runtime_arithmetic
+    SOURCES "${PROJECT_SOURCE_DIR}/src/ee/runtime/arithmetic.c")
 
 # Python tests. Bytecode caches are disabled to keep the source tree clean.
 function(tealbios_add_python_test name script)

@@ -4,7 +4,7 @@
 # C runtime functions that GCC may call implicitly, such as memcpy. Code here
 # makes no syscalls and keeps no state, so the kernel, including its exception
 # handlers, can link it as well as every other EE program.
-add_library(ee_runtime STATIC memory.c)
+add_library(ee_runtime STATIC arithmetic.c memory.c)
 target_link_libraries(ee_runtime PUBLIC tealbios_ee_base)
 target_compile_options(ee_runtime PRIVATE -Wall -Wextra -Werror -nostdinc)
 
