@@ -7,26 +7,17 @@
 #include <common/types.h>
 #include <ee/osdsys/draw.hpp>
 
-typedef struct Font
+class GlyphCache;
+
+// The OSD font for one or more draws: the atlas in the framebuffers' alpha
+// byte, and the CLUTs that colour the glyph bodies and their glows.
+struct Font
 {
-    u32 m_texture_address;
+    u32 m_atlas_address;
     u32 m_clut_address;
-    u16 m_atlas_width;
-    u16 m_atlas_height;
-    u16 m_cell_width;
-    u16 m_cell_height;
-    u16 m_columns;
-    u16 m_glow_atlas_y;
-    u16 m_glow_cell_width;
-    u16 m_glow_cell_height;
-    u16 m_glow_columns;
-    u16 m_glyph_count;
-    u8 m_vertical_scale;
-    u8 m_texture_format;
-    u8 m_glow_padding;
-    const u8 *m_advances;
-    const u32 *m_codepoints;
-} Font;
+    u32 m_glow_clut_address;
+    GlyphCache* m_glyphs;
+};
 
 // Give fullwidth Latin titles proportional ASCII metrics in the ring.
 constexpr u32 FontDisplayCodepoint(u32 codepoint)

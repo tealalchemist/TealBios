@@ -46,6 +46,7 @@ tealbios_add_osdsys(osdsys_elf OSDSYS
     font.cpp
     game_config.cpp
     gamepad.cpp
+    glyph_cache.cpp
     intro.cpp
     intro_audio.cpp
     iop_module.cpp

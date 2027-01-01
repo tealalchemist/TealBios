@@ -13,6 +13,9 @@ public:
 
     bool Upload(const void *pixels) const;
     bool UploadRows(const void* pixels, u16 first_row, u16 row_count) const;
+    // Four- and eight-bit uploads need a width in whole 8-pixel groups.
+    bool UploadRect(const void* pixels, u16 x, u16 y, u16 width, u16 height) const;
+    // Uploads a 16-entry CLUT for four-bit textures.
     static bool UploadClut(const u32 *colors, u32 vram_address);
 
 private:

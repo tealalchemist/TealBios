@@ -99,8 +99,10 @@ def load_config(path):
     if not isinstance(size, int) or size <= 0 or not isinstance(width, int) or width <= 0:
         raise ValueError('size and atlas_width must be positive integers')
     pixel_format = config.get('format', 'alpha8')
-    if pixel_format not in ('alpha8', 'rgba32', 'indexed8'):
-        raise ValueError('format must be alpha8, rgba32, or indexed8')
+    if pixel_format not in ('alpha8', 'rgba32', 'split4'):
+        raise ValueError('format must be alpha8, rgba32, or split4')
+    if config.get('shift_jis_titles', False) and pixel_format != 'split4':
+        raise ValueError('shift_jis_titles needs the split4 format')
     glow_radius = config.get('glow_radius', 2)
     glow_padding = config.get('glow_padding', 4)
     if (not isinstance(glow_radius, (int, float)) or glow_radius <= 0
@@ -135,6 +137,18 @@ def align(value, alignment):
     return (value + alignment - 1) // alignment * alignment
 
 
+def pack_nibbles(values):
+    """Pack four-bit values two to a byte, the first in the low nibble."""
+    values = list(values)
+    if len(values) % 2:
+        values.append(0)
+    return bytes(a | (b << 4) for a, b in zip(values[::2], values[1::2]))
+
+
+def coverage_nibble(value):
+    return min(15, (value + 8) // 17)
+
+
 def generate(config_path, output_bin, output_header, output_source=None,
              symbol='font_atlas_pixels', external_pixels=False, include_name=None):
     (font_path, size, characters, atlas_width, antialias, pixel_format,
@@ -159,7 +173,6 @@ def generate(config_path, output_bin, output_header, output_source=None,
             chr(code) for code in sorted(candidates - {0} - set(map(ord, characters)))
             if bytes(font.getmask(chr(code))) != missing
         ]
-    slots = 256 if shift_jis_titles else 0
 
     def advance(character):
         if character in sprite_glyphs:
@@ -188,98 +201,95 @@ def generate(config_path, output_bin, output_header, output_source=None,
     bottom = max(box[3] for box in boxes)
     cell_width = right - left + 2
     cell_height = max(ascent + descent, bottom - top) + 2
-    columns = atlas_width // cell_width
-    if columns == 0:
-        raise ValueError(f'atlas_width {atlas_width} is smaller than glyph cell width {cell_width}')
-    rows = (len(characters) + slots + columns - 1) // columns
-    atlas_height = align(rows * cell_height, 4)
-    mask = Image.new('L', (atlas_width, atlas_height), 0)
-    draw = ImageDraw.Draw(mask)
-    for index, character in enumerate(characters):
-        x = (index % columns) * cell_width + 1 - left
-        baseline = (index // columns) * cell_height + 1 + ascent
+
+    def draw_glyph(image, draw, x0, y0, character):
+        """Draw character into the cell whose top left corner is (x0, y0)."""
+        x = x0 + 1 - left
+        baseline = y0 + 1 + ascent
         if character in sprite_glyphs:
             with Image.open(sprite_glyphs[character]) as source:
                 sprite = source.convert('RGBA').getchannel('A')
                 sprite = sprite.crop(sprite.getbbox())
                 sprite.thumbnail((size, size), Image.Resampling.LANCZOS)
-                mask.paste(sprite, (x, baseline - sprite.height + ICON_DROP))
+                image.paste(sprite, (x, baseline - sprite.height + ICON_DROP))
         elif character in icon_glyphs:
             icon_font, glyph = icon_glyphs[character]
             draw.text((x, baseline + ICON_DROP), glyph, font=icon_font, fill=255, anchor='ls')
         else:
             draw.text((x, baseline), character, font=font, fill=255, anchor='ls',
                       stroke_width=0)
-    if not antialias:
-        mask = mask.point(lambda value: 255 if value >= 128 else 0)
 
-    alpha = mask.point(lambda value: (value + 1) // 2)
-    glow_atlas_y = 0
-    glow_cell_width = 0
-    glow_cell_height = 0
-    glow_columns = 0
-    if pixel_format == 'alpha8':
-        pixels = alpha.tobytes()
-        format_macro = 'FONT_PIXEL_FORMAT_ALPHA8'
-    elif pixel_format == 'indexed8':
-        foreground = alpha.point(
-            lambda value: 0 if value == 0 else 128 + min(value, 127))
+    def threshold(image):
+        if antialias:
+            return image
+        return image.point(lambda value: 255 if value >= 128 else 0)
+
+    if pixel_format == 'split4':
+        # Each cell holds a glyph's body in one four-bit plane and its glow,
+        # padded around it, in the other. The GS samples the planes as
+        # PSMT4HL and PSMT4HH. Cells are a multiple of eight pixels wide so a
+        # glyph can be uploaded into its cell alone.
         glow_cell_width = cell_width + glow_padding * 2
         glow_cell_height = cell_height + glow_padding * 2
-        glow_columns = atlas_width // glow_cell_width
-        if glow_columns == 0:
-            raise ValueError('atlas_width is smaller than padded glow cell')
-        glow_rows = (len(characters) + slots + glow_columns - 1) // glow_columns
-        glow_height = align(glow_rows * glow_cell_height, 4)
-        glow = Image.new('L', (atlas_width, glow_height), 0)
-        for index in range(len(characters)):
-            source_x = index % columns * cell_width
-            source_y = index // columns * cell_height
-            glyph = mask.crop((source_x, source_y,
-                               source_x + cell_width,
-                               source_y + cell_height))
+        stride_x = align(glow_cell_width, 8)
+        stride_y = glow_cell_height
+        columns = atlas_width // stride_x
+        if columns == 0:
+            raise ValueError(f'atlas_width {atlas_width} is smaller than glyph cell width {stride_x}')
+        base_height = (len(characters) + columns - 1) // columns * stride_y
+        body = Image.new('L', (atlas_width, base_height), 0)
+        glow = Image.new('L', (atlas_width, base_height), 0)
+        for index, character in enumerate(characters):
+            cell = Image.new('L', (cell_width, cell_height), 0)
+            draw_glyph(cell, ImageDraw.Draw(cell), 0, 0, character)
+            cell = threshold(cell)
+            x0 = index % columns * stride_x
+            y0 = index // columns * stride_y
+            body.paste(cell.point(coverage_nibble), (x0 + glow_padding, y0 + glow_padding))
             padded = Image.new('L', (glow_cell_width, glow_cell_height), 0)
-            padded.paste(glyph, (glow_padding, glow_padding))
+            padded.paste(cell, (glow_padding, glow_padding))
             blurred = padded.filter(ImageFilter.GaussianBlur(glow_radius))
-            indexed = blurred.point(lambda value: min((value + 1) // 2, 127))
-            destination_x = index % glow_columns * glow_cell_width
-            destination_y = index // glow_columns * glow_cell_height
-            glow.paste(indexed, (destination_x, destination_y))
-        glow_atlas_y = atlas_height
-        combined = Image.new('L', (atlas_width, atlas_height + glow_height), 0)
-        combined.paste(foreground, (0, 0))
-        combined.paste(glow, (0, glow_atlas_y))
-        atlas_height = combined.height
-        pixels = combined.tobytes()
-        format_macro = 'FONT_PIXEL_FORMAT_INDEXED8'
+            glow.paste(blurred.point(lambda value: (value * 15 + 127) // 255), (x0, y0))
+        atlas_height = base_height
+        pixels = pack_nibbles(body.tobytes()) + pack_nibbles(glow.tobytes())
+        plane_bytes = len(pixels) // 2
+        format_macro = 'FONT_PIXEL_FORMAT_SPLIT4'
     else:
-        atlas = Image.new('RGBA', mask.size, (255, 255, 255, 0))
-        atlas.putalpha(alpha)
-        pixels = atlas.tobytes()
-        format_macro = 'FONT_PIXEL_FORMAT_RGBA32'
+        stride_x = cell_width
+        stride_y = cell_height
+        columns = atlas_width // cell_width
+        if columns == 0:
+            raise ValueError(f'atlas_width {atlas_width} is smaller than glyph cell width {cell_width}')
+        rows = (len(characters) + columns - 1) // columns
+        atlas_height = align(rows * cell_height, 4)
+        base_height = atlas_height
+        glow_padding = 0
+        mask = Image.new('L', (atlas_width, atlas_height), 0)
+        draw = ImageDraw.Draw(mask)
+        for index, character in enumerate(characters):
+            draw_glyph(mask, draw, (index % columns) * cell_width,
+                       (index // columns) * cell_height, character)
+        alpha = threshold(mask).point(lambda value: (value + 1) // 2)
+        if pixel_format == 'alpha8':
+            pixels = alpha.tobytes()
+            format_macro = 'FONT_PIXEL_FORMAT_ALPHA8'
+        else:
+            atlas = Image.new('RGBA', mask.size, (255, 255, 255, 0))
+            atlas.putalpha(alpha)
+            pixels = atlas.tobytes()
+            format_macro = 'FONT_PIXEL_FORMAT_RGBA32'
+        plane_bytes = len(pixels)
     output_bin.parent.mkdir(parents=True, exist_ok=True)
     output_header.parent.mkdir(parents=True, exist_ok=True)
-    # Store the supplemental masks as four-bit coverage. The EE expands only
-    # the glyphs needed by visible titles into the eight-bit GS atlas.
+    # Store the supplemental glyphs as four-bit body masks. The EE blurs each
+    # one's glow when it loads the glyph into a free cell.
     bank = bytearray()
     for character in supplemental:
         glyph = Image.new('L', (cell_width, cell_height))
         ImageDraw.Draw(glyph).text((1 - left, 1 + ascent), character,
                                    font=font, fill=255, anchor='ls')
-        coverage = [min(15, (value + 8) // 17) for value in glyph.tobytes()]
-        coverage.append(0)
-        bank.extend(a | (b << 4) for a, b in zip(coverage[::2], coverage[1::2]))
-    if shift_jis_titles:
-        base_height = align(((len(characters) + columns - 1) // columns) * cell_height, 4)
-        base_glow_height = align(((len(characters) + glow_columns - 1) // glow_columns)
-                                 * glow_cell_height, 4)
-        packed_atlas = (pixels[:atlas_width * base_height]
-                        + pixels[atlas_width * glow_atlas_y:
-                                 atlas_width * (glow_atlas_y + base_glow_height)])
-    else:
-        base_height = atlas_height
-        packed_atlas = pixels
-    output_bin.write_bytes(packed_atlas + bank)
+        bank.extend(pack_nibbles(coverage_nibble(value) for value in glyph.tobytes()))
+    output_bin.write_bytes(pixels + bank)
     codepoints = [ord(character) for character in characters]
     supplemental_codes = [ord(character) for character in supplemental]
     supplemental_advances = [advance(character) for character in supplemental]
@@ -295,29 +305,27 @@ def generate(config_path, output_bin, output_header, output_source=None,
             '    ' + ', '.join(str(value) for value in values[i:i + 16])
             for i in range(0, len(values), 16))
         tables += f'const {kind} {symbol}_{name}[{len(values)}] = {{\n{definition}\n}};\n'
-    header = f'''#pragma once
+    header = f"""#pragma once
 
 /* Generated by tools/font from {font_path.name}. */
 #define FONT_PIXEL_FORMAT_ALPHA8 1
 #define FONT_PIXEL_FORMAT_RGBA32 2
-#define FONT_PIXEL_FORMAT_INDEXED8 3
+#define FONT_PIXEL_FORMAT_SPLIT4 3
 #define FONT_ATLAS_WIDTH {atlas_width}
 #define FONT_ATLAS_HEIGHT {atlas_height}
 #define FONT_CELL_WIDTH {cell_width}
 #define FONT_CELL_HEIGHT {cell_height}
+#define FONT_CELL_STRIDE_X {stride_x}
+#define FONT_CELL_STRIDE_Y {stride_y}
 #define FONT_ASCENT {ascent}
 #define FONT_GLYPH_COUNT {len(characters)}
-#define FONT_DYNAMIC_SLOTS {slots}
-#define FONT_BANK_BYTES {len(bank)}
-#define FONT_BASE_BYTES {len(packed_atlas)}
-#define FONT_BASE_HEIGHT {base_height}
-#define FONT_BANK_GLYPHS {len(supplemental)}
 #define FONT_ATLAS_COLUMNS {columns}
-#define FONT_GLOW_ATLAS_Y {glow_atlas_y}
-#define FONT_GLOW_CELL_WIDTH {glow_cell_width}
-#define FONT_GLOW_CELL_HEIGHT {glow_cell_height}
-#define FONT_GLOW_ATLAS_COLUMNS {glow_columns}
-#define FONT_GLOW_PADDING {glow_padding if pixel_format == 'indexed8' else 0}
+#define FONT_GLOW_PADDING {glow_padding}
+#define FONT_BASE_HEIGHT {base_height}
+#define FONT_PLANE_BYTES {plane_bytes}
+#define FONT_BASE_BYTES {len(pixels)}
+#define FONT_BANK_GLYPHS {len(supplemental)}
+#define FONT_BANK_BYTES {len(bank)}
 #define FONT_PIXEL_FORMAT {format_macro}
 
 #include <common/compiler.h>
@@ -327,13 +335,13 @@ EXTERN_C_BEGIN
 {'' if external_pixels else f'extern const u8 {symbol}[{len(pixels)}];'}
 extern const u8 {symbol}_advances[{len(advances)}];
 extern const u32 {symbol}_codepoints[{len(codepoints)}];
-#if FONT_DYNAMIC_SLOTS
+#if FONT_BANK_GLYPHS
 extern const u16 {symbol}_shift_jis[{len(mapping)}];
 extern const u16 {symbol}_supplemental_codes[FONT_BANK_GLYPHS];
 extern const u8 {symbol}_supplemental_advances[FONT_BANK_GLYPHS];
 #endif
 EXTERN_C_END
-'''
+"""
     output_header.write_text(header)
     if output_source is not None:
         rows = []
@@ -341,12 +349,12 @@ EXTERN_C_END
             values = ', '.join(f'0x{value:02x}'
                                for value in pixels[offset:offset + 16])
             rows.append(f'    {values},')
-        pixel_definition = '' if external_pixels else f'''const u8 {symbol}[{len(pixels)}] ALIGN(16) = {{
+        pixel_definition = '' if external_pixels else f"""const u8 {symbol}[{len(pixels)}] ALIGN(16) = {{
 {chr(10).join(rows)}
 }};
 
-'''
-        source = f'''#include <{include_name or output_header.name}>
+"""
+        source = f"""#include <{include_name or output_header.name}>
 
 {pixel_definition}const u8 {symbol}_advances[{len(advances)}] = {{
     {', '.join(str(advance) for advance in advances)}
@@ -354,7 +362,7 @@ EXTERN_C_END
 const u32 {symbol}_codepoints[{len(codepoints)}] = {{
     {', '.join(f'0x{codepoint:08x}' for codepoint in codepoints)}
 }};
-{tables}'''
+{tables}"""
         output_source.parent.mkdir(parents=True, exist_ok=True)
         output_source.write_text(source)
     print(f'Generated {atlas_width}x{atlas_height} {pixel_format} atlas with {len(characters)} glyphs')

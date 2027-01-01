@@ -18,7 +18,7 @@ static bool IsUploadAligned(const void *pixels, u32 vram_address)
 
 static void SubmitTextureUpload(const void *pixels, u16 width, u16 height,
                                 gs_pixel_format format, u32 vram_address,
-                                u32 buffer_width, usize byte_count, u16 first_row)
+                                u32 buffer_width, usize byte_count, u16 x, u16 y)
 {
     qword setup[texture_upload_packet_qwords] ALIGN(16);
     gs_bitbltbuf bitbltbuf{};
@@ -26,7 +26,8 @@ static void SubmitTextureUpload(const void *pixels, u16 width, u16 height,
     bitbltbuf.dbw = buffer_width;
     bitbltbuf.dpsm = format;
     gs_trxpos position{};
-    position.dsay = first_row;
+    position.dsax = x;
+    position.dsay = y;
     gs_trxreg region{};
     region.width = width;
     region.height = height;
@@ -83,47 +84,55 @@ bool Texture::Upload(const void *pixels) const
 
 bool Texture::UploadRows(const void* pixels, u16 first_row, u16 row_count) const
 {
-    const bool width_valid = m_width != 0 && m_width % texture_buffer_width_pixels == 0;
-    const bool rows_valid = row_count != 0 && static_cast<u32>(first_row) + row_count <= m_height;
+    return UploadRect(pixels, 0, first_row, m_width, row_count);
+}
 
-    if (!IsUploadAligned(pixels, m_vram_address) || !width_valid || !rows_valid)
-    {
-        return false;
-    }
-
-    u32 pixel_byte_shift;
-
-    switch (m_format)
+// The bits each pixel takes in an upload, or 0 for formats not uploaded here.
+static u32 BitsPerPixel(gs_pixel_format format)
+{
+    switch (format)
     {
         case GS_PSMCT32:
-            pixel_byte_shift = 2;
-            break;
+            return 32;
         case GS_PSMCT16:
-            pixel_byte_shift = 1;
-            break;
+            return 16;
         case GS_PSMT8:
-            pixel_byte_shift = 0;
-            break;
+            return 8;
+        case GS_PSMT4HL:
+        case GS_PSMT4HH:
+            return 4;
         default:
-            return false;
+            return 0;
     }
+}
 
-    const u32 pixel_count = static_cast<u32>(m_width) * row_count;
+bool Texture::UploadRect(const void* pixels, u16 x, u16 y, u16 width, u16 height) const
+{
+    const bool buffer_valid = m_width != 0 && m_width % texture_buffer_width_pixels == 0;
+    const bool columns_valid = width != 0 && static_cast<u32>(x) + width <= m_width;
+    const bool rows_valid = height != 0 && static_cast<u32>(y) + height <= m_height;
+    const u32 bits = BitsPerPixel(m_format);
 
-    if (pixel_count > (0xffffffffu >> pixel_byte_shift))
+    if (!IsUploadAligned(pixels, m_vram_address) || !buffer_valid || !columns_valid || !rows_valid)
     {
         return false;
     }
 
-    const u32 byte_count = pixel_count << pixel_byte_shift;
+    // The GS takes four- and eight-bit uploads in rows of whole 8-pixel groups.
+    if (bits == 0 || (bits <= 8 && width % 8 != 0))
+    {
+        return false;
+    }
+
+    const u32 byte_count = static_cast<u32>(width) * height * bits / 8;
 
     if (byte_count % sizeof(qword) != 0)
     {
         return false;
     }
 
-    SubmitTextureUpload(pixels, m_width, row_count, m_format, m_vram_address,
-                        m_width / texture_buffer_width_pixels, byte_count, first_row);
+    SubmitTextureUpload(pixels, width, height, m_format, m_vram_address,
+                        m_width / texture_buffer_width_pixels, byte_count, x, y);
     return true;
 }
 
@@ -134,8 +143,8 @@ bool Texture::UploadClut(const u32 *colors, u32 vram_address)
         return false;
     }
 
-    // The GS CLUT transfer uses a 16x16 region with a buffer width of 64 pixels.
-    SubmitTextureUpload(colors, 16, 16, GS_PSMCT32, vram_address, 1,
-                        256 * sizeof(u32), 0);
+    // A 16-entry CLUT is an 8x2 PSMCT32 block in GS memory.
+    SubmitTextureUpload(colors, 8, 2, GS_PSMCT32, vram_address, 1,
+                        16 * sizeof(u32), 0, 0);
     return true;
 }

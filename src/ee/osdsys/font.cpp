@@ -3,6 +3,7 @@
 
 #include <ee/osdsys/font.hpp>
 #include <ee/osdsys/draw.hpp>
+#include <ee/osdsys/glyph_cache.hpp>
 #include <ee/osdsys/strings.hpp>
 #include <ee/hw/gif.h>
 #include <ee/hw/gs.h>
@@ -14,39 +15,75 @@ enum
     GS_TEXTURE_BUFFER_WIDTH_PIXELS = 64,
     GS_FONT_CONTEXT_PACKET_QWORDS = 6,
     GS_FONT_GLYPH_PACKET_QWORDS = 7,
+    GS_CLAMP_REGION = 2,
 };
 
-static bool TextureDimensionExponent(u16 dimension, u8 *exponent)
+static constexpr u8 TextureDimensionExponent(u16 dimension)
 {
-    u16 power = 1;
-    u8 result = 0;
+    u8 exponent = 0;
 
-    while (power < dimension && result < 10)
+    while ((1u << exponent) < dimension)
     {
-        power <<= 1;
-        ++result;
+        ++exponent;
     }
 
-    if (power < dimension)
-    {
-        return false;
-    }
-
-    *exponent = result;
-    return true;
+    return exponent;
 }
 
-static void SubmitFontContext(const Font *font, u8 width_exponent,
-                                u8 height_exponent, bool additive,
-                                bool bilinear)
+static constexpr u8 atlas_width_exponent = TextureDimensionExponent(FONT_ATLAS_WIDTH);
+static constexpr u8 atlas_height_exponent = TextureDimensionExponent(glyph_atlas_height);
+static_assert(FONT_ATLAS_WIDTH % GS_TEXTURE_BUFFER_WIDTH_PIXELS == 0);
+static_assert(atlas_width_exponent <= 10 && atlas_height_exponent <= 10);
+
+// Where a glyph's body or glow sits in the atlas, and how far the glow
+// reaches past the glyph's origin.
+struct GlyphSource
+{
+    u16 m_x;
+    u16 m_y;
+    u16 m_width;
+    u16 m_height;
+    u16 m_padding;
+};
+
+static GlyphSource FindGlyphSource(u16 cell, bool glow)
+{
+    const u16 x = cell % FONT_ATLAS_COLUMNS * FONT_CELL_STRIDE_X;
+    const u16 y = cell / FONT_ATLAS_COLUMNS * FONT_CELL_STRIDE_Y;
+
+    if (glow)
+    {
+        return
+        {
+            .m_x = x,
+            .m_y = y,
+            .m_width = FONT_CELL_WIDTH + FONT_GLOW_PADDING * 2,
+            .m_height = FONT_CELL_HEIGHT + FONT_GLOW_PADDING * 2,
+            .m_padding = FONT_GLOW_PADDING,
+        };
+    }
+
+    return
+    {
+        .m_x = static_cast<u16>(x + FONT_GLOW_PADDING),
+        .m_y = static_cast<u16>(y + FONT_GLOW_PADDING),
+        .m_width = FONT_CELL_WIDTH,
+        .m_height = FONT_CELL_HEIGHT,
+        .m_padding = 0,
+    };
+}
+
+// Glyph bodies are the atlas's low nibbles and glows its high nibbles, each
+// with its own CLUT.
+static void SubmitFontContext(const Font *font, bool glow, bool additive, bool bilinear)
 {
     qword packet[GS_FONT_CONTEXT_PACKET_QWORDS] ALIGN(16);
     gs_tex0 texture{};
-    texture.tbp0 = font->m_texture_address / GS_TEXTURE_BLOCK_BYTES;
-    texture.tbw = font->m_atlas_width / GS_TEXTURE_BUFFER_WIDTH_PIXELS;
-    texture.psm = font->m_texture_format;
-    texture.tw = width_exponent;
-    texture.th = height_exponent;
+    texture.tbp0 = font->m_atlas_address / GS_TEXTURE_BLOCK_BYTES;
+    texture.tbw = FONT_ATLAS_WIDTH / GS_TEXTURE_BUFFER_WIDTH_PIXELS;
+    texture.psm = GS_PSMT4HL;
+    texture.tw = atlas_width_exponent;
+    texture.th = atlas_height_exponent;
     texture.tcc = true;
     texture.tfx = 0;
     texture.cbp = font->m_clut_address / GS_TEXTURE_BLOCK_BYTES;
@@ -54,11 +91,19 @@ static void SubmitFontContext(const Font *font, u8 width_exponent,
     texture.csm = 0;
     texture.csa = 0;
     texture.cld = 1;
+
+    if (glow)
+    {
+        texture.psm = GS_PSMT4HH;
+        texture.cbp = font->m_glow_clut_address / GS_TEXTURE_BLOCK_BYTES;
+    }
+
+    // The atlas is smaller than its power-of-two texture size.
     gs_clamp clamp{};
-    clamp.wms = 1;
-    clamp.wmt = 1;
-    clamp.maxu = font->m_atlas_width - 1;
-    clamp.maxv = font->m_atlas_height - 1;
+    clamp.wms = GS_CLAMP_REGION;
+    clamp.wmt = GS_CLAMP_REGION;
+    clamp.maxu = FONT_ATLAS_WIDTH - 1;
+    clamp.maxv = glyph_atlas_height - 1;
     gs_tex1 filtering{};
     filtering.mmag = bilinear;
     filtering.mmin = bilinear;
@@ -89,52 +134,11 @@ static void SubmitFontContext(const Font *font, u8 width_exponent,
     gif_path3_submit(packet, GS_FONT_CONTEXT_PACKET_QWORDS);
 }
 
-static void SubmitGlyph(const gs_display_config *display,
-                         const Font *font, u16 glyph,
+static void SubmitGlyph(const gs_display_config *display, u16 cell,
                          s16 x, u16 y, Color color, bool glow, u8 scale_percent)
 {
     qword packet[GS_FONT_GLYPH_PACKET_QWORDS] ALIGN(16);
-    u16 cell_width;
-    u16 cell_height;
-    u16 columns;
-
-    if (glow)
-    {
-        cell_width = font->m_glow_cell_width;
-        cell_height = font->m_glow_cell_height;
-        columns = font->m_glow_columns;
-    }
-    else
-    {
-        cell_width = font->m_cell_width;
-        cell_height = font->m_cell_height;
-        columns = font->m_columns;
-    }
-
-    const u16 source_x = glyph % columns * cell_width;
-    u32 atlas_y;
-
-    if (glow)
-    {
-        atlas_y = font->m_glow_atlas_y;
-    }
-    else
-    {
-        atlas_y = 0;
-    }
-
-    const u16 source_y = atlas_y
-                       + glyph / columns * cell_height;
-    u16 padding;
-
-    if (glow)
-    {
-        padding = font->m_glow_padding;
-    }
-    else
-    {
-        padding = 0;
-    }
+    const GlyphSource source = FindGlyphSource(cell, glow);
 
     gs_prim primitive{};
     primitive.primitive = GS_PRIMITIVE_SPRITE;
@@ -148,19 +152,19 @@ static void SubmitGlyph(const gs_display_config *display,
     rgbaq.alpha = color.m_alpha;
     rgbaq.q = 1.0f;
     gs_uv top_left_uv{};
-    top_left_uv.u = GS_FIXED(source_x) + GS_TEXEL_CENTER;
-    top_left_uv.v = GS_FIXED(source_y) + GS_TEXEL_CENTER;
+    top_left_uv.u = GS_FIXED(source.m_x) + GS_TEXEL_CENTER;
+    top_left_uv.v = GS_FIXED(source.m_y) + GS_TEXEL_CENTER;
     gs_uv bottom_right_uv{};
-    bottom_right_uv.u = GS_FIXED(source_x + cell_width) - GS_TEXEL_CENTER;
-    bottom_right_uv.v = GS_FIXED(source_y + cell_height) - GS_TEXEL_CENTER;
+    bottom_right_uv.u = GS_FIXED(source.m_x + source.m_width) - GS_TEXEL_CENTER;
+    bottom_right_uv.v = GS_FIXED(source.m_y + source.m_height) - GS_TEXEL_CENTER;
     gs_xyz top_left{};
-    top_left.x = display->draw_x + GS_FIXED((s32)x - padding);
-    top_left.y = OsdDrawY(*display, GS_FIXED((s32)y - padding));
+    top_left.x = display->draw_x + GS_FIXED((s32)x - source.m_padding);
+    top_left.y = OsdDrawY(*display, GS_FIXED((s32)y - source.m_padding));
     gs_xyz bottom_right{};
     bottom_right.x = display->draw_x
-           + GS_FIXED((s32)x - padding) + GS_FIXED(cell_width) * scale_percent / 100;
-    bottom_right.y = OsdDrawY(*display, GS_FIXED((s32)y - padding)
-           + GS_FIXED(cell_height * font->m_vertical_scale) * scale_percent / 100);
+           + GS_FIXED((s32)x - source.m_padding) + GS_FIXED(source.m_width) * scale_percent / 100;
+    bottom_right.y = OsdDrawY(*display, GS_FIXED((s32)y - source.m_padding)
+           + GS_FIXED(source.m_height) * scale_percent / 100);
 
     packet[0] = gif_tag(6, true, false, 0, GIF_FORMAT_PACKED, 1,
                         GIF_REG_A_D);
@@ -201,56 +205,14 @@ static u8 FadedAlpha(u8 alpha, s32 x, u16 left, u16 right,
     return (u8)((u32)alpha * scale / 256);
 }
 
-static void SubmitFadedGlyph(const gs_display_config *display,
-                               const Font *font, u16 glyph,
+static void SubmitFadedGlyph(const gs_display_config *display, u16 cell,
                                s16 x, u16 y, u16 left, u16 right,
                                u16 fade_width, Color color, bool glow)
 {
     qword packet[14] ALIGN(16);
-    u16 cell_width;
-    u16 cell_height;
-    u16 columns;
-
-    if (glow)
-    {
-        cell_width = font->m_glow_cell_width;
-        cell_height = font->m_glow_cell_height;
-        columns = font->m_glow_columns;
-    }
-    else
-    {
-        cell_width = font->m_cell_width;
-        cell_height = font->m_cell_height;
-        columns = font->m_columns;
-    }
-
-    const u16 source_x = glyph % columns * cell_width;
-    u32 atlas_y;
-
-    if (glow)
-    {
-        atlas_y = font->m_glow_atlas_y;
-    }
-    else
-    {
-        atlas_y = 0;
-    }
-
-    const u16 source_y = atlas_y
-                       + glyph / columns * cell_height;
-    u16 padding;
-
-    if (glow)
-    {
-        padding = font->m_glow_padding;
-    }
-    else
-    {
-        padding = 0;
-    }
-
-    const s32 left_x = (s32)x - padding;
-    const s32 right_x = left_x + cell_width;
+    const GlyphSource source = FindGlyphSource(cell, glow);
+    const s32 left_x = (s32)x - source.m_padding;
+    const s32 right_x = left_x + source.m_width;
     const u8 left_alpha = FadedAlpha(
         color.m_alpha, left_x, left, right, fade_width);
     const u8 right_alpha = FadedAlpha(
@@ -274,17 +236,21 @@ static void SubmitFadedGlyph(const gs_display_config *display,
         },
     };
 
+    const u16 source_left = source.m_x;
+    const u16 source_top = source.m_y;
+    const u16 source_right = source.m_x + source.m_width;
+    const u16 source_bottom = source.m_y + source.m_height;
     gs_uv uv[4]{};
-    uv[0].u = GS_FIXED(source_x) + GS_TEXEL_CENTER;
-    uv[0].v = GS_FIXED(source_y) + GS_TEXEL_CENTER;
-    uv[1].u = GS_FIXED(source_x) + GS_TEXEL_CENTER;
-    uv[1].v = GS_FIXED(source_y + cell_height) - GS_TEXEL_CENTER;
-    uv[2].u = GS_FIXED(source_x + cell_width) - GS_TEXEL_CENTER;
-    uv[2].v = GS_FIXED(source_y) + GS_TEXEL_CENTER;
-    uv[3].u = GS_FIXED(source_x + cell_width) - GS_TEXEL_CENTER;
-    uv[3].v = GS_FIXED(source_y + cell_height) - GS_TEXEL_CENTER;
-    const u16 top = OsdDrawY(*display, GS_FIXED((s32)y - padding));
-    const u16 bottom = OsdDrawY(*display, GS_FIXED((s32)y - padding + cell_height * font->m_vertical_scale));
+    uv[0].u = GS_FIXED(source_left) + GS_TEXEL_CENTER;
+    uv[0].v = GS_FIXED(source_top) + GS_TEXEL_CENTER;
+    uv[1].u = GS_FIXED(source_left) + GS_TEXEL_CENTER;
+    uv[1].v = GS_FIXED(source_bottom) - GS_TEXEL_CENTER;
+    uv[2].u = GS_FIXED(source_right) - GS_TEXEL_CENTER;
+    uv[2].v = GS_FIXED(source_top) + GS_TEXEL_CENTER;
+    uv[3].u = GS_FIXED(source_right) - GS_TEXEL_CENTER;
+    uv[3].v = GS_FIXED(source_bottom) - GS_TEXEL_CENTER;
+    const u16 top = OsdDrawY(*display, GS_FIXED((s32)y - source.m_padding));
+    const u16 bottom = OsdDrawY(*display, GS_FIXED((s32)y - source.m_padding + source.m_height));
     gs_xyz positions[4]{};
     positions[0].x = display->draw_x + GS_FIXED(left_x);
     positions[0].y = top;
@@ -310,31 +276,29 @@ static void SubmitFadedGlyph(const gs_display_config *display,
     gif_path3_submit(packet, 14);
 }
 
+// Loads the glyph into the atlas if it is not there yet.
 static s32 FindGlyph(const Font *font, u32 codepoint)
 {
-    codepoint = FontDisplayCodepoint(codepoint);
-    s32 replacement = -1;
+    return font->m_glyphs->Find(FontDisplayCodepoint(codepoint));
+}
 
-    for (u16 glyph = 0; glyph < font->m_glyph_count; ++glyph)
+static bool IsFontValid(const Font *font)
+{
+    if (font == nullptr || font->m_glyphs == nullptr)
     {
-        if (font->m_codepoints[glyph] == codepoint)
-        {
-            return glyph;
-        }
-
-        if (font->m_codepoints[glyph] == 0xfffd)
-        {
-            replacement = glyph;
-        }
+        return false;
     }
 
-    return replacement;
+    const bool aligned = font->m_atlas_address % GS_TEXTURE_BLOCK_BYTES == 0
+                      && font->m_clut_address % GS_TEXTURE_BLOCK_BYTES == 0
+                      && font->m_glow_clut_address % GS_TEXTURE_BLOCK_BYTES == 0;
+    return aligned;
 }
 
 u32 FontMeasureText(const Font *font,
                          const char *text, usize length)
 {
-    if (font == nullptr || text == nullptr || font->m_advances == nullptr)
+    if (!IsFontValid(font) || text == nullptr)
     {
         return 0;
     }
@@ -367,7 +331,7 @@ u32 FontMeasureText(const Font *font,
             continue;
         }
 
-        const u8 advance = font->m_advances[glyph];
+        const u8 advance = font->m_glyphs->Advance(glyph);
 
         if (width > (u32)-1 - advance)
         {
@@ -391,61 +355,12 @@ static bool DrawText(const gs_display_config *display,
                       s16 x, u16 y, Color color,
                       bool additive, bool bilinear, bool glow, u8 scale_percent = 100)
 {
-    if (display == nullptr || font == nullptr || text == nullptr || font->m_atlas_width == 0)
+    if (display == nullptr || !IsFontValid(font) || text == nullptr)
     {
         return false;
     }
 
-    if (font->m_atlas_height == 0 || font->m_cell_width == 0 || font->m_cell_height == 0)
-    {
-        return false;
-    }
-
-    if (font->m_vertical_scale == 0 || font->m_texture_format != GS_PSMT8)
-    {
-        return false;
-    }
-
-    if (glow && (font->m_glow_cell_width == 0 || font->m_glow_cell_height == 0 || font->m_glow_columns == 0))
-    {
-        return false;
-    }
-
-    if (font->m_columns == 0 || font->m_glyph_count == 0 || font->m_advances == nullptr)
-    {
-        return false;
-    }
-
-    if (font->m_codepoints == nullptr || font->m_atlas_width % GS_TEXTURE_BUFFER_WIDTH_PIXELS != 0)
-    {
-        return false;
-    }
-
-    if (font->m_texture_address % GS_TEXTURE_BLOCK_BYTES != 0)
-    {
-        return false;
-    }
-
-    if (font->m_clut_address % GS_TEXTURE_BLOCK_BYTES != 0)
-    {
-        return false;
-    }
-
-    u8 width_exponent;
-    u8 height_exponent;
-
-    if (!TextureDimensionExponent(font->m_atlas_width, &width_exponent))
-    {
-        return false;
-    }
-
-    if (!TextureDimensionExponent(font->m_atlas_height, &height_exponent))
-    {
-        return false;
-    }
-
-    SubmitFontContext(font, width_exponent, height_exponent,
-                        additive, bilinear);
+    SubmitFontContext(font, glow, additive, bilinear);
     const u16 start_x = x;
 
     for (usize index = 0; index < length;)
@@ -458,7 +373,7 @@ static bool DrawText(const gs_display_config *display,
         if (character == '\n')
         {
             x = start_x;
-            y += font->m_cell_height * font->m_vertical_scale * scale_percent / 100;
+            y += FONT_CELL_HEIGHT * scale_percent / 100;
             continue;
         }
 
@@ -469,8 +384,8 @@ static bool DrawText(const gs_display_config *display,
             continue;
         }
 
-        SubmitGlyph(display, font, (u16)glyph, x, y, color, glow, scale_percent);
-        x += (font->m_advances[glyph] * scale_percent + 50) / 100;
+        SubmitGlyph(display, (u16)glyph, x, y, color, glow, scale_percent);
+        x += (font->m_glyphs->Advance(glyph) * scale_percent + 50) / 100;
     }
 
     gif_path3_wait_idle();
@@ -483,51 +398,12 @@ static bool DrawTextFaded(const gs_display_config *display,
                             s16 x, u16 y, u16 left, u16 right,
                             u16 fade_width, Color color, bool glow)
 {
-    if (display == nullptr || font == nullptr || text == nullptr || left >= right)
+    if (display == nullptr || !IsFontValid(font) || text == nullptr || left >= right)
     {
         return false;
     }
 
-    if (font->m_atlas_width == 0 || font->m_atlas_height == 0 || font->m_cell_width == 0)
-    {
-        return false;
-    }
-
-    if (font->m_cell_height == 0 || font->m_vertical_scale == 0 || font->m_texture_format != GS_PSMT8)
-    {
-        return false;
-    }
-
-    if (font->m_columns == 0 || font->m_glyph_count == 0 || font->m_advances == nullptr)
-    {
-        return false;
-    }
-
-    if (font->m_codepoints == nullptr)
-    {
-        return false;
-    }
-
-    if (glow && (font->m_glow_cell_width == 0 || font->m_glow_cell_height == 0 || font->m_glow_columns == 0))
-    {
-        return false;
-    }
-
-    u8 width_exponent;
-    u8 height_exponent;
-
-    if (!TextureDimensionExponent(font->m_atlas_width, &width_exponent))
-    {
-        return false;
-    }
-
-    if (!TextureDimensionExponent(font->m_atlas_height, &height_exponent))
-    {
-        return false;
-    }
-
-    SubmitFontContext(font, width_exponent, height_exponent,
-                        glow, true);
+    SubmitFontContext(font, glow, glow, true);
 
     for (usize index = 0; index < length;)
     {
@@ -542,11 +418,11 @@ static bool DrawTextFaded(const gs_display_config *display,
             continue;
         }
 
-        const u16 advance = font->m_advances[glyph];
+        const u16 advance = font->m_glyphs->Advance(glyph);
 
         if ((s32)x + advance > left && x < (s32)right)
         {
-            SubmitFadedGlyph(display, font, (u16)glyph, x, y,
+            SubmitFadedGlyph(display, (u16)glyph, x, y,
                                left, right, fade_width, color, glow);
         }
 

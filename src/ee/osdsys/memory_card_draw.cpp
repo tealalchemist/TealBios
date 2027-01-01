@@ -497,35 +497,6 @@ void MemoryCardBrowser::DrawTitles(float pulse_phase, float opacity, u16 shift) 
         return SaveRingEntry(Saves()[index]);
     };
 
-    const auto cache_visible_titles = [&]()
-    {
-        if (HasSaves() && !g_renderer->CacheFontGlyphs(StringView{Saves()[m_selection].m_title}))
-        {
-            return false;
-        }
-
-        bool cached = true;
-        ForEachOsdRingRow(save_count, m_menu_position, osd_ring_row_spacing, save_entry,
-                          [&](u32 index, const OsdRingEntry&, float offset)
-        {
-            const float y = osd_ring_y + offset;
-            const bool visible = y >= 0.0f && y < display.height;
-
-            if (cached && visible && !g_renderer->CacheFontGlyphs(StringView{Saves()[index].m_title}))
-            {
-                cached = false;
-            }
-        });
-
-        return cached;
-    };
-
-    if (!cache_visible_titles())
-    {
-        g_renderer->ClearFontCache();
-        cache_visible_titles();
-    }
-
     const Font font = UploadOsdFont(pulse_phase, opacity);
     DrawSlotTitle(display, font, m_port, opacity, shift);
 
@@ -721,14 +692,6 @@ void MemoryCardBrowser::DrawDetails(float pulse_phase, float opacity, SaveDetail
     }
 
     const auto& save = Saves()[m_selection];
-    const StringView title{save.m_title};
-
-    if (!g_renderer->CacheFontGlyphs(title))
-    {
-        g_renderer->ClearFontCache();
-        g_renderer->CacheFontGlyphs(title);
-    }
-
     StringView hint = Tr("HINT_SAVE_DETAILS");
 
     switch (view)
