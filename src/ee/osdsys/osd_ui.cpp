@@ -91,11 +91,12 @@ static constexpr TextKey setting_descriptions[] =
 };
 static_assert(ARRAY_SIZE(setting_descriptions) == static_cast<u32>(SettingId::HighContrast) + 1);
 
+// Language comes first, so it can be found without reading the menu.
 static constexpr SettingId main_settings[] =
 {
-    SettingId::AutoBoot, SettingId::PlayIntro, SettingId::Audio, SettingId::AccentColor,
-    SettingId::ButtonPrompts, SettingId::Accessibility, SettingId::GameSettings,
-    SettingId::SystemInfo,
+    SettingId::Language, SettingId::AutoBoot, SettingId::PlayIntro, SettingId::Audio,
+    SettingId::AccentColor, SettingId::ButtonPrompts, SettingId::Accessibility,
+    SettingId::GameSettings, SettingId::SystemInfo,
 };
 static constexpr SettingId audio_settings[] =
 {
@@ -103,8 +104,8 @@ static constexpr SettingId audio_settings[] =
 };
 static constexpr SettingId game_settings[] =
 {
-    SettingId::Language, SettingId::Aspect, SettingId::TimeFormat, SettingId::DateFormat,
-    SettingId::TimeZone, SettingId::DaylightSaving,
+    SettingId::Aspect, SettingId::TimeFormat, SettingId::DateFormat, SettingId::TimeZone,
+    SettingId::DaylightSaving,
 };
 static constexpr SettingId accessibility_settings[] =
 {
@@ -185,6 +186,8 @@ static StringView SettingIcon(SettingId id)
         return "game_settings";
     case SettingId::SystemInfo:
         return "system_info";
+    case SettingId::Language:
+        return "language";
     default:
         return "";
     }

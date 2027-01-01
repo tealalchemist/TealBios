@@ -68,12 +68,11 @@ static constexpr TextEntry english[] =
     { "DESCRIPTION_ACCENT_COLOR", "The color of the cube, its lights and the menu\nhighlights." },
     { "DESCRIPTION_BUTTON_PROMPTS", "The controller buttons shown in the menu hints." },
     { "DESCRIPTION_ACCESSIBILITY", "Motion and contrast options for the menus." },
-    { "DESCRIPTION_GAME_SETTINGS",
-      "Language, display and clock settings that games\nmay read." },
+    { "DESCRIPTION_GAME_SETTINGS", "Display and clock settings that games may read." },
     { "DESCRIPTION_SYSTEM_INFO", "Version, build and licence details." },
     { "DESCRIPTION_LANGUAGE",
-      "Games that offer more than one language may use\n"
-      "this to choose one. Auto follows the BIOS region." },
+      "The language of the menus. Games with a choice of\n"
+      "language may use it too. Auto follows the BIOS region." },
     { "DESCRIPTION_ASPECT", "Games that support widescreen may use this\noption to start in 16:9." },
     { "DESCRIPTION_TIME_FORMAT", "Games that show the time may use this format." },
     { "DESCRIPTION_DATE_FORMAT",
